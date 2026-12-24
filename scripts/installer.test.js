@@ -49,7 +49,14 @@ test('registry README points to tagged assets and documents', async t => {
     const script = path.join(__dirname, 'prepare-npm.js');
     execFileSync(process.execPath, [script, tag, target, manifest]);
     const readme = await fs.readFile(path.join(target, 'README.md'), 'utf8');
-    assert.ok(readme.includes('/ssh-x-term/' + tag + '/media/tour.gif'));
+    for (const extension of ['gif', 'mp4']) {
+        const raw = 'https://raw.githubusercontent.com/eugeniofciuvasile/ssh-x-term/';
+        assert.ok(readme.includes(raw + tag + '/media/tour.' + extension));
+    }
+    assert.ok(!readme.includes('/dist/'));
+    assert.deepEqual((await fs.readdir(target)).sort(), [
+        'LICENSE', 'README.md', 'SHA256SUMS', 'index.js', 'install.js', 'package.json',
+    ]);
     assert.ok(readme.includes('/ssh-x-term/blob/' + tag + '/docs/CONTROLS.md'));
     assert.ok(!readme.includes('#readme/'));
 });

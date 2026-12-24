@@ -37,6 +37,7 @@ node --test scripts/installer.test.js
 python3 scripts/check-release.py
 python3 scripts/test-go-install.py
 go run github.com/mgechev/revive@v1.15.0 -set_exit_status ./...
+go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
 ```
 
 Use Node 24 for installer tests. The [demo recorder](docs/RECORDING.md) can exercise the
@@ -126,7 +127,9 @@ or `go doc ./internal/ssh.NewClientContext`.
 Use four-cell tabs in the editor and format Go with `gofmt`. Keep Go source lines within
 100 columns. Prefer descriptive local variables and small helpers to deeply nested expressions.
 Keep shortcut labels beside their keys and align related values in multiline literals.
-Document exported names and package behavior in GoDoc. See the
+Document exported names and package behavior in Go doc comments. Explain ownership,
+cancellation and side effects where callers rely on them. Review a package with
+`go doc -all ./internal/ssh` and follow the
 [Go documentation guide](https://go.dev/doc/comment).
 
 ## Review checklist

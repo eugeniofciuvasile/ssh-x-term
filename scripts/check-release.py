@@ -3,6 +3,7 @@
 
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -26,13 +27,32 @@ def verify(requested=None):
         "Chocolatey metadata": spec.findtext(".//{*}version") == version,
         "Chocolatey installer": f"$version = '{version}'"
         in (ROOT / "chocolatey/tools/chocolateyinstall.ps1").read_text(),
-        "release notes": (ROOT / "CHANGELOG.md").read_text().startswith(f"# SSH-X-Term {version}"),
-        "npm files": "SHA256SUMS" in pkg["files"],
+        "release notes": (ROOT / "CHANGELOG.md")
+        .read_text()
+        .startswith(f"# SSH-X-Term {version}"),
+        "npm files": sorted(pkg["files"])
+        == ["README.md", "SHA256SUMS", "index.js", "install.js"],
     }
     for source, valid in checks.items():
         if not valid:
             raise SystemExit(f"{source} is inconsistent with {tag}")
     print(f"Distribution metadata agrees on {tag}")
+
+
+def check_local_artifacts():
+    """Reject accidental staging, including files added with git add --force."""
+    if not (ROOT / ".git").exists():
+        return
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "dist"], cwd=ROOT)
+    if tracked:
+        raise SystemExit("Local dist artifacts must be removed from the Git index")
+    ignored = subprocess.run(
+        ["git", "check-ignore", "-q", "--no-index", "dist/private-review"],
+        check=False,
+        cwd=ROOT,
+    )
+    if ignored.returncode:
+        raise SystemExit("Keep the root dist directory ignored")
 
 
 def check_width():
@@ -48,4 +68,5 @@ def check_width():
 
 if __name__ == "__main__":
     verify(*sys.argv[1:])
+    check_local_artifacts()
     check_width()

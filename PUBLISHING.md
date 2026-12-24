@@ -7,11 +7,18 @@ Do not create a tag before the workflow runs.
 
 ## Rehearse locally
 
-Use a clean checkout on Linux. Each command that stages files expects a new output directory.
+Use a clean checkout on Linux. Keep `dist/` local. It contains private build and
+pilot artifacts and the release check rejects tracked contents. The publishing workflow
+builds its own assets in a fresh directory. The npm package includes only the installer,
+launcher, checksums, license, package metadata and README. It links to the tagged tour.
+
+Each command that stages files expects a new output directory. Review the
+[media checks](docs/RECORDING.md#review-the-outputs) before publication.
 
 ```sh
 go mod download
 python3 scripts/check-release.py v3.0.0
+python3 scripts/record-demo.py --verify
 python3 scripts/test-go-install.py
 go vet ./...
 go test ./...

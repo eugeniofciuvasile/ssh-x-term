@@ -48,6 +48,7 @@ jobs:
           fi
           go mod tidy -diff
           go run github.com/mgechev/revive@v1.15.0 -set_exit_status ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
           python3 scripts/check-release.py
       - name: Check CLI entry points
         shell: bash
