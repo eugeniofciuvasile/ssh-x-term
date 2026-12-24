@@ -44,6 +44,9 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
+	inspector *sshInspector
+	// SystemConfigPath selects an optional shared SSH file before Init.
+	SystemConfigPath    string
 	credentialClipboard *credentialClipboard
 	vaultClock          *vaultClock
 	requireVaultUnlock  bool
@@ -146,6 +149,7 @@ func (m *Model) Init() tea.Cmd {
 		m.problem("Hosts", err.Error())
 		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge)
 	}
+	scm.SystemConfigPath = m.SystemConfigPath
 	m.storageBackend, m.sshConfigManager = scm, scm
 	m.loading = true
 	return tea.Batch(

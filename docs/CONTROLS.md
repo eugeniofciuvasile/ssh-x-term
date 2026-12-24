@@ -5,6 +5,21 @@ saves them. **Esc** discards the preview. The app writes `~/.config/ssh-x-term/s
 privately and checks for concurrent edits. If another instance has changed it, restart before
 saving again. Direct **o** and **Ctrl+T** changes on Hosts save immediately.
 
+## Inspect SSH settings
+
+Select an imported SSH alias and press **I** or choose **Inspect SSH settings** from
+**?**. The report uses the same resolved fields as `sxt -G alias`. Check the destination,
+user, port and any **blocked** or **ignored** rows before connecting. A blocked option
+prevents the connection. Ignored options have no effect on the native client.
+
+- **Tab** and **Shift+Tab** cycle between the destination and each gateway.
+- Use **↑↓**, **j/k**, the mouse wheel, **PgUp/PgDn** or **Home/End** to scroll.
+- **Esc** returns to the selected host. Remap **I** under Settings → Shortcuts.
+
+The report uses the current inventory snapshot. It never dials a host or reads credentials.
+Hostnames and identity file paths may be sensitive. Review screenshots before sharing them.
+The SSH `tag` row belongs to SSH configuration matching. **#** manages SXT categories separately.
+
 ## Alternate logins
 
 Press **u** on a local host. Type a username for one connection or use **↑↓** in the

@@ -30,19 +30,20 @@ func openLog() (io.Closer, error) {
 }
 
 // localProfiles defers all credential lookups until SSH verifies the host.
-func localProfiles() ([]config.SSHConnection, error) {
+func localProfiles(system string) ([]config.SSHConnection, error) {
 	manager, err := config.NewSSHConfigManager()
 	if err != nil {
 		return nil, err
 	}
+	manager.SystemConfigPath = system
 	if err := manager.Load(); err != nil {
 		return nil, fmt.Errorf("read profiles: %w", err)
 	}
 	return manager.ListConnections(), nil
 }
 
-func runInitialization() error {
-	profiles, err := localProfiles()
+func runInitialization(system string) error {
+	profiles, err := localProfiles(system)
 	if err != nil {
 		return err
 	}
@@ -51,8 +52,8 @@ func runInitialization() error {
 	return nil
 }
 
-func runQuickConnect() error {
-	profiles, err := localProfiles()
+func runQuickConnect(system string) error {
+	profiles, err := localProfiles(system)
 	if err != nil {
 		return err
 	}
@@ -70,8 +71,8 @@ func runQuickConnect() error {
 	return nil
 }
 
-func runDirectConnect(id string) error {
-	profiles, err := localProfiles()
+func runDirectConnect(id, system string) error {
+	profiles, err := localProfiles(system)
 	if err != nil {
 		return err
 	}

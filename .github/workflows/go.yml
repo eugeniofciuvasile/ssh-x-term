@@ -55,6 +55,9 @@ jobs:
           go run ./cmd/sxt --version
           go run ./cmd/sxt --help
           go run ./cmd/sxt -F docs/review.sshconfig -G reader@app
+      - name: Compare offline SSH configuration fixtures
+        if: runner.os == 'Linux'
+        run: python3 scripts/test-ssh-config.py
       - name: Test versioned Go installation from a local module proxy
         if: runner.os == 'Linux'
         run: |

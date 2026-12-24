@@ -44,6 +44,13 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## Compare native SSH resolution
+
+The optional Linux compatibility check uses an installed OpenSSH client with `Tag` support.
+Run `python3 scripts/test-ssh-config.py`. It builds a temporary SXT binary and compares
+its offline report with `ssh -G` for fixed synthetic inputs. The script accepts no personal
+configuration files or destinations. Linux CI runs it separately from Go tests.
+
 ## Inventory benchmarks
 
 The benchmarks generate temporary SSH include files and host lists. Run them on the same

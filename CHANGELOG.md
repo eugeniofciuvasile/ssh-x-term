@@ -23,6 +23,9 @@ monitoring into one terminal workspace.
 
 ## Highlights
 
+- Inspect resolved SSH settings and each jump host offline with **I**. Apply optional
+  shared defaults with `-system-config`. Resolve SSH tags and explicit global host keys.
+
 - Organize imported and local profiles with tags, favorites, pins, search and manual ordering.
 - Work in tabs with up to nine panes apiece. Move panes with Vim keys and save layouts by
   profile ID.

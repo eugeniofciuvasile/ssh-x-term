@@ -122,6 +122,8 @@ func (m *Model) View() string {
 		body = m.challenge.view(w, h-2)
 	case m.alerts.open:
 		body = m.historyView()
+	case m.inspector != nil:
+		body = m.inspector.view(w, h-2)
 	case m.listenerPrompt != nil:
 		body = m.listenerPrompt.view(w, h-2)
 	case m.state == StateBitwardenConfig:

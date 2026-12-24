@@ -30,6 +30,7 @@ var bindings = []binding{
 	{hostKeys, "hosts.files", "s", "Browse files"},
 	{hostKeys, "hosts.dashboard", "T", "System overview"},
 	{hostKeys, "hosts.tunnels", "t", "Manage tunnels"},
+	{hostKeys, "hosts.inspect", "I", "Inspect SSH settings"},
 	{hostKeys, "hosts.user", "u", "Connect as"},
 	{hostKeys, "hosts.add", "a", "Add host"},
 	{hostKeys, "hosts.edit", "e", "Edit host"},
@@ -111,8 +112,10 @@ func (m *Model) shellPrefixLabel() string {
 }
 
 func (m *Model) keyScope() string {
-	if m.challenge != nil || m.listenerPrompt != nil || m.tagMenu != nil || m.preferences != nil ||
-		m.trustEditor != nil || m.alerts.open ||
+	if m.inspector != nil || m.challenge != nil || m.listenerPrompt != nil ||
+		m.tagMenu != nil || m.preferences != nil ||
+		m.trustEditor != nil ||
+		m.alerts.open ||
 		m.loading ||
 		m.layouts != nil ||
 		m.palette != nil ||

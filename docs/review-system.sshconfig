@@ -1,0 +1,13 @@
+# Synthetic defaults for use with docs/review.sshconfig and -system-config.
+Host app app-alt
+    Tag services
+    Port 2222
+    GlobalKnownHostsFile /example/company_known_hosts
+
+Match tagged services user reader
+    IdentityFile ~/.ssh/company_reader
+    BatchMode yes
+
+Host edge
+    ConnectionAttempts 2
+    ServerAliveInterval 20

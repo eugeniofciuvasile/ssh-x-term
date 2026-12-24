@@ -74,6 +74,7 @@ press **F12** then **h**. **Ctrl+]** remains available as a prefix.
 | `sxt -as reader -ssh app` | Apply an explicit one-time user |
 | `sxt -G app` | Print native resolution and compatibility diagnostics offline |
 | `sxt -F <path> -G app` | Inspect an alternate configuration |
+| `sxt -system-config <path>` | Apply [shared SSH defaults](docs/OPENSSH_COMPATIBILITY.md#shared-configuration) to personal aliases |
 | `sxt -v` / `--version`, `sxt -h` / `--help` | Version and help |
 
 Direct and quick connections use the current terminal. Workspaces, transfer jobs and
@@ -211,6 +212,7 @@ configuration examples.
 | <kbd>L</kbd> | [Lock Bitwarden in SXT](docs/CONTROLS.md#vault-idle-lock) |
 | <kbd>,</kbd> | Open Settings and preview defaults |
 | <kbd>Ctrl+T</kbd> | Cycle and save the palette |
+| <kbd>I</kbd> | [Inspect SSH settings](docs/CONTROLS.md#inspect-ssh-settings) and jump hosts offline |
 | <kbd>u</kbd> | [Choose a saved login](docs/CONTROLS.md#alternate-logins) or connect once as another user on a local host |
 | <kbd>t</kbd> | Manage tunnels for the selected host |
 | <kbd>T</kbd> | Open the system overview |

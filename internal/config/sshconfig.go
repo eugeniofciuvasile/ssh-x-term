@@ -101,12 +101,12 @@ func readMetadata(c *SSHConnection, key, value string) {
 // Keep file order for first-value-wins while indexing literal Host blocks.
 // A large list of unrelated aliases should not require quadratic work.
 type sshRules struct {
-	dir, localUser string
-	files          int
-	root           *ruleFile
-	aliases        []string
-	metadata       map[string]SSHConnection
-	authSet        map[string]bool
+	localUser    string
+	files        int
+	root, system *ruleFile
+	aliases      []string
+	metadata     map[string]SSHConnection
+	authSet      map[string]bool
 }
 
 type ruleFile struct {
@@ -126,20 +126,34 @@ type directive struct {
 	includes []*ruleFile
 }
 
-func parseRules(path string) (*sshRules, error) {
+// Include paths are relative to the root file of each source, even inside a
+// nested include. Only the user source contributes aliases and SXT metadata.
+type sshSource struct {
+	dir    string
+	system bool
+}
+
+func (m *SSHConfigManager) parseRules() (*sshRules, error) {
 	r := &sshRules{
-		dir:      filepath.Dir(path),
+
 		metadata: make(map[string]SSHConnection),
 		authSet:  make(map[string]bool),
 	}
 	if u, err := user.Current(); err == nil {
 		r.localUser = u.Username
 	}
-	file, err := r.read(path, 0)
+	file, err := r.read(m.ConfigPath, 0, sshSource{dir: filepath.Dir(m.ConfigPath)})
 	if err != nil {
 		return nil, err
 	}
 	r.root = file
+	if path := m.SystemConfigPath; path != "" {
+		source := sshSource{dir: filepath.Dir(path), system: true}
+		r.system, err = r.read(path, 0, source)
+		if err != nil {
+			return nil, fmt.Errorf("read system SSH configuration: %w", err)
+		}
+	}
 	return r, nil
 }
 
@@ -148,13 +162,13 @@ func aliasID(alias string) string {
 	return fmt.Sprintf("ssh-%x", sum[:16])
 }
 
-func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
+func (r *sshRules) read(path string, depth int, source sshSource) (*ruleFile, error) {
 	if depth > 16 || r.files >= 4096 {
 		return nil, fmt.Errorf("SSH Include limit exceeded at %s", path)
 	}
 	file := &ruleFile{literal: make(map[string][]*section)}
 	info, err := os.Stat(path)
-	if depth == 0 && errors.Is(err, os.ErrNotExist) {
+	if depth == 0 && !source.system && errors.Is(err, os.ErrNotExist) {
 		return file, nil
 	}
 	if err != nil {
@@ -179,7 +193,7 @@ func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
 	for scanner.Scan() {
 		lineNo++
 		line := strings.TrimSpace(scanner.Text())
-		if field, ok := strings.CutPrefix(line, "#sxt:"); ok {
+		if field, ok := strings.CutPrefix(line, "#sxt:"); ok && !source.system {
 			if k, v, ok := strings.Cut(field, "="); ok {
 				readMetadata(&meta, strings.TrimSpace(k), strings.TrimSpace(v))
 				if strings.TrimSpace(k) == "use_password" {
@@ -204,7 +218,7 @@ func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
 		switch key {
 		case "host", "match":
 			current = &section{line: lineNo, condition: d}
-			if key == "host" {
+			if key == "host" && !source.system {
 				for _, alias := range args {
 					if !legacy && !ValidAlias(alias) {
 						continue
@@ -236,16 +250,20 @@ func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
 					continue
 				}
 				if strings.HasPrefix(pattern, "~/") {
-					pattern = filepath.Join(filepath.Dir(r.dir), pattern[2:])
+					home, err := os.UserHomeDir()
+					if err != nil {
+						return nil, err
+					}
+					pattern = filepath.Join(home, pattern[2:])
 				} else if !filepath.IsAbs(pattern) {
-					pattern = filepath.Join(r.dir, pattern)
+					pattern = filepath.Join(source.dir, pattern)
 				}
 				paths, err := filepath.Glob(pattern)
 				if err != nil {
 					return nil, fmt.Errorf("invalid Include in %s:%d: %w", path, lineNo, err)
 				}
 				for _, child := range paths {
-					nested, err := r.read(child, depth+1)
+					nested, err := r.read(child, depth+1, source)
 					if err != nil {
 						return nil, err
 					}

@@ -17,7 +17,8 @@ type SSHOptions struct {
 	IdentityAgent                                            string
 	PublicKeyAuth, PasswordAuth, InteractiveAuth             bool
 	Preferred                                                []string
-	KnownHosts                                               []string
+	KnownHosts, GlobalKnownHosts                             []string
+	Tag                                                      string
 	HostKeyAlias                                             string
 	ConnectionAttempts                                       int
 	ConnectTimeout, ServerAliveInterval, ServerAliveCountMax int
@@ -47,7 +48,7 @@ func (m *SSHConfigManager) Resolve(alias, username string) (SSHConnection, error
 	rules := m.rules
 	if rules == nil || !m.loaded {
 		var err error
-		rules, err = parseRules(m.ConfigPath)
+		rules, err = m.parseRules()
 		if err != nil {
 			return SSHConnection{}, err
 		}
@@ -98,10 +99,13 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 		seen:      map[string]bool{"user": username != "", "port": port != 0},
 	}
 	r.root.apply(&s)
-	c = s.c
 	if _, listed := r.metadata[name]; listed && !s.matchedAlias {
 		o.Blocked = append(o.Blocked, "alias excluded by conditional rules")
 	}
+	if r.system != nil {
+		r.system.apply(&s)
+	}
+	c = s.c
 	if c.Host == "" {
 		c.Host = alias
 	}
@@ -241,6 +245,8 @@ func (s *resolution) matches(d directive) bool {
 			if value == "" {
 				value = s.alias
 			}
+		case "tagged":
+			value = s.o.Tag
 		case "originalhost":
 			value = s.alias
 		case "localuser":
@@ -259,7 +265,11 @@ func (s *resolution) matches(d directive) bool {
 			s.o.Blocked = append(s.o.Blocked, "incomplete Match")
 			return false
 		}
-		if patterns(value, strings.Split(d.args[i], ","), strings.HasSuffix(k, "host")) == neg {
+		matched := patterns(value, strings.Split(d.args[i], ","), strings.HasSuffix(k, "host"))
+		if k == "tagged" && value == "" {
+			matched = false
+		}
+		if matched == neg {
 			return false
 		}
 	}
@@ -334,8 +344,23 @@ func (s *resolution) set(d directive) {
 		o.PublicKeyAuth = boolean()
 	case "preferredauthentications":
 		o.Preferred = strings.Split(strings.ToLower(v), ",")
+	case "tag":
+		if len(d.args) != 1 || v == "" {
+			invalid()
+		} else {
+			o.Tag = v
+		}
 	case "hostkeyalias":
 		o.HostKeyAlias = v
+	case "globalknownhostsfile":
+		for _, path := range d.args {
+			if strings.Contains(path, "${") || strings.Contains(path, "%") ||
+				(strings.EqualFold(path, "none") && len(d.args) > 1) {
+				invalid()
+				return
+			}
+		}
+		o.GlobalKnownHosts = slices.Clone(d.args)
 	case "userknownhostsfile":
 		o.KnownHosts = slices.Clone(d.args)
 	case "connectionattempts":

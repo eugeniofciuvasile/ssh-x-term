@@ -6,18 +6,16 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/windows"
-
-	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-func launchWindow(c config.SSHConnection) error {
+func launchWindow(profile []string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, "-c", c.ID)
+	cmd := exec.Command(exe, profile...)
 	if wt, err := exec.LookPath("wt.exe"); err == nil {
-		cmd = exec.Command(wt, "-w", "new", exe, "-c", c.ID)
+		cmd = exec.Command(wt, append([]string{"-w", "new", exe}, profile...)...)
 	} else {
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_CONSOLE}
 	}

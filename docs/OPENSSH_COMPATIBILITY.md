@@ -30,21 +30,52 @@ login.
 | `u` on a local profile | [Select a login](CONTROLS.md#alternate-logins) or type a one-time user. Aliases re-evaluate Match rules. Configured identities and agent keys remain available. |
 | `s` and `t` | Open the integrated SFTP browser and tunnel manager. |
 
+## Shared configuration
+
+Use `-system-config PATH` to apply a second read-only SSH file to imported aliases and
+direct destinations. Only select a trusted file. It can supply routing, login, identity
+and trust settings for a destination or any jump host. Preview the result offline.
+
+```sh
+./sxt-review -F docs/review.sshconfig -system-config docs/review-system.sshconfig -G reader@app
+```
+
+The example keeps the personal port 2200 and appends the company identity after the
+personal identities. The SSH configuration tag selects a rule for the reader login.
+Inspect the gateway separately with `-G edge` or switch pages with **Tab** in the
+[workspace inspector](CONTROLS.md#inspect-ssh-settings).
+
+- Personal rules run first. The first matching scalar value wins. Repeated identity files
+  accumulate. Each root file starts a fresh matching scope and resolves relative includes
+  from its own directory. A missing explicit root file fails the load.
+- Shared rules supply defaults. They cannot enforce a setting already supplied by a user.
+  The shared file contributes no host list entries or SXT comment metadata.
+- The flag also works with `-i`, `-c`, `-l` and the full workspace. A new SXT window opened
+  by the workspace receives the absolute system path. Omit the flag for the original
+  single-file behavior. No system configuration file is loaded automatically.
+- The first applicable `Tag` supplies the value for subsequent `Match tagged` patterns.
+  A wildcard requires a tag. SXT display categories have no effect on matching.
+- Explicit `GlobalKnownHostsFile` paths join the personal trust database at each endpoint.
+  Use static absolute paths for predictable results. Dynamic substitutions in global
+  paths are unsupported. Missing host key files supply no keys. Existing unreadable or
+  malformed files fail verification. With a global source configured, mixed-source host
+  key updates require manual review outside SXT. No default global paths are added.
+
 ## Native support in this review build
 
 The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibility is partial.
-SXT resolves supported rules from the user's file or the selected alternate file. It does not
-merge system-wide SSH policy. Native SXT profiles and Bitwarden entries keep their own
+SXT resolves supported rules from the user's file or the selected alternate file, followed
+by optional shared defaults. Native SXT profiles and Bitwarden entries keep their own
 connection fields.
 
 | Area | Supported behavior |
 | --- | --- |
 | Discovery | Literal aliases, multiple names per Host, repeated blocks, case-insensitive keywords, single and double quoted fields, optional equals signs and static Include patterns with bounded recursion. Relative includes use the root config directory. |
-| Matching | Ordered first-value resolution, Host wildcards and negation, Match all, host, originalhost, user and localuser. Static includes are evaluated in their containing scope. |
+| Matching | Ordered first-value resolution, Host wildcards and negation, Match all, host, originalhost, user, localuser and tagged. Static includes are evaluated in their containing scope. |
 | Destination | HostName with %h, User, Port, AddressFamily, ConnectionAttempts and ConnectTimeout in seconds. Identity paths support ~/ and common tokens including %h, %n, %r, %p and %u. |
 | Credentials | Multiple IdentityFile and CertificateFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication, KbdInteractiveAuthentication (also ChallengeResponseAuthentication) and the publickey, password and keyboard-interactive entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
 | Routing | Native ProxyJump with a comma-separated chain and optional user and port per hop. Jump aliases resolve independently. Cycles, ambiguous nested routes and excessive depth are blocked. Each hop can request its own interactive login. |
-| Trust | UserKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
+| Trust | UserKnownHostsFile, GlobalKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
 | Connection health | ServerAliveInterval and ServerAliveCountMax govern periodic SSH keepalive requests and the outstanding reply timeout. |
 | Forwarding | TCP LocalForward, RemoteForward and DynamicForward become entries in the tunnel manager. Start them explicitly. Existing SXT metadata can retain its original auto-start flag. |
 
@@ -130,8 +161,7 @@ OpenSSH parity remain future work.
 
 1. Add source file and line provenance, broader Match and token coverage, and more
    cross-platform compatibility fixtures.
-2. Add explicit first-use trust review, interactive authentication for jumps, multiple saved
-   login identities and scoped policy controls.
+2. Add explicit first-use trust review and scoped policy controls.
 3. Extend the native tabs, tiled panes, stored workspace layouts and background SFTP queue with
    verified transport sharing and durable transfer checkpoints across restarts. See the
    [v3 design plan](V3_DESIGN.md) and [workspace roadmap](UX_ROADMAP.md).

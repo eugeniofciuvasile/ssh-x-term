@@ -10,6 +10,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.alerts.open {
 		return m, m.notificationKey(msg)
 	}
+	if m.inspector != nil {
+		m.inspectKey(msg)
+		return m, nil
+	}
 	if m.listenerPrompt != nil {
 		return m, m.listenerKey(msg)
 	}

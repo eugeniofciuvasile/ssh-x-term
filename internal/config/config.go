@@ -18,13 +18,14 @@ const keyringService = "ssh-x-term"
 // SSHConfigManager merges read-only imports with SXT-owned state. Imported
 // profiles never become independent copies of a potentially changing route.
 type SSHConfigManager struct {
-	ConfigPath  string
-	statePath   string
-	state       localState
-	snapshot    []byte
-	connections []SSHConnection
-	loaded      bool
-	rules       *sshRules
+	ConfigPath       string
+	SystemConfigPath string
+	statePath        string
+	state            localState
+	snapshot         []byte
+	connections      []SSHConnection
+	loaded           bool
+	rules            *sshRules
 }
 
 type localState struct {
@@ -58,7 +59,7 @@ func NewSSHConfigManager() (*SSHConfigManager, error) {
 // Load reads the current sources and publishes a complete profile snapshot on success.
 func (m *SSHConfigManager) Load() error {
 	m.loaded = false
-	rules, err := parseRules(m.ConfigPath)
+	rules, err := m.parseRules()
 	if err != nil {
 		return err
 	}

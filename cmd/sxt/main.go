@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 
@@ -51,6 +52,11 @@ func run() error {
 	check := flag.Bool("i", false, "Count local profiles without migrating SSH config")
 	id := flag.String("c", "", "Connect to a saved profile by ID")
 	destination := flag.String("ssh", "", "Connect to an SSH alias")
+	system := flag.String(
+		"system-config",
+		"",
+		"Apply a shared SSH configuration after personal rules",
+	)
 	configFile := flag.String("F", "", "Read an alternate SSH config for a destination")
 	inspect := flag.Bool("G", false, "Print native settings without connecting")
 	asUser := flag.String("as", "", "Use a one-time SSH username")
@@ -92,11 +98,18 @@ func run() error {
 	if modes > 1 || (requestAlias && alias == "") {
 		usageError()
 	}
+	if *system != "" {
+		path, err := filepath.Abs(*system)
+		if err != nil {
+			return err
+		}
+		*system = path
+	}
 	if requestAlias {
-		return runAlias(alias, username, *configFile, *inspect)
+		return runAlias(alias, username, *configFile, *system, *inspect)
 	}
 	if *check {
-		return runInitialization()
+		return runInitialization(*system)
 	}
 
 	logFile, err := openLog()
@@ -106,11 +119,12 @@ func run() error {
 	defer logFile.Close()
 	switch {
 	case *id != "":
-		return runDirectConnect(*id)
+		return runDirectConnect(*id, *system)
 	case *list:
-		return runQuickConnect()
+		return runQuickConnect(*system)
 	default:
 		model := ui.NewModel()
+		model.SystemConfigPath = *system
 		defer model.Close()
 		_, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
 		return err
@@ -135,6 +149,7 @@ Options
   -l            Choose a saved connection
   -c ID         Connect to a local profile by ID
   -F PATH       Read an alternate configuration for an alias
+  -system-config PATH  Apply shared SSH defaults after personal rules
   -G            Inspect resolved SSH settings offline
   -ssh ALIAS    Connect to a destination
   -as USER      Override the username for one connection

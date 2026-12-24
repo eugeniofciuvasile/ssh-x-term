@@ -104,6 +104,9 @@ func (m *Model) actions() []action {
 		if !m.inVault() {
 			host = append(host, action{"u", "Connect as · saved logins"})
 		}
+		if c.Options != nil {
+			host = append(host, action{"I", "Inspect SSH settings"})
+		}
 		if !c.Imported {
 			host = append(host, action{"e", "Edit connection"})
 		}

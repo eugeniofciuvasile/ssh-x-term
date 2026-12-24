@@ -18,6 +18,8 @@ records the baseline before the workspace redesign.
   writes and destination changes with disposable profiles and a mock keyring.
 - [x] Simulate Bitwarden browser SSO and account verification with a test CLI. Verify
   cancellation, late replies and the separate vault unlock step.
+- [x] Compare 20 native settings against offline OpenSSH output for three synthetic
+  destinations. Check include roots, per-hop settings and global host key revocations.
 - [x] Load 1,000 and 10,000 synthetic profiles. Verify all IDs, the last search result and
   the original include file in the 10,000-host fixture.
 - [x] Test isolated CLI status, profile switching, simulated lock and account mismatch,
@@ -43,7 +45,7 @@ behavior on every supported platform. See the [reproduction commands](../CONTRIB
 ## Before broad deployment
 
 - [ ] **Check SSH policy.** Test representative configurations against the
-   [compatibility guide](OPENSSH_COMPATIBILITY.md). System-wide SSH policy is not merged.
+   [compatibility guide](OPENSSH_COMPATIBILITY.md). Shared defaults require `-system-config`.
    Verify certificate renewal against your CA and multi-factor challenges on each gateway
    and destination. Direct FIDO device support remains outstanding.
 - [ ] **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection

@@ -172,3 +172,34 @@ func TestHostKeyChangeRejectsConcurrentEdit(t *testing.T) {
 	}
 	assertFile(t, path, edited)
 }
+
+func TestGlobalHostTrust(t *testing.T) {
+	personal, shared, next := testHostKey(t), testHostKey(t), testHostKey(t)
+	record := knownhosts.Line([]string{"one.test"}, personal) + "\n"
+	path := hostFile(t, record)
+	global := filepath.Join(t.TempDir(), "global")
+	data := knownhosts.Line([]string{"two.test"}, shared) + "\n"
+	if err := os.WriteFile(global, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	o := &config.SSHOptions{GlobalKnownHosts: []string{global}}
+	keys := map[string]ssh.PublicKey{"one.test:22": personal, "two.test:22": shared}
+	for addr, key := range keys {
+		if err := checkHost(t, o, addr, key); err != nil {
+			t.Fatal(err)
+		}
+		var change *HostKeyChange
+		if err := checkHost(t, o, addr, next); err == nil || errors.As(err, &change) {
+			t.Fatal("mixed source editable", addr)
+		}
+	}
+	assertFile(t, path, record)
+	assertFile(t, global, data)
+	data += "@revoked " + knownhosts.Line([]string{"one.test"}, personal) + "\n"
+	if err := os.WriteFile(global, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkHost(t, o, "one.test:22", personal); err == nil {
+		t.Fatal("global revocation ignored")
+	}
+}

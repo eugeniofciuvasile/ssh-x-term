@@ -34,6 +34,12 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if v := m.inspector; v != nil {
+		if len(v.pages) > 1 {
+			return hint("Esc", "Back", "↑↓", "Scroll", "Tab", "Next hop", "PgUp/PgDn", "Page")
+		}
+		return hint("Esc", "Back", "↑↓", "Scroll", "PgUp/PgDn", "Page")
+	}
 	if p := m.listenerPrompt; p != nil {
 		if !p.fits(m.width, m.height-2) {
 			return hint("Esc", "Cancel")

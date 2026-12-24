@@ -39,7 +39,7 @@ func (m *Model) handleSelectedConnection(conn *config.SSHConnection) tea.Cmd {
 	m.connectionList.Reset()
 	if m.desk.picker == "" && !conn.OneTime && m.settings.NewWindow &&
 		m.storageBackend == m.sshConfigManager {
-		err := launchWindow(*conn)
+		err := launchWindow(windowArgs(conn.ID, m.SystemConfigPath))
 		if err == nil {
 			m.success("SSH", "Opened a new window")
 			return tea.Batch(cmds...)
@@ -47,4 +47,13 @@ func (m *Model) handleSelectedConnection(conn *config.SSHConnection) tea.Cmd {
 		m.problem("SSH", "Window unavailable · using an in-app tab ("+err.Error()+")")
 	}
 	return tea.Batch(append(cmds, m.addShell(connection))...)
+}
+
+// Child processes reload the same shared defaults using an absolute path.
+func windowArgs(id, system string) []string {
+	args := []string{"-c", id}
+	if system != "" {
+		args = append(args, "-system-config", system)
+	}
+	return args
 }

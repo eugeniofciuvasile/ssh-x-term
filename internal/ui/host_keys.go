@@ -33,6 +33,11 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "O":
 		m.cycleTagOrder()
 		return m, nil
+	case "I":
+		if c := m.connectionList.HighlightedConnection(); c != nil {
+			m.inspectSSH(*c)
+		}
+		return m, nil
 	case "H":
 		if c := m.connectionList.HighlightedConnection(); c != nil {
 			m.openProfileTrust(*c)

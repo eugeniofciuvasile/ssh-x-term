@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -32,6 +33,10 @@ func hostVerifier(o *config.SSHOptions) (*hostTrust, error) {
 			return nil, err
 		}
 		paths = []string{filepath.Join(home, ".ssh", "known_hosts")}
+	}
+	// Mixed trust sources must never enter the single-file rotation writer.
+	if len(o.GlobalKnownHosts) > 0 && !strings.EqualFold(o.GlobalKnownHosts[0], "none") {
+		paths = slices.Concat(paths, o.GlobalKnownHosts)
 	}
 	var files []string
 	for _, p := range paths {

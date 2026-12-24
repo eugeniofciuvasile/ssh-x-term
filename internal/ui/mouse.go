@@ -136,6 +136,15 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.inspector != nil {
+		if delta < 0 {
+			return m.dispatch("up")
+		}
+		if delta > 0 {
+			return m.dispatch("down")
+		}
+		return nil
+	}
 	if m.state == StateSSHTerminal && !m.queue.visible && m.layouts == nil {
 		return m.shellMouse(msg)
 	}
