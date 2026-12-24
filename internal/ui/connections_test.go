@@ -83,12 +83,12 @@ func TestNativeUserOverride(t *testing.T) {
 		}
 	}
 	typeText("ureader")
-	if m.aliasUser == nil || m.aliasUser.Value() != "reader" ||
+	if m.loginPicker == nil || m.loginPicker.user.Value() != "reader" ||
 		!strings.Contains(m.View(), "Connect once to app") {
 		t.Fatal("user input was consumed by shortcuts")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.aliasUser != nil || m.connectionList.HighlightedConnection().Username != "ops" {
+	if m.loginPicker != nil || m.connectionList.HighlightedConnection().Username != "ops" {
 		t.Fatal("user override changed profile")
 	}
 	typeText("u-invalid")

@@ -28,6 +28,7 @@ type SSHConfigManager struct {
 }
 
 type localState struct {
+	Logins    map[string][]Login  `json:"logins,omitempty"`
 	Version   int                 `json:"version"`
 	Profiles  []SSHConnection     `json:"profiles,omitempty"`
 	Overrides map[string]override `json:"overrides,omitempty"`
@@ -311,8 +312,15 @@ func (m *SSHConfigManager) DeleteConnection(id string) error {
 			overrides[id] = override{Hidden: true}
 		}
 		next := slices.Delete(slices.Clone(m.connections), i, i+1)
-		if err := m.commit(next, overrides, SSHConnection{}); err != nil {
+		oldLogins := m.Logins(id)
+		logins := maps.Clone(m.state.Logins)
+		delete(logins, id)
+		if err := m.commitLogins(next, overrides, SSHConnection{}, logins); err != nil {
 			return err
+		}
+		var cleanup error
+		for _, l := range oldLogins {
+			cleanup = errors.Join(cleanup, removeLoginSecret(id, l))
 		}
 		if !c.Imported {
 			for _, k := range []string{id, "sudo:" + id, "passphrase:" + id} {
@@ -321,11 +329,14 @@ func (m *SSHConfigManager) DeleteConnection(id string) error {
 					k,
 				); err != nil &&
 					!errors.Is(err, keyring.ErrNotFound) {
-					return fmt.Errorf("profile removed but keyring cleanup failed: %w", err)
+					cleanup = errors.Join(
+						cleanup,
+						fmt.Errorf("profile removed but keyring cleanup failed: %w", err),
+					)
 				}
 			}
 		}
-		return nil
+		return cleanup
 	}
 	return fmt.Errorf("unknown connection %q", id)
 }

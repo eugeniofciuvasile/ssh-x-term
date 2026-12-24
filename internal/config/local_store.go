@@ -26,7 +26,16 @@ func (m *SSHConfigManager) commit(
 	overrides map[string]override,
 	secrets SSHConnection,
 ) error {
-	state := localState{Version: 1, Overrides: overrides}
+	return m.commitLogins(next, overrides, secrets, m.state.Logins)
+}
+
+func (m *SSHConfigManager) commitLogins(
+	next []SSHConnection,
+	overrides map[string]override,
+	secrets SSHConnection,
+	logins map[string][]Login,
+) error {
+	state := localState{Version: 1, Overrides: overrides, Logins: logins}
 	for _, c := range next {
 		if !c.Imported {
 			state.Profiles = append(state.Profiles, c)

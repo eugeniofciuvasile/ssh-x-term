@@ -91,7 +91,7 @@ func (m *Model) lockVault() tea.Cmd {
 	m.connectionForm = nil
 	m.vaultProfile, m.connectAfterSetup = nil, false
 	m.preferences, m.layouts, m.tagMenu, m.palette, m.trustEditor = nil, nil, nil, nil, nil
-	m.aliasUser, m.pendingAlias = nil, ""
+	m.loginPicker = nil
 	m.alerts.open, m.alerts.detail, m.alerts.review = false, false, nil
 	m.alerts.index, m.alerts.offset = 0, 0
 	m.queue.visible, m.confirmQuit = false, false

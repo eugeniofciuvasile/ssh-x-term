@@ -149,17 +149,8 @@ func (m *Model) View() string {
 		body = m.shellView()
 	case m.palette != nil:
 		body = m.actionsView()
-	case m.aliasUser != nil:
-		label := m.pendingAlias
-		if strings.Contains(label, " ") && m.connectionList.HighlightedConnection() != nil {
-			label = m.connectionList.HighlightedConnection().Name
-		}
-		body = theme.Card(
-			w,
-			h-2,
-			"Connect once to "+theme.Label(label),
-			"\n"+m.aliasUser.View()+"\n\n"+theme.Muted("Saved login stays unchanged."),
-		)
+	case m.loginPicker != nil:
+		body = m.loginPicker.view(w, h-2)
 	case m.loading:
 		label := "Loading hosts…"
 		if m.bitwardenManager != nil {

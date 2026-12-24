@@ -116,7 +116,7 @@ func (m *Model) keyScope() string {
 		m.loading ||
 		m.layouts != nil ||
 		m.palette != nil ||
-		m.aliasUser != nil ||
+		m.loginPicker != nil ||
 		m.confirmQuit {
 		return ""
 	}

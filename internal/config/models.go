@@ -8,6 +8,7 @@ import (
 
 // SSHConnection represents a saved SSH connection configuration.
 type SSHConnection struct {
+	login         Login
 	vaultRevision string
 	vaultScope    string
 	fromVault     bool

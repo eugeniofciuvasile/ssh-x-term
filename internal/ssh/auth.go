@@ -44,10 +44,17 @@ func expandHome(path string) string {
 }
 
 func cached(c config.SSHConnection, prefix string) string {
-	if c.OneTime || c.ID == "" {
+	key := prefix + c.ID
+	if c.OneTime {
+		key = c.LoginKey()
+		if prefix != "" || key == "" {
+			return ""
+		}
+	}
+	if c.ID == "" {
 		return ""
 	}
-	value, _ := keyring.Get(keyringService, prefix+c.ID)
+	value, _ := keyring.Get(keyringService, key)
 	return value
 }
 

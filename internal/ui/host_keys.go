@@ -2,40 +2,15 @@ package ui
 
 import (
 	"github.com/charmbracelet/bubbles/list"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if m.aliasUser != nil {
-		switch msg.Type {
-		case tea.KeyEsc, tea.KeyCtrlC:
-			m.aliasUser, m.pendingAlias = nil, ""
-			return m, nil
-		case tea.KeyEnter:
-			user, alias := m.aliasUser.Value(), m.pendingAlias
-			if user == "" {
-				return m, nil
-			}
-			m.aliasUser, m.pendingAlias = nil, ""
-			if m.sshConfigManager == nil || !config.ValidAlias(user) {
-				m.problem("Hosts", "Invalid SSH user")
-				return m, nil
-			}
-			conn, err := m.sshConfigManager.Resolve(alias, user)
-			if err != nil {
-				m.problem("Hosts", err.Error())
-				return m, nil
-			}
-			return m, m.handleSelectedConnection(&conn)
-		}
-		var cmd tea.Cmd
-		*m.aliasUser, cmd = m.aliasUser.Update(msg)
-		return m, cmd
+	if m.loginPicker != nil {
+		return m, m.loginKey(msg)
 	}
 	// The list owns input while a host dialog is open.
 	if m.connectionList.IsShowingDeleteConfirm() || m.connectionList.IsShowingPasswordModal() ||
@@ -144,13 +119,8 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+c":
 		return m, m.requestQuit()
 	case "u":
-		if c := m.connectionList.HighlightedConnection(); c != nil && c.Options != nil {
-			input := textinput.New()
-			input.Prompt = "Username  "
-			input.CharLimit = 128
-			input.Width = 32
-			m.aliasUser, m.pendingAlias = &input, c.HostPattern
-			return m, input.Focus()
+		if c := m.connectionList.HighlightedConnection(); c != nil && !m.inVault() {
+			return m, m.openLogins(*c)
 		}
 		return m, nil
 	case "a":
@@ -204,22 +174,8 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "c", "C":
 		return m, m.copyCredential()
 	case "s":
-		// Open SCP file manager
-		if selectedItem := m.connectionList.HighlightedConnection(); selectedItem != nil {
-			m.scpManager = components.NewSCPManager(*selectedItem)
-			m.state = StateSCPFileManager
-			m.connectionList.Reset()
-
-			// Send initial size to SCP manager
-			m.scpManager.SetPrompt(m.promptFor(m.scpManager))
-			initCmd := m.scpManager.Init()
-			contentHeight := max(m.height-headerHeight-footerHeight, 12)
-			sizeMsg := tea.WindowSizeMsg{
-				Width:  m.width,
-				Height: contentHeight,
-			}
-			_, sizeCmd := m.scpManager.Update(sizeMsg)
-			return m, tea.Batch(initCmd, sizeCmd)
+		if c := m.connectionList.HighlightedConnection(); c != nil {
+			return m, m.openFiles(*c)
 		}
 	case "T":
 		return m, m.openDashboard()

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
@@ -68,8 +67,7 @@ type Model struct {
 	pointer             pointerState
 	startupVault        bool
 	state               AppState
-	aliasUser           *textinput.Model
-	pendingAlias        string
+	loginPicker         *loginPicker
 	localList           *components.ConnectionList
 	palette             *actionMenu
 	storageBackend      config.Storage

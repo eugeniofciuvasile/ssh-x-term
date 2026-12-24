@@ -101,8 +101,8 @@ func (m *Model) actions() []action {
 			{"r", "Rename"},
 		}
 		host = append(host, action{"H", "Host key verification · fingerprint"})
-		if c.Options != nil {
-			host = append(host, action{"u", "Connect as another user"})
+		if !m.inVault() {
+			host = append(host, action{"u", "Connect as · saved logins"})
 		}
 		if !c.Imported {
 			host = append(host, action{"e", "Edit connection"})

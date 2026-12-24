@@ -237,7 +237,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	switch m.state {
 	case StateConnectionList:
 		cl := m.connectionList
-		if m.aliasUser != nil || cl.IsShowingDeleteConfirm() || cl.IsShowingPasswordModal() ||
+		if m.loginPicker != nil || cl.IsShowingDeleteConfirm() || cl.IsShowingPasswordModal() ||
 			cl.IsShowingRenameModal() {
 			return nil
 		}

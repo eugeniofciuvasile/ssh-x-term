@@ -27,7 +27,7 @@ login.
 | `sxt -G app` | Inspect an alias in your SSH config. Blocked settings produce a nonzero exit. The output contains hostnames and file paths, so review it before sharing. |
 | `sxt app`, `sxt reader@app`, `sxt -as reader -ssh app` | Connect directly using the native resolver. Accepts literal hosts covered by wildcard rules. `-F` selects a different source file for this invocation. |
 | `sxt -l`, `sxt -c <id>` | Pick a saved profile or connect to its exact ID. |
-| `u` on an imported SSH alias | Resolve a one-time username, including user-dependent Match rules. Bypass saved destination passwords and passphrases. Configured identity files and agent keys remain available. |
+| `u` on a local profile | [Select a login](CONTROLS.md#alternate-logins) or type a one-time user. Aliases re-evaluate Match rules. Configured identities and agent keys remain available. |
 | `s` and `t` | Open the integrated SFTP browser and tunnel manager. |
 
 ## Native support in this review build

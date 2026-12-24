@@ -5,6 +5,32 @@ saves them. **Esc** discards the preview. The app writes `~/.config/ssh-x-term/s
 privately and checks for concurrent edits. If another instance has changed it, restart before
 saving again. Direct **o** and **Ctrl+T** changes on Hosts save immediately.
 
+## Alternate logins
+
+Press **u** on a local host. Type a username for one connection or use **↑↓** in the
+username field to select a saved login. **Tab** switches between username and optional
+password. **Enter** opens SSH and **Ctrl+F** opens SFTP. **Esc** returns to Hosts.
+A password you type takes priority for this connection.
+
+**Ctrl+S** saves a login. SXT keeps the username, resolved endpoint, host key alias and
+an optional keyring reference in `profiles.json`. The system keyring stores the password.
+Leaving the password blank preserves an existing entry. **Ctrl+D** in the username field
+followed by **y** removes the selected login and its password. Removing or hiding its
+parent profile also removes these alternate logins.
+
+Typing a name alone never selects a saved password. Alternate logins skip the parent
+password, key passphrase, sudo password and automatic tunnels. They stay inside SXT and
+cannot be restored from a layout. SSH aliases still use the configured agent, identity
+files and user-specific Match rules. A changed endpoint or host key alias requires
+recreating the saved login. Bitwarden accounts use their own entries.
+
+## SSH authentication
+
+Check the jump host or destination on the card before answering. **Enter** advances
+through each question and **Esc** cancels the connection. For background panes, focus
+the pane to answer within two minutes. Server challenges always use masked input.
+See the [native SSH guide](OPENSSH_COMPATIBILITY.md) for method order and limits.
+
 ## General
 
 Move with ↑ and ↓. Use ← and → to cycle choices. On a wide terminal click a palette to preview

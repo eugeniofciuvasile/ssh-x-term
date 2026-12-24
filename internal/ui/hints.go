@@ -113,8 +113,26 @@ func (m *Model) helpPairs() []string {
 	switch m.state {
 	case StateConnectionList:
 		cl := m.connectionList
-		if m.aliasUser != nil {
-			return hint("Enter", "Connect", "Esc", "Cancel")
+		if p := m.loginPicker; p != nil {
+			if p.removing {
+				return hint("y", "Remove", "Esc", "Keep")
+			}
+			return hint(
+				"Enter",
+				"SSH",
+				"Ctrl+F",
+				"Files",
+				"↑↓",
+				"Logins",
+				"Tab",
+				"Field",
+				"Ctrl+S",
+				"Save",
+				"Ctrl+D",
+				"Remove",
+				"Esc",
+				"Back",
+			)
 		}
 		if cl.IsShowingPasswordModal() {
 			return hint("v", "Reveal / hide", "c", "Copy", "Esc", "Close")

@@ -210,7 +210,7 @@ configuration examples.
 | <kbd>L</kbd> | [Lock Bitwarden in SXT](docs/CONTROLS.md#vault-idle-lock) |
 | <kbd>,</kbd> | Open Settings and preview defaults |
 | <kbd>Ctrl+T</kbd> | Cycle and save the palette |
-| <kbd>u</kbd> | Connect once as another user on an imported SSH alias |
+| <kbd>u</kbd> | [Choose a saved login](docs/CONTROLS.md#alternate-logins) or connect once as another user on a local host |
 | <kbd>t</kbd> | Manage tunnels for the selected host |
 | <kbd>T</kbd> | Open the system overview |
 | <kbd>#</kbd> | Manage tags and filter by category |
@@ -276,7 +276,7 @@ Open **w** from Hosts. Press **n**, enter a name and confirm to save the current
 previews a saved layout and **y** opens fresh shells alongside existing tabs. **d** followed by
 **y** removes the saved layout. SXT stores the workspace name, profile references, pane order,
 layout and focus in `~/.config/ssh-x-term/workspaces.json`. Commands, scrollback, passwords and
-running processes are not restored. One-time logins cannot be saved. Load the relevant Bitwarden
+running processes are not restored. Alternate logins stay out of layouts. Load the relevant Bitwarden
 collection before restoring its profiles. Missing or blocked profiles stop restoration before
 any connection starts.
 
