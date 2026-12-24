@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Record the actual SXT executable in a private Linux desktop with disposable data."""
+
 import argparse
 import contextlib
 import os
-from pathlib import Path
 import shlex
 import shutil
 import socket
@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = "1536x864"
@@ -82,10 +83,12 @@ class Tour:
         width = int(self.tmux("display-message", "-p", "#{pane_width}"))
         split = int(width * number / count)
         progress = "#[fg=#55e6c1]" + "━" * split + "#[fg=#294357]" + "━" * (width - split)
-        label = (f"#[bg=#55e6c1,fg=#0e1822,bold]  {number:02} / {count:02}  "
-                 f"#[bg=#192b3b,fg=#f4f8fc]  {title}"
-                 f"#[align=right,fg=#88d9fe] {keys}   "
-                 "#[fg=#91aabc,nobold]   DEMO DATA  ")
+        label = (
+            f"#[bg=#55e6c1,fg=#0e1822,bold]  {number:02} / {count:02}  "
+            f"#[bg=#192b3b,fg=#f4f8fc]  {title}"
+            f"#[align=right,fg=#88d9fe] {keys}   "
+            "#[fg=#91aabc,nobold]   DEMO DATA  "
+        )
         self.tmux("set", "-g", "status-format[0]", progress)
         self.tmux("set", "-g", "status-format[1]", label)
         self.tmux("refresh-client", "-S")
@@ -318,14 +321,50 @@ set -g escape-time 10
 set -g display-time 0
 set -g allow-rename off
 """)
-    tour.tmux("-f", str(conf), "new-session", "-d", "-x", "136", "-y", "33",
-              "-s", "tour", "-c", str(base / "lab/studio"), "exec " + shlex.quote(str(base / "sxt")))
+    tour.tmux(
+        "-f",
+        str(conf),
+        "new-session",
+        "-d",
+        "-x",
+        "136",
+        "-y",
+        "33",
+        "-s",
+        "tour",
+        "-c",
+        str(base / "lab/studio"),
+        "exec " + shlex.quote(str(base / "sxt")),
+    )
     try:
-        with process("kitty", "--config", "NONE", "-o", "linux_display_server=x11",
-                     "-o", "initial_window_width=1536", "-o", "initial_window_height=864",
-                     "-o", "remember_window_size=no", "-o", "font_family=JetBrains Mono",
-                     "-o", "font_size=14", "-o", "background=#0e1822", "-o", "window_padding_width=12",
-                     "tmux", "-S", tour.socket, "attach", "-t", "tour", stderr=sp.DEVNULL):
+        with process(
+            "kitty",
+            "--config",
+            "NONE",
+            "-o",
+            "linux_display_server=x11",
+            "-o",
+            "initial_window_width=1536",
+            "-o",
+            "initial_window_height=864",
+            "-o",
+            "remember_window_size=no",
+            "-o",
+            "font_family=JetBrains Mono",
+            "-o",
+            "font_size=14",
+            "-o",
+            "background=#0e1822",
+            "-o",
+            "window_padding_width=12",
+            "tmux",
+            "-S",
+            tour.socket,
+            "attach",
+            "-t",
+            "tour",
+            stderr=sp.DEVNULL,
+        ):
             tour.wait("Atlas Gateway")
             for _ in range(90):
                 if tour.tmux("list-clients").strip():
@@ -341,36 +380,70 @@ set -g allow-rename off
             if quick:
                 tour.show(port)
                 return
-            encoders = sp.check_output(["ffmpeg", "-hide_banner", "-encoders"],text=True)
-            codec = (["-c:v","libx264","-crf","15","-preset","veryfast"] if "libx264 " in encoders
-                     else ["-c:v","libopenh264","-b:v","4500k"])
-            cmd = ["ffmpeg", "-v", "error", "-f", "x11grab", "-framerate", "24", "-draw_mouse", "0",
-                   "-video_size", SIZE, "-i", os.environ["DISPLAY"], "-an", *codec, "-g", "48",
-                   "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(base/"tour.mp4")]
+            encoders = sp.check_output(["ffmpeg", "-hide_banner", "-encoders"], text=True)
+            codec = (
+                ["-c:v", "libx264", "-crf", "15", "-preset", "veryfast"]
+                if "libx264 " in encoders
+                else ["-c:v", "libopenh264", "-b:v", "4500k"]
+            )
+            cmd = [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "x11grab",
+                "-framerate",
+                "24",
+                "-draw_mouse",
+                "0",
+                "-video_size",
+                SIZE,
+                "-i",
+                os.environ["DISPLAY"],
+                "-an",
+                *codec,
+                "-g",
+                "48",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(base / "tour.mp4"),
+            ]
             with process(*cmd, stdin=sp.PIPE) as video:
                 tour.show(port)
                 video.communicate(input=b"q\n", timeout=15)
                 if video.returncode:
                     raise RuntimeError("Video encoding failed")
     finally:
-        sp.run(["tmux", "-S", tour.socket, "kill-server"], stderr=sp.DEVNULL)
+        sp.run(["tmux", "-S", tour.socket, "kill-server"], stderr=sp.DEVNULL, check=False)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Exercise demo screens without encoding")
+    parser.add_argument(
+        "--check", action="store_true", help="Exercise demo screens without encoding"
+    )
     parser.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
-    parser.add_argument("--out", type=Path, default=ROOT/"media")
+    parser.add_argument("--out", type=Path, default=ROOT / "media")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sxt-tour-") as tmp:
         base = Path(tmp)
-        for src, name in [("./cmd/sxt","sxt"),("./tools/demo","fixtures")]:
-            run("go","build","-trimpath","-buildvcs=false","-o",base/name,src,cwd=ROOT)
-        env = dict(PATH=os.environ["PATH"], HOME=str(base/"lab"), USER="demo",
-                   LANG="C.UTF-8", TERM="xterm-256color", COLORTERM="truecolor",
-                   SHELL="/bin/sh", LIBGL_ALWAYS_SOFTWARE="1", XDG_RUNTIME_DIR=tmp,
-                   DBUS_SESSION_BUS_ADDRESS="unix:path="+tmp+"/no-bus")
-        with process(base/"fixtures",base/"lab", stdout=sp.PIPE, env=env, text=True) as server:
+        for src, name in [("./cmd/sxt", "sxt"), ("./tools/demo", "fixtures")]:
+            run("go", "build", "-trimpath", "-buildvcs=false", "-o", base / name, src, cwd=ROOT)
+        env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(base / "lab"),
+            "USER": "demo",
+            "LANG": "C.UTF-8",
+            "TERM": "xterm-256color",
+            "COLORTERM": "truecolor",
+            "SHELL": "/bin/sh",
+            "LIBGL_ALWAYS_SOFTWARE": "1",
+            "XDG_RUNTIME_DIR": tmp,
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + tmp + "/no-bus",
+        }
+        with process(base / "fixtures", base / "lab", stdout=sp.PIPE, env=env, text=True) as server:
             port = int(server.stdout.readline())
             child = (
                 "import runpy, sys, pathlib\n"
@@ -378,20 +451,55 @@ def main():
                 "record(pathlib.Path(sys.argv[2]), int(sys.argv[3]), "
                 "sys.argv[4]=='1', sys.argv[5]=='1')"
             )
-            run("xvfb-run","-a","-s",f"-screen 0 {SIZE}x24 -nolisten tcp",sys.executable,
-                "-c",child,Path(__file__).resolve(),base,str(port),str(int(args.check)),
-                str(int(args.tunnels_only)),env=env)
+            run(
+                "xvfb-run",
+                "-a",
+                "-s",
+                f"-screen 0 {SIZE}x24 -nolisten tcp",
+                sys.executable,
+                "-c",
+                child,
+                Path(__file__).resolve(),
+                base,
+                str(port),
+                str(int(args.check)),
+                str(int(args.tunnels_only)),
+                env=env,
+            )
         if args.check:
             return
-        src = base/"tour.mp4"
+        src = base / "tour.mp4"
         filters = "fps=7,scale=960:-2:flags=lanczos"
-        run("ffmpeg","-v","error","-i",src,"-vf",filters+",palettegen","-frames:v","1",base/"palette.png")
-        run("ffmpeg","-v","error","-i",src,"-i",base/"palette.png","-lavfi",
-            filters+"[scaled];[scaled][1:v]paletteuse=dither=none:diff_mode=rectangle","-loop","0",base/"tour.gif")
-        args.out.mkdir(exist_ok=True,parents=True)
-        for name in ("tour.gif","tour.mp4"):
+        run(
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            src,
+            "-vf",
+            filters + ",palettegen",
+            "-frames:v",
+            "1",
+            base / "palette.png",
+        )
+        run(
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            src,
+            "-i",
+            base / "palette.png",
+            "-lavfi",
+            filters + "[scaled];[scaled][1:v]paletteuse=dither=none:diff_mode=rectangle",
+            "-loop",
+            "0",
+            base / "tour.gif",
+        )
+        args.out.mkdir(exist_ok=True, parents=True)
+        for name in ("tour.gif", "tour.mp4"):
             destination = name.replace("tour", "tunnels") if args.tunnels_only else name
-            shutil.copyfile(base/name,args.out/destination)
+            shutil.copyfile(base / name, args.out / destination)
 
 
 if __name__ == "__main__":
