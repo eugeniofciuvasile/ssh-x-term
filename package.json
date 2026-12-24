@@ -1,25 +1,30 @@
 {
   "name": "ssh-x-term",
-  "version": "2.1.4",
-  "description": "TUI to handle multiple SSH connections simultaneously",
+  "version": "3.0.0",
+  "description": "Manage SSH sessions, tiled terminals, SFTP transfers and tunnels in a native Go workspace",
   "main": "index.js",
   "bin": {
     "sxt": "index.js"
   },
   "scripts": {
-    "postinstall": "node install.js"
+    "postinstall": "node install.js",
+    "test": "node --test scripts/installer.test.js"
   },
   "files": [
-    "bin",
+    "SHA256SUMS",
     "install.js",
     "index.js",
     "README.md"
   ],
   "keywords": [
     "ssh",
+    "sftp",
+    "ssh-config",
+    "tunnels",
     "terminal",
-    "golang",
-    "cli"
+    "tui",
+    "bitwarden",
+    "go"
   ],
   "author": "Eugen Iofciu Vasile",
   "license": "MIT",

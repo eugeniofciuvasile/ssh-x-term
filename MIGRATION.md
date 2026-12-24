@@ -1,254 +1,62 @@
-# Migration Guide
-
-This document outlines the migration process between different versions of SSH-X-Term.
-
----
-
-## Version 2.0 - Pure Go SSH Client (February 2026)
-
-### 🚀 Major Changes
-
-Version 2.0 introduces a **complete rewrite** of the SSH connection layer, replacing external tools with a pure Go SSH client implementation.
-
-### What Changed
-
-#### 🔄 SSH Connection Method
-- **Old (< 2.0):** Used external tools (`ssh`, `passh`, `plink.exe`)
-- **New (>= 2.0):** Pure Go SSH client (`golang.org/x/crypto/ssh`)
-
-#### ✅ Benefits
-- **No external dependencies** - No need for passh, plink, or ssh command
-- **SSH Agent support** - Automatic integration with ssh-agent
-- **Encrypted keys** - Works seamlessly with encrypted SSH keys via ssh-agent
-- **Better compatibility** - Works on all platforms without external tools
-- **Faster connections** - Direct Go implementation
-- **More secure** - No shell command injection risks
-
-#### 🚀 New Features
-- **Direct connect flag:** `sxt -c <connection-id>` for instant connections
-- **Improved SSH agent integration** - Automatically uses loaded keys
-- **Built-in terminal support** - xterm-256color support
-- **Window resize handling** - Proper SIGWINCH support
-
-### Migration Steps (v1.x → v2.0)
-
-1. **Backup your configuration** (optional):
-   ```sh
-   cp ~/.ssh/config ~/.ssh/config.backup
-   ```
-
-2. **Update SSH-X-Term**:
-   ```sh
-   npm update -g ssh-x-term
-   # or
-   go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest
-   ```
-
-3. **Your existing connections work automatically!** - No config changes needed
-
-4. **Optional: Remove old dependencies**:
-   ```sh
-   # You can now safely remove these:
-   # - passh (Unix)
-   # - plink.exe (Windows)
-   ```
-
-5. **Setup SSH Agent** (for encrypted keys):
-   ```sh
-   # Start ssh-agent (add to ~/.bashrc or ~/.zshrc)
-   eval $(ssh-agent)
-   
-   # Add your keys
-   ssh-add ~/.ssh/id_rsa
-   ssh-add ~/.ssh/id_ed25519
-   ```
-
-### Compatibility
-
-- ✅ **Config files** - Fully compatible, no changes needed
-- ✅ **Keyring passwords** - Automatically loaded from system keyring
-- ✅ **SSH config** - All existing SSH config options work
-- ✅ **Bitwarden integration** - No changes needed
-- ✅ **TMUX integration** - Works the same way
-
-### Troubleshooting
-
-#### "passphrase required for encrypted key"
-**Solution:** Add your key to ssh-agent:
-```sh
-eval $(ssh-agent)
-ssh-add ~/.ssh/id_rsa
-```
-
-#### Connection works with old version but not new
-**Check:**
-1. Ensure ssh-agent has your keys: `ssh-add -l`
-2. Verify password is in keyring
-3. Check SSH config syntax: `~/.ssh/config`
-
----
-
-## Version 1.1.0 - SSH Config Migration
-
-### Overview
-
-Starting from version 1.1.0, SSH-X-Term now stores connection information in the standard `~/.ssh/config` file instead of a custom JSON file. This makes your SSH connections compatible with standard SSH tools and provides better integration with your existing SSH workflow.
-
-## Important Changes in v1.1.0
-
-### Clean Initialization
-When you first run v1.1.0, SSH-X-Term will:
-
-1. **Create dated backups** of your `~/.ssh/config` file (e.g., `config.backup.20231124-143052`)
-2. **Read all existing SSH entries** (even those without sxt metadata)
-3. **Add sxt metadata** to all entries as comments
-4. **Rewrite the config** with all entries properly tagged
-5. **Attempt password recovery** from keyring using hostname as fallback
-
-### No Duplicates
-The new implementation ensures that:
-- ✅ Existing SSH config entries are **never duplicated**
-- ✅ Each entry gets a unique `#sxt:id` on first save
-- ✅ All entries are properly managed after first run
-- ✅ Dated backups are created before every save operation
-
-## What Changed?
-
-### Before (v1.0.x)
-- Connections stored in `~/.config/ssh-x-term/ssh-x-term.json`
-- Custom JSON format
-- Passwords stored in system keyring
-
-### After (v1.1.0+)
-- Connections stored in `~/.ssh/config`
-- Standard SSH config format with metadata comments
-- Passwords still stored in system keyring
-- Fully compatible with standard SSH command-line tools
-- **Dated backups** created automatically (e.g., `config.backup.YYYYMMDD-HHMMSS`)
-
-## Automatic Migration
-
-When you first run the new version, SSH-X-Term will automatically:
-
-1. Detect your old JSON configuration file (if exists)
-2. Migrate all connections to `~/.ssh/config`
-3. Preserve passwords in the system keyring
-4. Create a backup of your old config at `~/.config/ssh-x-term/ssh-x-term.json.migrated`
-
-**For existing SSH config entries:**
-- Creates dated backup before any modifications
-- Adds sxt metadata to all entries
-- Attempts to recover passwords from keyring using:
-  1. Existing connection ID
-  2. Host pattern
-  3. Hostname
-  4. `username@hostname` combination
-
-## Password Recovery
-
-If you already had SSH connections before upgrading, SSH-X-Term will try to find passwords in your keyring:
-
-1. **If found**: Password is automatically associated with the new connection ID
-2. **If not found**: You'll be prompted to enter the password when connecting
-
-The following keyring IDs are checked:
-- Original connection ID (from JSON config)
-- SSH Host pattern (e.g., "myserver")
-- Hostname (e.g., "example.com")
-- User@Host combination (e.g., "admin@example.com")
-
-## Manual Migration
-
-If automatic migration was skipped, you can manually migrate:
-
-1. **Backup your current SSH config:**
-   ```bash
-   cp ~/.ssh/config ~/.ssh/config.backup
-   ```
-
-2. **View your old connections:**
-   Your old connections are in `~/.config/ssh-x-term/ssh-x-term.json`
-
-3. **Add connections through SSH-X-Term:**
-   - Run `sxt`
-   - Choose "Local Storage"
-   - Add your connections manually through the TUI
-
-## SSH Config Format
-
-SSH-X-Term stores connections in standard SSH config format with special comments for metadata:
-
-```ssh
-#sxt:id=sxt-a1b2c3d4e5f6g7h8
-#sxt:name=My Production Server
-#sxt:notes=Production database server
-#sxt:use_password=true
-Host production-db
-    HostName db.example.com
-    Port 22
-    User admin
-```
-
-### Metadata Comments
-
-- `#sxt:id` - Unique identifier for the connection
-- `#sxt:name` - Display name in SSH-X-Term
-- `#sxt:notes` - Additional notes
-- `#sxt:use_password` - Whether to use password or key authentication
-- `#sxt:public_key` - Public key content (if applicable)
-- `#sxt:organization_id` - Bitwarden organization ID (if using Bitwarden)
-
-## Benefits of SSH Config Storage
-
-1. **Standard Compatibility:** Your connections work with regular `ssh` command
-2. **Better Integration:** Share connections across multiple tools
-3. **Familiar Format:** Standard SSH config syntax
-4. **Easy Editing:** Edit connections manually if needed
-5. **Version Control:** Easily version control your SSH config (without passwords)
-
-## Troubleshooting
-
-### Migration Failed
-
-If migration fails:
-1. Check the logs at `~/.config/ssh-x-term/sxt.log`
-2. Ensure `~/.ssh` directory exists and is writable
-3. Manually add connections through the TUI
-
-### Lost Connections
-
-If connections are missing after migration:
-1. Check your old config at `~/.config/ssh-x-term/ssh-x-term.json.migrated`
-2. Check `~/.ssh/config` for entries
-3. Re-add connections through SSH-X-Term TUI
-
-### Password Issues
-
-If passwords are not working:
-- Passwords remain in the system keyring
-- The keyring service name hasn't changed
-- Try re-entering passwords if needed
-
-## Reverting to Old Version
-
-If you need to revert:
-
-1. **Restore your old JSON config:**
-   ```bash
-   cp ~/.config/ssh-x-term/ssh-x-term.json.migrated ~/.config/ssh-x-term/ssh-x-term.json
-   ```
-
-2. **Install old version:**
-   ```bash
-   npm install -g ssh-x-term@1.0.23
-   ```
-
-3. **Remove SSH config entries** (optional):
-   Edit `~/.ssh/config` and remove lines starting with `#sxt:`
-
-## Questions?
-
-If you encounter issues during migration:
-- Check the [GitHub Issues](https://github.com/eugeniofciuvasile/ssh-x-term/issues)
-- Open a new issue with details about your setup
-- Include logs from `~/.config/ssh-x-term/sxt.log`
+# Upgrade to SSH-X-Term 3.0.0
+
+Read [native SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) and the
+[release notes](CHANGELOG.md) before upgrading. Keep the current executable available
+until the new version has passed your own connection checks.
+
+## Protect existing data
+
+1. Close old SXT instances before changing versions. Keep a private backup of
+   `~/.ssh/config`, any included configuration files, `~/.ssh/known_hosts` and
+   `~/.config/ssh-x-term/`. Protect vault caches and logs as sensitive data.
+2. Keep the same OS account and keyring. Existing SXT IDs link imported connections to
+   stored credentials. A configuration backup by itself does not restore keyring entries.
+3. Run `sxt --version` and `sxt -i`. The latter reads the profile count without migrating
+   source files. Use `sxt -G alias` and `sxt -G user@alias` to check user, port, identity
+   paths and jumps. The output may contain private hostnames and file paths.
+4. Verify the destination key and each jump host independently. Test one non-production
+   shell, SFTP directory and forwarding rule before rolling out more widely.
+
+## Commands and shortcuts from v2
+
+| In v2 | In v3 |
+| --- | --- |
+| `sxt -i` runs initialization and migration | Counts local profiles without writing to SSH configuration. You can start SXT directly. |
+| `sxt -l` and `sxt -c ID` require initialization | Both work on first use. The picker filters while you type. |
+| SXT tries to launch inside tmux | The workspace runs directly. Use **o** on Hosts to change the new-window default. |
+| **s** opens the two-pane file manager | Files uses its own authenticated SFTP connection. **/** filters locally and **Ctrl+F** starts a recursive search while filtering. |
+| **Enter** in the tunnel form | Advances through fields and submits on Save. **Ctrl+S** saves from any field. |
+| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0` after publication. |
+
+## What changes from earlier versions
+
+- **Storage.** SXT reads existing SSH aliases, legacy SXT metadata and the older
+  `ssh-x-term.json` file. New local profiles and per-ID overrides live in
+  `profiles.json`. Removing an imported profile hides it in SXT. That action does
+  not remove its SSH alias from other clients. Earlier writers may have rewritten
+  SSH configuration during save or migration.
+- **Labels.** The tag catalog in `tags-v1.json` is separate from display names.
+  Bracketed text in existing names stays literal. Press **#** to manage tags and
+  **r** on Hosts to rename.
+- **Verification.** Use **H** on Hosts to review a profile fingerprint. After a
+  mismatch, **r** in the failed pane opens review for eligible personal records.
+  See [changed host keys](docs/CONTROLS.md#changed-host-keys).
+- **Account selection.** Local profiles open first by default. **b** opens Bitwarden.
+  **B** configures an isolated account. Keep using the external CLI option to reuse
+  its existing state. Check your account and server before entering a password.
+- **Keyboard.** **Esc** in a live pane reaches the remote application. Use **F12**
+  then **h** to return to Hosts. **F12** then **x** disconnects the current pane.
+  **T** opens the overview and **t** opens the selected tunnel manager.
+- **Go users.** The versioned module is `github.com/eugeniofciuvasile/ssh-x-term/v3`.
+  Update tool installation commands and any imports of `pkg/sshutil`. The installed
+  command remains `sxt`. Check for an older binary earlier on PATH.
+
+## Roll back
+
+Stop or complete transfers and close SXT. Launch the last trusted binary. Review changes
+before restoring any backup. Older versions can write to SSH config and may ignore v3
+overrides, tags, account selections and layouts. Keep those files for a later upgrade.
+Restoring a previous binary cannot undo remote file operations or vault edits.
+
+For the original JSON migration procedure, see the
+[historical v2 guide](https://github.com/eugeniofciuvasile/ssh-x-term/blob/v2.1.4/MIGRATION.md).

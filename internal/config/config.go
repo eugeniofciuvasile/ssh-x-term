@@ -1,204 +1,353 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"log"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 
-	keyring "github.com/zalando/go-keyring"
+	"github.com/zalando/go-keyring"
 )
 
-const (
-	defaultConfigFileName = "ssh-x-term.json"
-	keyringService        = "ssh-x-term" // Keyring service name
-)
+const keyringService = "ssh-x-term"
 
-type ConfigManager struct {
-	ConfigPath string
-	Config     *Config
+// SSHConfigManager merges read-only imports with SXT-owned state. Imported
+// profiles never become independent copies of a potentially changing route.
+type SSHConfigManager struct {
+	// ConfigPath is the personal SSH configuration. SystemConfigPath, when
+	// set, supplies shared defaults. Set both before calling Load or Resolve.
+	ConfigPath       string
+	SystemConfigPath string
+	statePath        string
+	state            localState
+	snapshot         []byte
+	connections      []SSHConnection
+	loaded           bool
+	rules            *sshRules
 }
 
-var IsTmuxAvailable bool = false
+type localState struct {
+	Logins    map[string][]Login  `json:"logins,omitempty"`
+	Version   int                 `json:"version"`
+	Profiles  []SSHConnection     `json:"profiles,omitempty"`
+	Overrides map[string]override `json:"overrides,omitempty"`
+}
 
-func NewConfigManager() (*ConfigManager, error) {
-	homeDir, err := os.UserHomeDir()
+type override struct {
+	Favorite bool            `json:"favorite,omitempty"`
+	Hidden   bool            `json:"hidden,omitempty"`
+	Name     string          `json:"name,omitempty"`
+	Pinned   *bool           `json:"pinned,omitempty"`
+	Order    *int            `json:"order,omitempty"`
+	Tunnels  *[]TunnelConfig `json:"tunnels,omitempty"`
+}
+
+// NewSSHConfigManager constructs paths without creating files or reading credentials.
+func NewSSHConfigManager() (*SSHConfigManager, error) {
+	home, err := os.UserHomeDir()
 	if err != nil {
-		log.Printf("Failed to get user home directory: %v", err)
 		return nil, err
 	}
-
-	configDir := filepath.Join(homeDir, ".config", "ssh-x-term")
-	if err := os.MkdirAll(configDir, 0755); err != nil {
-		log.Printf("Failed to create config directory: %v", err)
-		return nil, err
-	}
-
-	configPath := filepath.Join(configDir, defaultConfigFileName)
-
-	return &ConfigManager{
-		ConfigPath: configPath,
-		Config:     NewConfig(),
+	return &SSHConfigManager{
+		ConfigPath: filepath.Join(home, ".ssh", "config"),
+		statePath:  filepath.Join(home, ".config", "ssh-x-term", "profiles.json"),
 	}, nil
 }
 
-// AddConnection stores an SSH connection in the configuration.
-func (cm *ConfigManager) AddConnection(conn SSHConnection) error {
-	// Handle password securely using keyring
-	if conn.Password != "" {
-		if err := keyring.Set(keyringService, conn.ID, conn.Password); err != nil {
-			log.Fatalf("Failed to store password in keyring: %v", err)
-			return err
-		}
-		// Unset password in plaintext config
-		conn.Password = ""
+// Load reads the current sources and publishes a complete profile snapshot on success.
+func (m *SSHConfigManager) Load() error {
+	m.loaded = false
+	rules, err := m.parseRules()
+	if err != nil {
+		return err
 	}
-
-	// Handle sudo password securely using keyring
-	if conn.SudoPassword != "" {
-		if err := keyring.Set(keyringService, "sudo:"+conn.ID, conn.SudoPassword); err != nil {
-			log.Printf("Failed to store sudo password in keyring: %v", err)
-			return err
-		}
-		// Unset sudo password in plaintext config
-		conn.SudoPassword = ""
+	hosts := make([]SSHConnection, 0, len(rules.aliases))
+	for _, alias := range rules.aliases {
+		hosts = append(hosts, rules.resolve(alias, "", 0, nil))
 	}
-
-	for i, existing := range cm.Config.Connections {
-		if existing.ID == conn.ID {
-			cm.Config.Connections[i] = conn
-			return cm.Save()
+	// v1 JSON remains a read-only source. Keep its IDs and keyring entries.
+	legacy, err := readOptional(filepath.Join(filepath.Dir(m.statePath), "ssh-x-term.json"))
+	if err != nil {
+		return err
+	}
+	if legacy != nil {
+		var old Config
+		if err := json.Unmarshal(legacy, &old); err != nil {
+			return fmt.Errorf("read legacy SSH-X-Term profiles: %w", err)
+		}
+		for _, c := range old.Connections {
+			c.Imported = true
+			hosts = append(hosts, c)
 		}
 	}
-	cm.Config.Connections = append(cm.Config.Connections, conn)
-	return cm.Save()
+	snapshot, err := readOptional(m.statePath)
+	if err != nil {
+		return err
+	}
+	var state localState
+	if snapshot != nil {
+		if err := json.Unmarshal(snapshot, &state); err != nil {
+			return fmt.Errorf("read %s: %w", m.statePath, err)
+		}
+		if state.Version != 1 {
+			return fmt.Errorf("unsupported SXT profile version %d", state.Version)
+		}
+	}
+	state.Version = 1
+	if state.Overrides == nil {
+		state.Overrides = make(map[string]override)
+	}
+	var connections []SSHConnection
+	seen := make(map[string]bool)
+	for _, c := range append(hosts, state.Profiles...) {
+		if c.ID == "" || seen[c.ID] {
+			return fmt.Errorf("missing or duplicate connection ID %q", c.ID)
+		}
+		seen[c.ID] = true
+		if o, ok := state.Overrides[c.ID]; ok && c.Imported {
+			if o.Hidden {
+				continue
+			}
+			if o.Name != "" {
+				c.Name = o.Name
+			}
+			c.Favorite = o.Favorite
+			if o.Pinned != nil {
+				c.Pinned = *o.Pinned
+			}
+			if o.Order != nil {
+				c.Order = *o.Order
+			}
+			if o.Tunnels != nil {
+				c.Tunnels = *o.Tunnels
+			}
+		}
+		connections = append(connections, c)
+	}
+	m.rules = rules
+	m.state, m.snapshot, m.connections, m.loaded = state, snapshot, connections, true
+	return nil
 }
 
-// EditConnection updates an existing SSH connection in the configuration.
-func (cm *ConfigManager) EditConnection(conn SSHConnection) error {
-	// Handle password securely using keyring
-	if conn.Password != "" {
-		if err := keyring.Set(keyringService, conn.ID, conn.Password); err != nil {
-			log.Printf("Failed to store password in keyring: %v", err)
-			return err
-		}
-
-		// Unset password in plaintext config
-		conn.Password = ""
-	}
-
-	// Handle sudo password securely using keyring
-	if conn.SudoPassword != "" {
-		if err := keyring.Set(keyringService, "sudo:"+conn.ID, conn.SudoPassword); err != nil {
-			log.Printf("Failed to store sudo password in keyring: %v", err)
-			return err
-		}
-		// Unset sudo password in plaintext config
-		conn.SudoPassword = ""
-	}
-
-	for i, existing := range cm.Config.Connections {
-		if existing.ID == conn.ID {
-			cm.Config.Connections[i] = conn
-			return cm.Save()
-		}
-	}
-	log.Printf("Connection with ID %s not found for edit", conn.ID)
-	return errors.New("connection with ID " + conn.ID + " not found")
+func cloneConnection(c SSHConnection) SSHConnection {
+	c.Tunnels = slices.Clone(c.Tunnels)
+	c.CollectionIDs = slices.Clone(c.CollectionIDs)
+	return c
 }
 
-// DeleteConnection removes an SSH connection from the configuration and keyring.
-func (cm *ConfigManager) DeleteConnection(id string) error {
-	// Remove password from keyring
-	if err := keyring.Delete(keyringService, id); err != nil {
-		log.Printf("Failed to delete password from keyring (may not exist): %v", err)
+// ListConnections returns profile copies without performing any keyring lookups.
+func (m *SSHConfigManager) ListConnections() []SSHConnection {
+	out := slices.Clone(m.connections)
+	for i, c := range out {
+		out[i] = cloneConnection(c)
 	}
-
-	// Remove sudo password from keyring
-	if err := keyring.Delete(keyringService, "sudo:"+id); err != nil {
-		log.Printf("Failed to delete sudo password from keyring (may not exist): %v", err)
-	}
-
-	for i, conn := range cm.Config.Connections {
-		if conn.ID == id {
-			cm.Config.Connections = slices.Delete(cm.Config.Connections, i, i+1)
-			return cm.Save()
-		}
-	}
-	log.Printf("Connection with ID %s not found for deletion", id)
-	return errors.New("connection with ID " + id + " not found")
+	return out
 }
 
-// GetConnection retrieves an SSH connection, including its password if stored.
-func (cm *ConfigManager) GetConnection(id string) (SSHConnection, bool) {
-	for _, conn := range cm.Config.Connections {
-		if conn.ID == id {
-			// Retrieve password or passphrase from keyring
-			// For key-based auth, use "passphrase:" prefix; for password auth, use ID directly
-			var keyringKey string
-			if conn.UsePassword {
-				keyringKey = id
-			} else {
-				keyringKey = "passphrase:" + id
-			}
+func secretID(c SSHConnection) string {
+	if c.UsePassword {
+		return c.ID
+	}
+	return "passphrase:" + c.ID
+}
 
-			password, err := keyring.Get(keyringService, keyringKey)
-			if err != nil {
-				log.Printf("Failed to retrieve password from keyring (key: %s): %v", keyringKey, err)
-			} else {
-				conn.Password = password
-				log.Printf("Retrieved password from keyring for connection ID: %s (key: %s)", id, keyringKey)
+// GetConnection returns a profile and any available saved credentials for an explicit lookup.
+func (m *SSHConfigManager) GetConnection(id string) (SSHConnection, bool) {
+	for _, c := range m.connections {
+		if c.ID == id {
+			if !c.OneTime {
+				c.Password, _ = keyring.Get(keyringService, secretID(c))
+				c.SudoPassword, _ = keyring.Get(keyringService, "sudo:"+c.ID)
 			}
-
-			// Retrieve sudo password from keyring
-			sudoPassword, err := keyring.Get(keyringService, "sudo:"+id)
-			if err != nil {
-				log.Printf("Failed to retrieve sudo password from keyring (key: %s): %v", "sudo:"+id, err)
-			} else {
-				conn.SudoPassword = sudoPassword
-				log.Printf("Retrieved sudo password from keyring for connection ID: %s", id)
-			}
-
-			return conn, true
+			return cloneConnection(c), true
 		}
 	}
 	return SSHConnection{}, false
 }
 
-// ListConnections retrieves all SSH connections, excluding passwords for security.
-func (cm *ConfigManager) ListConnections() []SSHConnection {
-	return cm.Config.Connections
+func (m *SSHConfigManager) ensureLoaded() error {
+	if !m.loaded {
+		return m.Load()
+	}
+	return nil
 }
 
-// Load loads the SSH connections from the config file.
-func (cm *ConfigManager) Load() error {
-	data, err := os.ReadFile(cm.ConfigPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+// AddConnection creates a local profile and stores supplied secrets in the system keyring.
+func (m *SSHConfigManager) AddConnection(c SSHConnection) error {
+	if err := m.ensureLoaded(); err != nil {
+		return err
+	}
+	if c.ID == "" {
+		c.ID = "sxt-" + rand.Text()
+	}
+	if _, used := m.state.Overrides[c.ID]; used ||
+		slices.ContainsFunc(m.connections, func(v SSHConnection) bool { return v.ID == c.ID }) {
+		return fmt.Errorf("connection ID %q already exists", c.ID)
+	}
+	c.Imported, c.Options = false, nil
+	next := append(slices.Clone(m.connections), withoutSecrets(c))
+	return m.commit(next, m.state.Overrides, c)
+}
+
+func withoutSecrets(c SSHConnection) SSHConnection {
+	c.Password, c.SudoPassword, c.PrivateKey = "", "", nil
+	c.LoginPassword, c.Passphrase = "", ""
+	return cloneConnection(c)
+}
+
+// EditConnection updates an SXT profile or the presentation metadata of a read-only import.
+func (m *SSHConfigManager) EditConnection(c SSHConnection) error {
+	if err := m.ensureLoaded(); err != nil {
+		return err
+	}
+	next := slices.Clone(m.connections)
+	overrides := maps.Clone(m.state.Overrides)
+	for i, old := range next {
+		if old.ID != c.ID {
+			continue
 		}
-		log.Printf("Failed to read config file: %v", err)
-		return err
+		if old.Imported {
+			if old.Host != c.Host || old.HostPattern != c.HostPattern || old.Port != c.Port ||
+				old.Username != c.Username || old.UsePassword != c.UsePassword ||
+				old.KeyFile != c.KeyFile {
+				return errors.New(
+					"imported endpoint is read-only, edit the source or add a new local profile",
+				)
+			}
+			o := overrides[c.ID]
+			o.Favorite = c.Favorite
+			if c.Name != old.Name {
+				o.Name = c.Name
+			}
+			if c.Pinned != old.Pinned {
+				pin := c.Pinned
+				o.Pinned = &pin
+			}
+			if c.Order != old.Order {
+				order := c.Order
+				o.Order = &order
+			}
+			if !slices.Equal(c.Tunnels, old.Tunnels) {
+				tunnels := slices.Clone(c.Tunnels)
+				if tunnels == nil {
+					tunnels = []TunnelConfig{}
+				}
+				o.Tunnels = &tunnels
+			}
+			overrides[c.ID] = o
+		}
+		c.Imported, c.Options = old.Imported, old.Options
+		next[i] = withoutSecrets(c)
+		return m.commit(next, overrides, c)
 	}
-	if err := json.Unmarshal(data, &cm.Config); err != nil {
-		log.Printf("Failed to parse config file: %v", err)
-		return err
-	}
-	return nil
+	return fmt.Errorf("unknown connection %q", c.ID)
 }
 
-// Save saves the SSH connections to the config file.
-func (cm *ConfigManager) Save() error {
-	data, err := json.MarshalIndent(cm.Config, "", "  ")
-	if err != nil {
-		log.Printf("Failed to marshal config: %v", err)
+// SetPinned changes the local pin without modifying a source file or shared vault item.
+func (m *SSHConfigManager) SetPinned(id string, pinned bool) error {
+	if err := m.ensureLoaded(); err != nil {
 		return err
 	}
-	if err := os.WriteFile(cm.ConfigPath, data, 0644); err != nil {
-		log.Printf("Failed to write config file: %v", err)
+	for _, c := range m.connections {
+		if c.ID == id {
+			c.Pinned = pinned
+			return m.EditConnection(c)
+		}
+	}
+	return fmt.Errorf("unknown connection %q", id)
+}
+
+// SetFavorite changes membership in the local Favorites view.
+func (m *SSHConfigManager) SetFavorite(id string, favorite bool) error {
+	if err := m.ensureLoaded(); err != nil {
 		return err
 	}
-	return nil
+	for _, c := range m.connections {
+		if c.ID == id {
+			c.Favorite = favorite
+			return m.EditConnection(c)
+		}
+	}
+	return fmt.Errorf("unknown connection %q", id)
+}
+
+// SaveOrder persists a complete ranking in one operation, including tied rows.
+func (m *SSHConfigManager) SaveOrder(ranked []SSHConnection) error {
+	if err := m.ensureLoaded(); err != nil {
+		return err
+	}
+	ranks := make(map[string]int, len(ranked))
+	for i, c := range ranked {
+		ranks[c.ID] = i
+	}
+	next := slices.Clone(m.connections)
+	overrides := maps.Clone(m.state.Overrides)
+	for i, c := range next {
+		rank, ok := ranks[c.ID]
+		if !ok || len(ranks) != len(next) {
+			return errors.New("host list changed, reload before reordering")
+		}
+		next[i].Order = rank
+		if c.Imported {
+			o := overrides[c.ID]
+			o.Order = &rank
+			overrides[c.ID] = o
+		}
+	}
+	return m.commit(next, overrides, SSHConnection{})
+}
+
+// DeleteConnection hides an import or deletes a local profile and its keyring entries.
+func (m *SSHConfigManager) DeleteConnection(id string) error {
+	if err := m.ensureLoaded(); err != nil {
+		return err
+	}
+	for i, c := range m.connections {
+		if c.ID != id {
+			continue
+		}
+		overrides := maps.Clone(m.state.Overrides)
+		if c.Imported {
+			overrides[id] = override{Hidden: true}
+		}
+		next := slices.Delete(slices.Clone(m.connections), i, i+1)
+		oldLogins := m.Logins(id)
+		logins := maps.Clone(m.state.Logins)
+		delete(logins, id)
+		if err := m.commitLogins(next, overrides, SSHConnection{}, logins); err != nil {
+			return err
+		}
+		var cleanup error
+		for _, l := range oldLogins {
+			cleanup = errors.Join(cleanup, removeLoginSecret(id, l))
+		}
+		if !c.Imported {
+			for _, k := range []string{id, "sudo:" + id, "passphrase:" + id} {
+				if err := keyring.Delete(
+					keyringService,
+					k,
+				); err != nil &&
+					!errors.Is(err, keyring.ErrNotFound) {
+					cleanup = errors.Join(
+						cleanup,
+						fmt.Errorf("profile removed but keyring cleanup failed: %w", err),
+					)
+				}
+			}
+		}
+		return cleanup
+	}
+	return fmt.Errorf("unknown connection %q", id)
+}
+
+// Save commits the current snapshot only if the underlying file has not changed.
+func (m *SSHConfigManager) Save() error {
+	if err := m.ensureLoaded(); err != nil {
+		return err
+	}
+	return m.commit(m.connections, m.state.Overrides, SSHConnection{})
 }

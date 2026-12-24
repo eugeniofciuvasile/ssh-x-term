@@ -2,156 +2,90 @@ package components
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/lipgloss"
-)
 
-// --- Palette based on the Gopher Bubble Tea Image ---
-var (
-	// The vibrant purple from the window header and straw
-	colorPrimary = lipgloss.Color("#974FD7")
-	// The cyan/blue from the Gopher's skin and "ssh" text
-	colorSecondary = lipgloss.Color("#00ADD8")
-	// The cream/beige from the tea drink (used for headers and highlights)
-	colorAccent = lipgloss.Color("#F0D8B2")
-	// Standard text colors
-	colorText     = lipgloss.Color("#FAFAFA")
-	colorSubText  = lipgloss.Color("#7D7D7D")
-	colorError    = lipgloss.Color("#FF5555")
-	colorInactive = lipgloss.Color("#4D4D4D")
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 var (
-	// --- General Layout Styles ---
-
-	// Main View Titles
-	titleStyle = lipgloss.NewStyle().
-			MarginLeft(2).
-			MarginTop(1).
-			Foreground(colorPrimary). // Purple
-			Bold(true)
-
-	// Standard bold header for sections
-	sectionTitleStyle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(colorPrimary).
-				MarginBottom(1)
-
-	// Generic container padding
-	containerStyle = lipgloss.NewStyle().
-			Padding(1, 2)
-
-	// --- List & Table Styles ---
-
-	paginationStyle = list.DefaultStyles().PaginationStyle.PaddingLeft(4)
-	helpStyle       = list.DefaultStyles().HelpStyle.PaddingLeft(4).Align(lipgloss.Center).PaddingBottom(1)
-
-	// Table column headers
-	headerStyle = lipgloss.NewStyle().
-			Foreground(colorAccent).
-			Bold(true)
-
-	// Standard row item
-	itemStyle = lipgloss.NewStyle().PaddingLeft(2)
-
-	// Selected row item
-	selectedItemStyle = lipgloss.NewStyle().
-				Border(lipgloss.NormalBorder(), false, false, false, true).
-				BorderForeground(colorPrimary). // Purple border
-				Foreground(colorPrimary).       // Purple text
-				PaddingLeft(1)
-
-	// --- Form & Input Styles (Consolidated) ---
-
-	// Focused input fields
-	focusedStyle = lipgloss.NewStyle().Foreground(colorPrimary)
-	// Blurred/Inactive input fields
-	blurredStyle = lipgloss.NewStyle().Foreground(colorInactive)
-	noStyle      = lipgloss.NewStyle()
-
-	// Buttons
-	focusedButton = focusedStyle.Render("[ Submit ]")
-	blurredButton = fmt.Sprintf("[ %s ]", blurredStyle.Render("Submit"))
-
-	// Error messages
-	errorStyle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(colorError).
-			Padding(0, 2)
-
-	// --- SCP / File Manager Styles ---
-
-	// Header for file panels
-	scpHeaderStyle = lipgloss.NewStyle().
-			Bold(true).
-			Background(colorPrimary). // Purple background
-			Foreground(colorText).
-			Align(lipgloss.Center).
-			Padding(0, 1)
-
-	// Inactive file panel
-	scpPanelStyle = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(colorInactive).
-			Padding(1, 2)
-
-	// Active file panel
-	scpActivePanelStyle = lipgloss.NewStyle().
-				Border(lipgloss.RoundedBorder()).
-				BorderForeground(colorSecondary). // Blue border for active focus
-				Padding(1, 2)
-
-	// Directory names
-	scpDirStyle = lipgloss.NewStyle().
-			Foreground(colorSecondary). // Blue text
-			Bold(true)
-
-	// Selected file in list
-	scpSelectedStyle = lipgloss.NewStyle().
-				Background(lipgloss.Color("237")).
-				Foreground(colorAccent).
-				Bold(true)
-
-	scpStatusStyle = lipgloss.NewStyle().
-			Foreground(colorSubText).
-			Background(lipgloss.Color("235")).
-			Padding(0, 2)
-
-	// --- Terminal Styles ---
-
-	terminalHeaderStyle = lipgloss.NewStyle().
-				Bold(true).
-				Background(colorPrimary). // Purple background
-				Foreground(colorText).
-				Align(lipgloss.Center).
-				Padding(0, 1)
-
-	terminalErrorStyle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(colorError).
-				Align(lipgloss.Center).
-				Padding(1, 0)
+	colorSecondary, colorSubText, colorError                   lipgloss.Color
+	focusedStyle, blurredStyle, errorStyle, terminalErrorStyle lipgloss.Style
+	focusedButton, blurredButton                               string
 )
 
-// --- Re-export aliases for backward compatibility ---
+func init() { ApplyTheme() }
 
-var (
-	// Generic Form aliases
-	formStyle      = containerStyle
-	formTitleStyle = sectionTitleStyle
-)
+// ApplyTheme refreshes component styles on the UI thread after a palette change.
+func ApplyTheme() {
+	p := theme.P
+	colorSecondary, colorSubText, colorError = p.Link, p.Muted, p.Error
+	focusedStyle = theme.Ink(p.Accent).Bold(true)
+	blurredStyle = theme.Ink(p.Text)
+	focusedButton = theme.Chip("Save")
+	blurredButton = theme.Muted("  Save")
+	errorStyle = theme.Ink(p.Error)
+	terminalErrorStyle = errorStyle.Padding(1, 1)
+}
 
-// formatBytes returns human-readable byte sizes (e.g. 1.2 KB, 4.5 MB)
-func formatBytes(b int64) string {
+func vaultList(l list.Model, label string) string {
+	items := l.VisibleItems()
+	w, h := l.Width(), l.Height()
+	header := theme.Between("  "+strings.ToUpper(label), fmt.Sprintf("%d  ", len(items)), w)
+	if l.FilterState() != list.Unfiltered {
+		header = "  Search  " + theme.Label(l.FilterValue()) + "▏"
+	}
+	lines := []string{theme.Bar(header, w)}
+	if label == "organizations" {
+		lines = append(lines, " "+theme.Accent("o")+"  Personal vault", theme.Rule(w))
+	}
+	start := max(0, l.Index()-max(1, h-len(lines))+1)
+	for i := start; i < len(items) && len(lines) < h; i++ {
+		value := theme.Label(items[i].FilterValue())
+		if i == l.Index() {
+			lines = append(lines, theme.Selection("› "+value, w))
+		} else {
+			lines = append(lines, theme.Text("  "+value))
+		}
+	}
+	if len(items) == 0 {
+		lines = append(lines, theme.Muted("  No "+label+" found."))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formField(width int, label string, in textinput.Model, active bool) string {
+	labelW := min(15, max(7, width/3))
+	prefix := "  "
+	style := theme.Muted
+	if active {
+		prefix = "› "
+		style = theme.Accent
+	}
+	in.Width = max(1, width-labelW-6)
+	in.Prompt = ""
+	return style(prefix+theme.Fit(label, labelW)) + " " + in.View()
+}
+
+func formCard(w, h int, title string, rows []string, message string) string {
+	if message != "" {
+		rows = append(rows, errorStyle.Render(theme.Label(message)))
+	}
+	return theme.Card(w, h, title, strings.Join(rows, "\n"))
+}
+
+func formatBytes(bytes int64) string {
 	const unit = 1024
-	if b < unit {
-		return fmt.Sprintf("%d B", b)
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
 	}
 	div, exp := int64(unit), 0
-	for n := b / unit; n >= unit; n /= unit {
+	for n := bytes / unit; n >= unit; n /= unit {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
+	return fmt.Sprintf("%.1f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }

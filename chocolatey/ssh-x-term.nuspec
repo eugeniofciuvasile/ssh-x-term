@@ -2,7 +2,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>ssh-x-term</id>
-    <version>2.0.3</version>
+    <version>3.0.0</version>
     <packageSourceUrl>https://github.com/eugeniofciuvasile/ssh-x-term</packageSourceUrl>
     <owners>Eugen Iofciu Vasile</owners>
     <title>SSH-X-Term</title>
@@ -14,24 +14,19 @@
     <projectSourceUrl>https://github.com/eugeniofciuvasile/ssh-x-term</projectSourceUrl>
     <docsUrl>https://github.com/eugeniofciuvasile/ssh-x-term#readme</docsUrl>
     <bugTrackerUrl>https://github.com/eugeniofciuvasile/ssh-x-term/issues</bugTrackerUrl>
-    <tags>ssh terminal tui cli go</tags>
-    <summary>TUI to handle multiple SSH connections simultaneously</summary>
+    <tags>ssh sftp tunnels terminal tui cli go bitwarden</tags>
+    <summary>Manage SSH sessions, file transfers and tunnels from your terminal.</summary>
     <description>
-**SSH-X-Term** is a modern, terminal-based SSH client with a rich TUI (Text User Interface) built on Bubble Tea.
+SSH-X-Term provides a native Go SSH workspace for Windows x64.
 
-As of version 2.0, SSH-X-Term is a fully self-contained SSH client implemented entirely in Go. There are no external SSH tools or wrappers involved — all SSH, SCP, SFTP, and terminal handling is built in.
+* Organize connections with tags, pins, favorites and search.
+* Open tabs, arrange terminal panes and save workspace layouts.
+* Queue and pause SFTP transfers.
+* Plan local and reverse forwards and monitor active tunnels.
+* Read SSH configuration without automatically rewriting the file.
 
-It combines SSH connection management, interactive terminals, SCP/SFTP file transfers, and secure credential storage into a single, fast, cross-platform application.
-
-Credentials can be stored securely using your local system keyring or directly in your Bitwarden vault.
-
-## Features
-
-* ✅ Pure Go SSH client — no ssh, no passh, no plink
-* ✅ Cross-platform — identical behavior on Linux, macOS, and Windows
-* ✅ Built-in terminal emulator — full xterm-256color support
-* ✅ SSH Agent integration — encrypted keys supported via ssh-agent
-* ✅ First-class TUI — fast, keyboard-driven, and mouse-aware
+Bitwarden support requires the optional Bitwarden CLI. See the documentation
+for supported SSH directives and the upgrade guide before moving from v2.
     </description>
     <releaseNotes>https://github.com/eugeniofciuvasile/ssh-x-term/releases</releaseNotes>
   </metadata>

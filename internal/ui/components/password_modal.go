@@ -1,83 +1,117 @@
 package components
 
 import (
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
+// PasswordEntry pairs a sensitive value with a label for the credential picker.
 type PasswordEntry struct {
 	Label    string
 	Password string
 }
 
+// PasswordModal presents masked credentials until the user explicitly reveals one.
 type PasswordModal struct {
+	write       func(string) (tea.Cmd, error)
+	revealUntil time.Time
+	reveal      bool
 	entries     []PasswordEntry
 	index       int
 	copied      bool
 	canceled    bool
 	width       int
 	height      int
-	copyTimeout *time.Timer
 }
 
-type resetCopiedMsg struct{}
+// ClipboardErrorMsg reports an unavailable clipboard without including its contents.
+type ClipboardErrorMsg struct{}
 
+type resetCopiedMsg struct{}
+type hideCredentialMsg time.Time
+
+// NewPasswordModal creates a password modal.
 func NewPasswordModal(password string) *PasswordModal {
 	return &PasswordModal{
 		entries: []PasswordEntry{{Label: "Password", Password: password}},
 	}
 }
 
+// NewMultiPasswordModal creates a multi password modal.
 func NewMultiPasswordModal(entries []PasswordEntry) *PasswordModal {
 	return &PasswordModal{
 		entries: entries,
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (m *PasswordModal) Init() tea.Cmd {
 	return nil
 }
 
+// CopyToClipboard writes text to the platform clipboard and reports provider failures.
 func CopyToClipboard(text string) error {
 	return clipboard.WriteAll(text)
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.SetSize(msg.Width, msg.Height)
 		return m, nil
 
+	case hideCredentialMsg:
+		if m.revealUntil.Equal(time.Time(msg)) {
+			m.reveal = false
+		}
+		return m, nil
 	case resetCopiedMsg:
 		m.copied = false
 		return m, nil
 
 	case tea.KeyMsg:
 		switch msg.String() {
+		case "v":
+			m.reveal = !m.reveal
+			if m.reveal {
+				const duration = 10 * time.Second
+				until := time.Now().Add(duration)
+				m.revealUntil = until
+				return m, tea.Tick(duration, func(time.Time) tea.Msg {
+					return hideCredentialMsg(until)
+				})
+			}
 		case "up", "k":
+			m.reveal = false
 			if m.index > 0 {
 				m.index--
 				m.copied = false
 			}
 		case "down", "j":
+			m.reveal = false
 			if m.index < len(m.entries)-1 {
 				m.index++
 				m.copied = false
 			}
 		case "c", "C":
-			if len(m.entries) > 0 {
-				err := CopyToClipboard(m.entries[m.index].Password)
-				if err == nil {
-					m.copied = true
-					return m, tea.Tick(time.Second*2, func(t time.Time) tea.Msg {
-						return resetCopiedMsg{}
-					})
+			if len(m.entries) > 0 && m.entries[m.index].Password != "" {
+				if m.write == nil {
+					return m, nil
 				}
+				expiry, err := m.write(m.entries[m.index].Password)
+				if err != nil {
+					return m, func() tea.Msg { return ClipboardErrorMsg{} }
+				}
+				m.copied = true
+				return m, tea.Batch(expiry, tea.Tick(
+					2*time.Second,
+					func(time.Time) tea.Msg { return resetCopiedMsg{} },
+				))
 			}
 		case "esc", "enter", "q":
 			m.canceled = true
@@ -91,88 +125,40 @@ func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// View renders the current state within the assigned terminal cells.
 func (m *PasswordModal) View() string {
-	if m.canceled {
-		return ""
-	}
-
-	titleText := "🔑 Connection Password"
-	if len(m.entries) > 1 {
-		titleText = "🔑 Select Password to Copy"
-	}
-
-	title := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(colorPrimary).
-		Render(titleText)
-
-	var content strings.Builder
-	content.WriteString(title + "\n\n")
-
+	rows := []string{""}
 	for i, entry := range m.entries {
-		style := lipgloss.NewStyle().Foreground(colorSubText)
-		prefix := "  "
-		if i == m.index && len(m.entries) > 1 {
-			style = lipgloss.NewStyle().Foreground(colorPrimary).Bold(true)
-			prefix = "> "
+		value := "••••••••"
+		if entry.Password == "" {
+			value = "Not stored"
+		} else if m.reveal && m.index == i {
+			value = theme.Clean(entry.Password)
 		}
-
-		label := style.Render(prefix + entry.Label + ":")
-		pass := entry.Password
-		if pass == "" {
-			pass = "(empty)"
+		line := "  " + theme.Fit(entry.Label, 17) + value
+		if i == m.index {
+			line = theme.Selection("›"+line[1:], min(64, m.width-6))
 		}
-
-		passStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("212")).Bold(true)
-		if i != m.index && len(m.entries) > 1 {
-			passStyle = lipgloss.NewStyle().Foreground(colorInactive)
-		}
-
-		content.WriteString(fmt.Sprintf("%s %s\n", label, passStyle.Render(pass)))
+		rows = append(rows, line)
 	}
-
-	copyStatus := " "
+	hint := "v  Reveal     c  Copy     Esc  Close"
+	if m.reveal {
+		hint = "v  Hide       c  Copy     Esc  Close"
+	}
 	if m.copied {
-		copyStatus = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("42")). // Green
-			Render("✓ Copied to clipboard!")
+		hint = "Copied to clipboard"
 	}
-	content.WriteString("\n" + copyStatus + "\n")
-
-	promptText := "Press C to copy, Esc/Enter to close"
-	if len(m.entries) > 1 {
-		promptText = "↑/↓ to select, C to copy, Esc/Enter to close"
-	}
-
-	prompt := lipgloss.NewStyle().
-		Foreground(colorInactive).
-		Render(promptText)
-	content.WriteString(prompt)
-
-	// Wrap in a bordered box
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(55).
-		Align(lipgloss.Center).
-		Render(content.String())
-
-	// Center on screen
-	return lipgloss.Place(
-		m.width,
-		m.height,
-		lipgloss.Center,
-		lipgloss.Center,
-		box,
-	)
+	rows = append(rows, "", theme.Muted(hint))
+	return formCard(m.width, m.height, "Credentials", rows, "")
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (m *PasswordModal) SetSize(width, height int) {
 	m.width = width
 	m.height = height
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (m *PasswordModal) IsCanceled() bool {
 	return m.canceled
 }

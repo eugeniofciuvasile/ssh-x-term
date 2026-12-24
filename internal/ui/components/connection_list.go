@@ -1,125 +1,62 @@
 package components
 
 import (
-	"fmt"
-	"io"
 	"slices"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-type ToggleOpenInNewTerminalMsg struct{}
-
+// DeleteConnectionMsg identifies the profile whose removal was confirmed.
 type DeleteConnectionMsg struct {
 	Connection config.SSHConnection
 }
 
+// RenameConnectionMsg requests a display label change for one profile.
 type RenameConnectionMsg struct {
 	Connection config.SSHConnection
 	NewName    string
 }
 
+// TogglePinnedMsg requests a pin change for the selected ID.
 type TogglePinnedMsg struct {
 	Connection config.SSHConnection
 }
 
+// MoveConnectionUpMsg requests a move toward the start of the active pin group.
 type MoveConnectionUpMsg struct {
 	Connection config.SSHConnection
 }
 
+// MoveConnectionDownMsg requests a move toward the end of the active pin group.
 type MoveConnectionDownMsg struct {
 	Connection config.SSHConnection
 }
 
 type connectionItem struct {
-	connection config.SSHConnection
+	search     string
+	connection *config.SSHConnection
 }
 
-func (i connectionItem) FilterValue() string { return i.connection.Name + " " + i.connection.Host }
+// FilterValue returns the searchable label for this list item.
+func (i connectionItem) FilterValue() string { return i.search }
 
-// connectionDelegate handles the rendering of each list item with dynamic widths
-type connectionDelegate struct {
-	nameWidth int
-	hostWidth int
-	userWidth int
-	portWidth int
-	authWidth int
+// Cache searchable metadata when the inventory changes. Never index credentials.
+func newConnectionItem(c *config.SSHConnection, tags []string) connectionItem {
+	fields := []string{c.Name, c.HostPattern, c.Host, c.Username}
+	return connectionItem{connection: c, search: strings.Join(append(fields, tags...), " ")}
 }
 
-func (d connectionDelegate) Height() int { return 1 }
-
-func (d connectionDelegate) Spacing() int { return 0 }
-
-func (d connectionDelegate) Update(msg tea.Msg, m *list.Model) tea.Cmd { return nil }
-
-func (d connectionDelegate) Render(w io.Writer, m list.Model, index int, listItem list.Item) {
-	i, ok := listItem.(connectionItem)
-	if !ok {
-		return
-	}
-
-	conn := i.connection
-
-	// Determine Authorization Method string
-	authMethod := "Agent"
-	if conn.UsePassword {
-		authMethod = "Password"
-	} else if conn.KeyFile != "" {
-		authMethod = "Key File"
-	}
-
-	// Format columns using the dynamic widths stored in the delegate
-	name := conn.Name
-	if conn.Pinned {
-		name = "📌 " + name
-	}
-	name = truncate(name, d.nameWidth)
-	host := truncate(conn.Host, d.hostWidth)
-	user := truncate(conn.Username, d.userWidth)
-	port := truncate(fmt.Sprintf("%d", conn.Port), d.portWidth)
-	auth := truncate(authMethod, d.authWidth)
-
-	// Render row
-	var style lipgloss.Style
-	if index == m.Index() {
-		style = selectedItemStyle
-	} else {
-		style = itemStyle
-	}
-
-	// Build the row string using Lipgloss for alignment
-	row := lipgloss.JoinHorizontal(lipgloss.Left,
-		lipgloss.NewStyle().Width(d.nameWidth).Render(name),
-		lipgloss.NewStyle().Width(d.hostWidth).Render(host),
-		lipgloss.NewStyle().Width(d.userWidth).Render(user),
-		lipgloss.NewStyle().Width(d.portWidth).Render(port),
-		lipgloss.NewStyle().Width(d.authWidth).Render(auth),
-	)
-
-	fmt.Fprint(w, style.Render(row))
-}
-
-// Helper to truncate strings that are too long
-func truncate(s string, max int) string {
-	if max < 3 {
-		return ""
-	}
-	if len(s) > max-1 {
-		return s[:max-2] + "…"
-	}
-	return s
-}
-
+// ConnectionList coordinates the host table, search scopes and host-specific dialogs.
 type ConnectionList struct {
-	list              list.Model
-	Connections       []config.SSHConnection
-	selectedConn      *config.SSHConnection
-	highlightedConn   *config.SSHConnection
-	openInNewTerminal bool
+	list            list.Model
+	Connections     []config.SSHConnection
+	selectedConn    *config.SSHConnection
+	highlightedConn *config.SSHConnection
 
 	// Delete confirmation dialog
 	showDeleteConfirm bool
@@ -134,79 +71,36 @@ type ConnectionList struct {
 	showRenameModal bool
 	renameModal     *RenameModal
 
-	// layout stores the current column widths for header rendering
-	layout connectionDelegate
+	width, height, scope, first int
+	SearchKey, TagsKey, SortKey string
+	Tags                        *config.HostTags
+	TagFilter                   string
+	measured                    hostMeasurements
+	tagNumbers                  map[string]int
+	favorites, pinned           int
 }
 
-func sortConnections(connections []config.SSHConnection) []config.SSHConnection {
-	sorted := make([]config.SSHConnection, len(connections))
-	copy(sorted, connections)
-	slices.SortStableFunc(sorted, func(a, b config.SSHConnection) int {
-		if a.Pinned && !b.Pinned {
-			return -1
-		}
-		if !a.Pinned && b.Pinned {
-			return 1
-		}
-		// If both have same pinned status, sort by order
-		if a.Order < b.Order {
-			return -1
-		}
-		if a.Order > b.Order {
-			return 1
-		}
-		// If order is same, sort by name
-		if a.Name < b.Name {
-			return -1
-		}
-		if a.Name > b.Name {
-			return 1
-		}
-		return 0
-	})
-	return sorted
-}
-
+// NewConnectionList creates the host list with stable ordering and no active filter.
 func NewConnectionList(connections []config.SSHConnection) *ConnectionList {
-	sorted := sortConnections(connections)
-	items := make([]list.Item, len(sorted))
-	for i, conn := range sorted {
-		items[i] = connectionItem{connection: conn}
-	}
-
-	// Initial delegate with default widths (will be resized immediately)
-	defaultDelegate := connectionDelegate{
-		nameWidth: 20, hostWidth: 20, userWidth: 15, portWidth: 8, authWidth: 10,
-	}
-
-	l := list.New(items, defaultDelegate, 80, 20)
+	delegate := list.NewDefaultDelegate()
+	delegate.SetHeight(1)
+	delegate.SetSpacing(0)
+	l := list.New(nil, delegate, 80, 20)
 	l.SetShowTitle(false)
 	l.SetShowStatusBar(false)
-	l.SetFilteringEnabled(true)
+	l.SetShowPagination(false)
 	l.SetShowHelp(false)
-	l.Styles.PaginationStyle = paginationStyle
-
-	var highlighted *config.SSHConnection
-	if len(sorted) > 0 {
-		highlighted = &sorted[0]
-	}
-
-	cl := &ConnectionList{
-		list:              l,
-		Connections:       sorted,
-		highlightedConn:   highlighted,
-		openInNewTerminal: config.IsTmuxAvailable,
-		layout:            defaultDelegate,
-	}
-
-	// Trigger an initial layout calculation
+	l.DisableQuitKeybindings()
+	cl := &ConnectionList{list: l}
 	cl.SetSize(80, 20)
-
+	cl.SetConnections(connections)
 	return cl
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (cl *ConnectionList) Init() tea.Cmd { return nil }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
@@ -275,8 +169,6 @@ func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg := msg.(type) {
-	case ToggleOpenInNewTerminalMsg:
-		return cl, nil
 
 	case tea.WindowSizeMsg:
 		cl.SetSize(msg.Width, msg.Height)
@@ -296,16 +188,36 @@ func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		if cl.list.FilterState() == list.Filtering {
-			newList, cmd := cl.list.Update(msg)
-			cl.list = newList
-			return cl, cmd
+			switch msg.Type {
+			case tea.KeyEsc:
+				cl.list.ResetFilter()
+			case tea.KeyEnter, tea.KeyUp, tea.KeyDown:
+				if cl.list.FilterValue() == "" {
+					cl.list.ResetFilter()
+				} else {
+					cl.list.SetFilterState(list.FilterApplied)
+				}
+				cl.syncHighlight()
+				return cl.Update(msg)
+			default:
+				input, _ := cl.list.FilterInput.Update(msg)
+				cl.list.SetFilterText(input.Value())
+				cl.list.SetFilterState(list.Filtering)
+			}
+			cl.syncHighlight()
+			return cl, nil
 		}
-
+		if msg.String() == "/" {
+			cl.list.SetFilterText(cl.list.FilterValue())
+			cl.list.SetFilterState(list.Filtering)
+			cl.syncHighlight()
+			return cl, nil
+		}
 		switch {
 		case key.Matches(msg, key.NewBinding(key.WithKeys("enter"))):
 			if selectedItem := cl.list.SelectedItem(); selectedItem != nil {
 				if connItem, ok := selectedItem.(connectionItem); ok {
-					cl.selectedConn = &connItem.connection
+					cl.selectedConn = connItem.connection
 					return cl, nil
 				}
 			}
@@ -314,7 +226,8 @@ func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if cl.highlightedConn != nil {
 				cl.pendingDelete = cl.highlightedConn
 				cl.deleteConfirm = NewDeleteConfirmation(cl.highlightedConn.Name)
-				cl.deleteConfirm.SetSize(cl.list.Width(), cl.list.Height())
+				cl.deleteConfirm.hideOnly = cl.highlightedConn.Imported
+				cl.deleteConfirm.SetSize(cl.width, cl.height)
 				cl.showDeleteConfirm = true
 				return cl, nil
 			}
@@ -323,111 +236,49 @@ func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	newList, cmd := cl.list.Update(msg)
 	cl.list = newList
+	cl.syncHighlight()
+	return cl, cmd
+}
+
+func (cl *ConnectionList) syncHighlight() {
+	_, _, _, _, cl.first = cl.tableBounds()
 	if item := cl.list.SelectedItem(); item != nil {
 		if connItem, ok := item.(connectionItem); ok {
-			cl.highlightedConn = &connItem.connection
+			cl.highlightedConn = connItem.connection
 		}
 	} else {
 		cl.highlightedConn = nil
 	}
-	return cl, cmd
 }
 
-func (cl *ConnectionList) View() string {
-	if len(cl.Connections) == 0 {
-		// Simplified message since global title handles context
-		return "\n\n  No connections found. Press 'a' to add a connection.\n\n"
-	}
-
-	// Note: We no longer render the Title here because the main UI View() handles it.
-	// We only render the Table Headers and the List itself.
-
-	// Construct Table Headers using the DYNAMIC layout widths
-	headers := lipgloss.NewStyle().PaddingLeft(2).Render(
-		lipgloss.JoinHorizontal(lipgloss.Left,
-			headerStyle.Width(cl.layout.nameWidth).Render("Name"),
-			headerStyle.Width(cl.layout.hostWidth).Render("Host"),
-			headerStyle.Width(cl.layout.userWidth).Render("User"),
-			headerStyle.Width(cl.layout.portWidth).Render("Port"),
-			headerStyle.Width(cl.layout.authWidth).Render("Auth Method"),
-		),
-	)
-
-	listView := lipgloss.JoinVertical(lipgloss.Left,
-		headers,
-		cl.list.View(),
-	)
-
-	// If delete confirmation is showing, overlay it on top
-	if cl.showDeleteConfirm && cl.deleteConfirm != nil {
-		// Render the list view as background, then overlay the confirmation dialog
-		confirmView := cl.deleteConfirm.View()
-		// Use Place to overlay the confirmation on top of the list
-		return lipgloss.Place(
-			cl.list.Width(),
-			cl.list.Height(),
-			lipgloss.Center,
-			lipgloss.Center,
-			confirmView,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceForeground(lipgloss.Color("0")),
-		)
-	}
-
-	// If password modal is showing, overlay it on top
-	if cl.showPasswordModal && cl.passwordModal != nil {
-		modalView := cl.passwordModal.View()
-		return lipgloss.Place(
-			cl.list.Width(),
-			cl.list.Height(),
-			lipgloss.Center,
-			lipgloss.Center,
-			modalView,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceForeground(lipgloss.Color("0")),
-		)
-	}
-
-	// If rename modal is showing, overlay it on top
-	if cl.showRenameModal && cl.renameModal != nil {
-		modalView := cl.renameModal.View()
-		return lipgloss.Place(
-			cl.list.Width(),
-			cl.list.Height(),
-			lipgloss.Center,
-			lipgloss.Center,
-			modalView,
-			lipgloss.WithWhitespaceChars(" "),
-			lipgloss.WithWhitespaceForeground(lipgloss.Color("0")),
-		)
-	}
-
-	return listView
-}
-
+// SelectedConnection returns the profile confirmed for connection, or nil.
 func (cl *ConnectionList) SelectedConnection() *config.SSHConnection { return cl.selectedConn }
+
+// HighlightedConnection returns the profile under the cursor in the current visible results.
 func (cl *ConnectionList) HighlightedConnection() *config.SSHConnection {
 	return cl.highlightedConn
 }
-func (cl *ConnectionList) OpenInNewTerminal() bool { return cl.openInNewTerminal }
 
-func (cl *ConnectionList) ToggleOpenInNewTerminal() {
-	cl.openInNewTerminal = !cl.openInNewTerminal
-}
-
+// IsShowingDeleteConfirm reports whether removal confirmation owns keyboard input.
 func (cl *ConnectionList) IsShowingDeleteConfirm() bool {
 	return cl.showDeleteConfirm
 }
 
+// IsShowingPasswordModal reports whether the credential picker owns keyboard input.
 func (cl *ConnectionList) IsShowingPasswordModal() bool {
 	return cl.showPasswordModal
 }
 
+// IsShowingRenameModal reports whether the rename dialog owns keyboard input.
 func (cl *ConnectionList) IsShowingRenameModal() bool {
 	return cl.showRenameModal
 }
 
-func (cl *ConnectionList) ShowPassword(conn config.SSHConnection) {
+// ShowPassword opens the masked credential picker for a fully resolved profile.
+func (cl *ConnectionList) ShowPassword(
+	conn config.SSHConnection,
+	write func(string) (tea.Cmd, error),
+) {
 	entries := []PasswordEntry{}
 	if conn.Password != "" {
 		label := "Password"
@@ -437,32 +288,34 @@ func (cl *ConnectionList) ShowPassword(conn config.SSHConnection) {
 		entries = append(entries, PasswordEntry{Label: label, Password: conn.Password})
 	}
 	if conn.SudoPassword != "" {
-		entries = append(entries, PasswordEntry{Label: "Sudo Password", Password: conn.SudoPassword})
+		entries = append(
+			entries,
+			PasswordEntry{Label: "Sudo Password", Password: conn.SudoPassword},
+		)
 	}
 
 	if len(entries) == 0 {
 		cl.passwordModal = NewPasswordModal("")
-	} else if len(entries) == 1 {
-		cl.passwordModal = NewPasswordModal(entries[0].Password)
-		// Set the label correctly even for single entry
-		cl.passwordModal = NewMultiPasswordModal(entries)
 	} else {
 		cl.passwordModal = NewMultiPasswordModal(entries)
 	}
 
-	cl.passwordModal.SetSize(cl.list.Width(), cl.list.Height())
+	cl.passwordModal.write = write
+	cl.passwordModal.SetSize(cl.width, cl.height)
 	cl.showPasswordModal = true
 }
 
+// ShowRename starts editing the highlighted profile label.
 func (cl *ConnectionList) ShowRename() {
 	if cl.highlightedConn == nil {
 		return
 	}
 	cl.renameModal = NewRenameModal(cl.highlightedConn.Name, cl.highlightedConn.Host)
-	cl.renameModal.SetSize(cl.list.Width(), cl.list.Height())
+	cl.renameModal.SetSize(cl.width, cl.height)
 	cl.showRenameModal = true
 }
 
+// Rename opens the rename dialog for the current selection.
 func (cl *ConnectionList) Rename() tea.Cmd {
 	if cl.highlightedConn == nil {
 		return nil
@@ -471,16 +324,58 @@ func (cl *ConnectionList) Rename() tea.Cmd {
 	return nil
 }
 
+// SetConnections refreshes visible profiles and preserves the prior selection by ID when possible.
 func (cl *ConnectionList) SetConnections(connections []config.SSHConnection) {
-	sorted := sortConnections(connections)
-	cl.Connections = sorted
-	items := make([]list.Item, len(sorted))
-	for i, conn := range sorted {
-		items[i] = connectionItem{connection: conn}
+	sorted := config.SortedConnections(connections)
+	cl.Tags.Group(sorted)
+	cl.measured = hostMeasurements{}
+	cl.tagNumbers = nil
+	if cl.Tags != nil {
+		cl.tagNumbers = make(map[string]int, len(cl.Tags.Labels))
+		for i, label := range cl.Tags.Labels {
+			cl.tagNumbers[label] = i + 1
+		}
 	}
+	cl.Connections = sorted
+	cl.favorites, cl.pinned = 0, 0
+	items := make([]list.Item, 0, len(sorted))
+	for i, conn := range sorted {
+		if conn.Favorite {
+			cl.favorites++
+		}
+		if conn.Pinned {
+			cl.pinned++
+		}
+		if cl.scope == 1 && !conn.Favorite || cl.scope == 2 && !conn.Pinned {
+			continue
+		}
+		tags := cl.Tags.For(conn)
+		if cl.TagFilter != "" && !slices.Contains(tags, cl.TagFilter) {
+			continue
+		}
+		cl.measured.include(conn, cl.tagLabel(tags))
+		items = append(items, newConnectionItem(&sorted[i], tags))
+	}
+	query := cl.list.FilterValue()
+	index := cl.list.Index()
 	cl.list.SetItems(items)
+	if query != "" {
+		cl.list.SetFilterText(query)
+	}
+	visible := cl.list.VisibleItems()
+	if cl.highlightedConn != nil {
+		for i, item := range visible {
+			if item.(connectionItem).connection.ID == cl.highlightedConn.ID {
+				index = i
+				break
+			}
+		}
+	}
+	cl.list.Select(max(0, min(index, len(visible)-1)))
+	cl.syncHighlight()
 }
 
+// TogglePinned requests a pin change for the highlighted host.
 func (cl *ConnectionList) TogglePinned() tea.Cmd {
 	if cl.highlightedConn == nil {
 		return nil
@@ -489,6 +384,7 @@ func (cl *ConnectionList) TogglePinned() tea.Cmd {
 	return func() tea.Msg { return TogglePinnedMsg{Connection: conn} }
 }
 
+// MoveUp requests an upward move in manual order.
 func (cl *ConnectionList) MoveUp() tea.Cmd {
 	if cl.highlightedConn == nil {
 		return nil
@@ -497,6 +393,7 @@ func (cl *ConnectionList) MoveUp() tea.Cmd {
 	return func() tea.Msg { return MoveConnectionUpMsg{Connection: conn} }
 }
 
+// MoveDown requests a downward move in manual order.
 func (cl *ConnectionList) MoveDown() tea.Cmd {
 	if cl.highlightedConn == nil {
 		return nil
@@ -505,79 +402,50 @@ func (cl *ConnectionList) MoveDown() tea.Cmd {
 	return func() tea.Msg { return MoveConnectionDownMsg{Connection: conn} }
 }
 
+// List returns the underlying list for coordinated navigation and filtering.
 func (cl *ConnectionList) List() *list.Model { return &cl.list }
 
+// Reset clears the pending selection before returning to this screen.
 func (cl *ConnectionList) Reset() {
 	cl.selectedConn = nil
-	cl.list.Select(0)
-	if len(cl.Connections) > 0 {
-		cl.highlightedConn = &cl.Connections[0]
-	} else {
-		cl.highlightedConn = nil
-	}
+	cl.syncHighlight()
 }
 
-// SetSize recalculates the column widths based on available terminal space
+// SetSize updates the available cell dimensions after a terminal resize.
 func (cl *ConnectionList) SetSize(width, height int) {
-	// Calculate height deduction:
-	// 1. Global Header (managed by parent) -> 1 line
-	// 2. Global Footer (managed by parent) -> 1 line
-	// 3. Table Header (managed here) -> 1 line
-	// Total overhead = 3 lines
-	listHeight := max(height-2, 1)
-	cl.list.SetHeight(listHeight)
-	cl.list.SetWidth(width)
-
-	// Calculate column widths
-	cl.recalculateTableLayout(width)
+	cl.width, cl.height = width, height
+	_, _, _, _, cl.first = cl.tableBounds()
+	cl.list.SetSize(max(1, width), max(1, height-4))
 }
 
-func (cl *ConnectionList) recalculateTableLayout(totalWidth int) {
-	// Subtract list padding (default is usually 2 for left padding)
-	availableWidth := max(totalWidth-4, 0)
+// CycleScope switches among All, Favorites and Pinned by a signed offset.
+func (cl *ConnectionList) CycleScope(delta int) {
+	cl.scope = (cl.scope + delta + 3) % 3
+	cl.SetConnections(cl.Connections)
+}
 
-	// Define fixed or minimum widths
-	const (
-		minPortWidth = 12
-		minAuthWidth = 16
-	)
+// CycleScopeToAll returns to the full host list.
+func (cl *ConnectionList) CycleScopeToAll() { cl.CycleScope(-cl.scope) }
 
-	// Strategy:
-	// Port and Auth get fixed sizes if space is tight, or small slice of total
-	portW := minPortWidth
-	authW := minAuthWidth
+// Scoped reports whether a Favorites or Pinned filter is active.
+func (cl *ConnectionList) Scoped() bool { return cl.scope != 0 }
 
-	remaining := availableWidth - portW - authW
-
-	// Distribute remaining space:
-	// Name: 40%, Host: 35%, User: 25%
-	nameW := int(float64(remaining) * 0.40)
-	hostW := int(float64(remaining) * 0.35)
-	userW := remaining - nameW - hostW // Give remainder to user to avoid rounding gaps
-
-	// Ensure minimums
-	if nameW < 10 {
-		nameW = 10
+func authLabel(c config.SSHConnection) string {
+	switch {
+	case c.Options != nil && len(c.Options.Blocked) > 0:
+		return "Blocked"
+	case c.Options != nil && !c.Options.PublicKeyAuth &&
+		!c.Options.PasswordAuth && c.Options.InteractiveAuth:
+		return "Interactive"
+	case c.Options != nil && c.Options.PublicKeyAuth && c.Options.PasswordAuth:
+		return "Auto"
+	case c.UsePassword:
+		return "Password"
+	case len(c.PrivateKey) > 0:
+		return "Vault key"
+	case c.KeyFile != "":
+		return "Key file"
+	default:
+		return "Agent"
 	}
-	if hostW < 10 {
-		hostW = 10
-	}
-	if userW < 5 {
-		userW = 5
-	}
-
-	// Create new delegate with calculated widths
-	newLayout := connectionDelegate{
-		nameWidth: nameW,
-		hostWidth: hostW,
-		userWidth: userW,
-		portWidth: portW,
-		authWidth: authW,
-	}
-
-	// Store layout for Header rendering
-	cl.layout = newLayout
-
-	// Update the list's delegate so rows render with new widths
-	cl.list.SetDelegate(newLayout)
 }

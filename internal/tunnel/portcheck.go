@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// PortCheckResult represents the outcome of checking port availability
+// PortCheckResult represents the outcome of checking port availability.
 type PortCheckResult struct {
 	Host      string
 	Port      int
@@ -16,7 +16,7 @@ type PortCheckResult struct {
 	Message   string
 }
 
-// CheckLocalPort tests if a local TCP port is free to bind on the given host/interface
+// CheckLocalPort tests if a local TCP port is free to bind on the given host/interface.
 func CheckLocalPort(host string, port int) PortCheckResult {
 	if port <= 0 || port > 65535 {
 		return PortCheckResult{
@@ -55,7 +55,7 @@ func CheckLocalPort(host string, port int) PortCheckResult {
 	}
 }
 
-// FindNextAvailablePort searches for the nearest free port starting at startPort
+// FindNextAvailablePort searches for the nearest free port starting at startPort.
 func FindNextAvailablePort(host string, startPort int) int {
 	if startPort <= 0 {
 		startPort = 1024
@@ -73,7 +73,7 @@ func FindNextAvailablePort(host string, startPort int) int {
 	return 0
 }
 
-// CheckRemotePort tests if a remote target port is reachable
+// CheckRemotePort tests if a remote target port is reachable.
 func CheckRemotePort(host string, port int, timeout time.Duration) bool {
 	if port <= 0 || port > 65535 || host == "" {
 		return false

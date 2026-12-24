@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestVTerminalBasics(t *testing.T) {
@@ -59,10 +61,10 @@ func TestVTerminalResize(t *testing.T) {
 	vt.Write([]byte("Test"))
 	vt.Resize(40, 12)
 
-	// After resize, the buffer should be cleared
+	// Resizing keeps visible content and the cursor when they fit.
 	x, y := vt.GetCursorPosition()
-	if x != 0 || y != 0 {
-		t.Errorf("Expected cursor at (0, 0) after resize, got (%d, %d)", x, y)
+	if x != 4 || y != 0 || !strings.Contains(vt.Render(), "Test") {
+		t.Errorf("lost screen contents or cursor after resize at (%d,%d)", x, y)
 	}
 }
 
@@ -100,17 +102,7 @@ func TestVTerminalClearScreen(t *testing.T) {
 	// After clearing, the output should be mostly empty (just whitespace and newlines)
 	// but may include cursor positioning sequence
 	// Remove ANSI escape sequences before checking
-	cleanOutput := ""
-	inEscape := false
-	for i := 0; i < len(output); i++ {
-		if output[i] == '\x1B' {
-			inEscape = true
-		} else if inEscape && (output[i] >= 'A' && output[i] <= 'Z' || output[i] >= 'a' && output[i] <= 'z') {
-			inEscape = false
-		} else if !inEscape {
-			cleanOutput += string(output[i])
-		}
-	}
+	cleanOutput := ansi.Strip(output)
 	nonWhitespace := strings.TrimSpace(cleanOutput)
 	if len(nonWhitespace) > 0 {
 		t.Errorf("Expected empty output after clear, got: %q", nonWhitespace)
@@ -180,7 +172,7 @@ func TestVTerminalOSCSequences(t *testing.T) {
 	}
 }
 
-// Test control character handling
+// Test control character handling.
 func TestVTerminalControlCharacters(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -226,7 +218,7 @@ func TestVTerminalControlCharacters(t *testing.T) {
 	}
 }
 
-// Test additional CSI sequences
+// Test additional CSI sequences.
 func TestVTerminalCSISequences(t *testing.T) {
 	t.Run("Cursor save and restore", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
@@ -294,17 +286,7 @@ func TestVTerminalCSISequences(t *testing.T) {
 
 		output := vt.Render()
 		// Remove ANSI escape sequences for cursor before checking content
-		cleanOutput := ""
-		inEscape := false
-		for i := 0; i < len(output); i++ {
-			if output[i] == '\x1B' {
-				inEscape = true
-			} else if inEscape && (output[i] >= 'A' && output[i] <= 'Z' || output[i] >= 'a' && output[i] <= 'z' || output[i] == 'm') {
-				inEscape = false
-			} else if !inEscape {
-				cleanOutput += string(output[i])
-			}
-		}
+		cleanOutput := ansi.Strip(output)
 		if !strings.Contains(cleanOutput, "Hellold") {
 			t.Errorf("Expected output to contain 'Hellold', got: %s", cleanOutput)
 		}
@@ -342,7 +324,7 @@ func TestVTerminalCSISequences(t *testing.T) {
 	})
 }
 
-// Test that all control characters are properly ignored or handled
+// Test that all control characters are properly ignored or handled.
 func TestVTerminalAllControlCharacters(t *testing.T) {
 	vt := NewVTerminal(80, 24)
 
@@ -370,7 +352,7 @@ func TestVTerminalAllControlCharacters(t *testing.T) {
 	}
 }
 
-// Test extended ASCII and UTF-8 characters
+// Test extended ASCII and UTF-8 characters.
 func TestVTerminalExtendedASCII(t *testing.T) {
 	vt := NewVTerminal(80, 24)
 
@@ -394,7 +376,7 @@ func TestVTerminalExtendedASCII(t *testing.T) {
 	}
 }
 
-// Test character set designation sequences (fixes htop rendering)
+// Test character set designation sequences (fixes htop rendering).
 func TestVTerminalCharacterSetDesignation(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -447,7 +429,8 @@ func TestVTerminalCharacterSetDesignation(t *testing.T) {
 				// Should not have 'B' immediately after 'F' in function key labels
 				if strings.Contains(firstLine, "FB") || strings.Contains(firstLine, "BF") {
 					// This pattern would indicate the 'B' from ESC(B is being printed
-					if tt.name != "Mixed character sets (like htop)" || !strings.Contains(tt.expected, "BF") {
+					if tt.name != "Mixed character sets (like htop)" ||
+						!strings.Contains(tt.expected, "BF") {
 						t.Errorf("Found unwanted 'B' character artifacts in output: %s", firstLine)
 					}
 				}
@@ -456,7 +439,7 @@ func TestVTerminalCharacterSetDesignation(t *testing.T) {
 	}
 }
 
-// Test additional escape sequences for completeness
+// Test additional escape sequences for completeness.
 func TestVTerminalAdditionalEscapeSequences(t *testing.T) {
 	t.Run("ESC D - Index (move down)", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
@@ -485,17 +468,7 @@ func TestVTerminalAdditionalEscapeSequences(t *testing.T) {
 		// After reset, output should be mostly empty
 		// but may include cursor positioning sequence
 		// Remove ANSI escape sequences before checking
-		cleanOutput := ""
-		inEscape := false
-		for i := 0; i < len(output); i++ {
-			if output[i] == '\x1B' {
-				inEscape = true
-			} else if inEscape && (output[i] >= 'A' && output[i] <= 'Z' || output[i] >= 'a' && output[i] <= 'z') {
-				inEscape = false
-			} else if !inEscape {
-				cleanOutput += string(output[i])
-			}
-		}
+		cleanOutput := ansi.Strip(output)
 		nonWhitespace := strings.TrimSpace(cleanOutput)
 		if len(nonWhitespace) > 0 {
 			t.Errorf("Expected empty output after reset, got: %q", nonWhitespace)
@@ -503,7 +476,7 @@ func TestVTerminalAdditionalEscapeSequences(t *testing.T) {
 	})
 }
 
-// Test UTF-8 multi-byte character handling
+// Test UTF-8 multi-byte character handling.
 func TestVTerminalUTF8Handling(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -560,7 +533,7 @@ func TestVTerminalUTF8Handling(t *testing.T) {
 	}
 }
 
-// Test that incomplete UTF-8 sequences are handled gracefully
+// Test that incomplete UTF-8 sequences are handled gracefully.
 func TestVTerminalIncompleteUTF8(t *testing.T) {
 	t.Run("Incomplete 3-byte UTF-8 followed by complete sequence", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
@@ -590,7 +563,7 @@ func TestVTerminalIncompleteUTF8(t *testing.T) {
 	})
 }
 
-// Test cursor positioning in rendered output
+// Test cursor positioning in rendered output.
 func TestVTerminalCursorPositioning(t *testing.T) {
 	t.Run("Visual cursor shown at correct position when not scrolled", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)

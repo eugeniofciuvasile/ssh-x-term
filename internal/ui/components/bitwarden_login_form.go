@@ -1,12 +1,17 @@
 package components
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
+// BitwardenLoginForm collects the master password and optional second factor in separate steps.
 type BitwardenLoginForm struct {
+	Account       config.BitwardenConfig
 	passwordInput textinput.Model
 	otpInput      textinput.Model
 	stage         int // 0 = password, 1 = otp
@@ -17,6 +22,7 @@ type BitwardenLoginForm struct {
 	height        int
 }
 
+// NewBitwardenLoginForm creates a Bitwarden login form.
 func NewBitwardenLoginForm() *BitwardenLoginForm {
 	ti := textinput.New()
 	ti.Placeholder = "Master Password"
@@ -24,7 +30,6 @@ func NewBitwardenLoginForm() *BitwardenLoginForm {
 	ti.Focus()
 	ti.Width = 50
 
-	// Style styling
 	ti.PromptStyle = focusedStyle
 	ti.TextStyle = focusedStyle
 
@@ -34,10 +39,12 @@ func NewBitwardenLoginForm() *BitwardenLoginForm {
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (f *BitwardenLoginForm) Init() tea.Cmd {
 	return textinput.Blink
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if f.submitted || f.canceled {
 		return f, nil
@@ -64,8 +71,9 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				f.errorMsg = "" // Clear errors
 
 				f.otpInput = textinput.New()
-				f.otpInput.Placeholder = "Leave blank if disabled"
-				f.otpInput.CharLimit = 6 // Standard OTP length usually
+				f.otpInput.EchoMode = textinput.EchoPassword
+				f.otpInput.Placeholder = "Six digits or blank if disabled"
+				f.otpInput.CharLimit = 7
 				f.otpInput.Focus()
 				f.otpInput.Width = 40
 				f.otpInput.PromptStyle = focusedStyle
@@ -73,6 +81,11 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				return f, nil
 			case 1:
+				code := f.otpInput.Value()
+				if code != "" && (len(code) != 6 || strings.Trim(code, "0123456789") != "") {
+					f.errorMsg = "Enter a six-digit authenticator code."
+					return f, nil
+				}
 				f.submitted = true
 				return f, nil
 			}
@@ -89,92 +102,62 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return f, cmd
 }
 
+// View shows the selected server and account alongside the credential prompt.
 func (f *BitwardenLoginForm) View() string {
-	if f.canceled {
-		return ""
-	}
-
-	var content string
-	var title string
-	var promptLabel string
-	var activeInput string
-
-	switch f.stage {
-	case 0:
-		title = "Bitwarden Login"
-		promptLabel = "Enter your master password:"
-		activeInput = f.passwordInput.View()
-	case 1:
-		title = "Two-Factor Authentication"
-		promptLabel = "Enter 2FA code (or press Enter to skip):"
-		activeInput = f.otpInput.View()
-	default:
-		content = "Logging in..."
-	}
-
-	// Build layout if not in default state
-	if content == "" {
-		content = lipgloss.JoinVertical(lipgloss.Center,
-			sectionTitleStyle.Render(title),
-			promptLabel,
-			"\n",
-			activeInput,
+	if f.stage == 1 {
+		return vaultCredentialCard(
+			f.width,
+			f.height,
+			f.Account,
+			"Bitwarden   /   Authenticator code",
+			"Code",
+			f.otpInput,
+			f.errorMsg,
 		)
-
-		if f.errorMsg != "" {
-			content = lipgloss.JoinVertical(lipgloss.Center,
-				content,
-				"\n",
-				errorStyle.Render(f.errorMsg),
-			)
-		}
 	}
-
-	// Create the Bordered Box
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).
-		Align(lipgloss.Left). // Center text inside box
-		Render(content)
-
-	// Center Box on Screen
-	availableHeight := max(f.height-3, 0)
-	return lipgloss.Place(
+	return vaultCredentialCard(
 		f.width,
-		availableHeight,
-		lipgloss.Center,
-		lipgloss.Center,
-		formBox,
+		f.height,
+		f.Account,
+		"Bitwarden   /   Sign in",
+		"Password",
+		f.passwordInput,
+		f.errorMsg,
 	)
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (f *BitwardenLoginForm) SetSize(width, height int) {
 	f.width = width
 	f.height = height
 }
 
+// IsSubmitted reports whether the form is ready for its parent to process.
 func (f *BitwardenLoginForm) IsSubmitted() bool {
 	return f.submitted
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (f *BitwardenLoginForm) IsCanceled() bool {
 	return f.canceled
 }
 
+// Password returns the submitted master password for the immediate authentication step.
 func (f *BitwardenLoginForm) Password() string {
 	return f.passwordInput.Value()
 }
 
+// OTP returns the optional one-time code for this login attempt.
 func (f *BitwardenLoginForm) OTP() string {
 	return f.otpInput.Value()
 }
 
+// SetError shows an authentication error in the form.
 func (f *BitwardenLoginForm) SetError(msg string) {
 	f.errorMsg = msg
 }
 
+// ResetSubmitted allows the form to process another submission.
 func (f *BitwardenLoginForm) ResetSubmitted() {
 	f.submitted = false
 }

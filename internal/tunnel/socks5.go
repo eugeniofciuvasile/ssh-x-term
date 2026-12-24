@@ -32,7 +32,7 @@ const (
 	socks5RepAtypNotSupported = 0x08
 )
 
-// HandleSOCKS5Conn handles a SOCKS5 client connection and forwards it through the SSH client
+// HandleSOCKS5Conn handles a SOCKS5 client connection and forwards it through the SSH client.
 func HandleSOCKS5Conn(clientConn net.Conn, sshClient *ssh.Client) (net.Conn, error) {
 	// 1. Negotiation phase
 	// Read version and number of methods
@@ -68,8 +68,13 @@ func HandleSOCKS5Conn(clientConn net.Conn, sshClient *ssh.Client) (net.Conn, err
 
 	if reqHeader[1] != socks5CmdConnect {
 		// Send command not supported
-		_, _ = clientConn.Write([]byte{socks5Version, socks5RepCmdNotSupported, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0})
-		return nil, fmt.Errorf("unsupported SOCKS5 command: %d (only CONNECT is supported)", reqHeader[1])
+		_, _ = clientConn.Write(
+			[]byte{socks5Version, socks5RepCmdNotSupported, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
+		)
+		return nil, fmt.Errorf(
+			"unsupported SOCKS5 command: %d (only CONNECT is supported)",
+			reqHeader[1],
+		)
 	}
 
 	var destAddr string
@@ -101,7 +106,20 @@ func HandleSOCKS5Conn(clientConn net.Conn, sshClient *ssh.Client) (net.Conn, err
 		destAddr = net.IP(ipv6).String()
 
 	default:
-		_, _ = clientConn.Write([]byte{socks5Version, socks5RepAtypNotSupported, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0})
+		_, _ = clientConn.Write(
+			[]byte{
+				socks5Version,
+				socks5RepAtypNotSupported,
+				0x00,
+				socks5AtypIPv4,
+				0,
+				0,
+				0,
+				0,
+				0,
+				0,
+			},
+		)
 		return nil, errors.New("unsupported address type")
 	}
 
@@ -116,12 +134,16 @@ func HandleSOCKS5Conn(clientConn net.Conn, sshClient *ssh.Client) (net.Conn, err
 	// Dial target through SSH connection
 	targetConn, err := sshClient.Dial("tcp", target)
 	if err != nil {
-		_, _ = clientConn.Write([]byte{socks5Version, socks5RepGeneralFailure, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0})
+		_, _ = clientConn.Write(
+			[]byte{socks5Version, socks5RepGeneralFailure, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
+		)
 		return nil, fmt.Errorf("failed to dial target %s via SSH: %w", target, err)
 	}
 
 	// Reply SUCCESS
-	_, err = clientConn.Write([]byte{socks5Version, socks5RepSuccess, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0})
+	_, err = clientConn.Write(
+		[]byte{socks5Version, socks5RepSuccess, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
+	)
 	if err != nil {
 		_ = targetConn.Close()
 		return nil, fmt.Errorf("failed to write SOCKS5 success reply: %w", err)

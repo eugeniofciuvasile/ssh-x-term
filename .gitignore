@@ -23,5 +23,11 @@ go.work.sum
 
 # env file
 .env
-./sxt
-./main
+/sxt
+/sxt-review
+/main
+/SHA256SUMS
+/dist/
+/release-assets/
+/npm-package/
+/ssh-x-term-*.tgz

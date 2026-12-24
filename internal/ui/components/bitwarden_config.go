@@ -6,186 +6,234 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
+// BitwardenConfigForm edits the local server and email without collecting credentials.
 type BitwardenConfigForm struct {
-	inputs     []textinput.Model
-	focusIndex int
-	submitted  bool
-	canceled   bool
-	ErrorMsg   string
-	width      int
-	height     int
+	inputs              [2]textinput.Model
+	focus               int
+	connect             bool
+	external            bool
+	account             config.BitwardenConfig
+	submitted, canceled bool
+	warning             string
+	width, height       int
 }
 
-// NewBitwardenConfigForm creates a new Bitwarden config form
-func NewBitwardenConfigForm() *BitwardenConfigForm {
-	inputs := make([]textinput.Model, 2)
-
-	// Server URL
-	inputs[0] = textinput.New()
-	inputs[0].Placeholder = "https://bitwarden.com"
-	inputs[0].Focus()
-	inputs[0].Width = 50
-	inputs[0].Prompt = "" // Clean look
-	inputs[0].PromptStyle = focusedStyle
-	inputs[0].TextStyle = focusedStyle
-
-	// Email
-	inputs[1] = textinput.New()
-	inputs[1].Placeholder = "user@example.com"
-	inputs[1].Width = 50
-	inputs[1].Prompt = ""
-	inputs[1].PromptStyle = blurredStyle
-	inputs[1].TextStyle = blurredStyle
-
-	return &BitwardenConfigForm{
-		inputs:     inputs,
-		focusIndex: 0,
+// NewBitwardenConfigForm displays a saved selection or the current CLI identity.
+func NewBitwardenConfigForm(
+	profile config.BitwardenConfig,
+	external, connect bool,
+) *BitwardenConfigForm {
+	f := &BitwardenConfigForm{connect: connect, external: external}
+	for i := range f.inputs {
+		f.inputs[i] = textinput.New()
+		f.inputs[i].Prompt = ""
+		f.inputs[i].CharLimit = 320
 	}
+	f.inputs[0].Placeholder = config.BitwardenCloud
+	f.inputs[1].Placeholder = "you@example.com"
+	f.inputs[0].SetValue(profile.ServerURL)
+	f.inputs[1].SetValue(profile.Email)
+	f.setFocus(0)
+	return f
 }
 
-func (f *BitwardenConfigForm) Init() tea.Cmd {
-	return textinput.Blink
-}
+// Init starts cursor blinking for the active field.
+func (f *BitwardenConfigForm) Init() tea.Cmd { return textinput.Blink }
 
-func (f *BitwardenConfigForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
-
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		f.SetSize(msg.Width, msg.Height)
-		return f, nil
-
-	case tea.KeyMsg:
-		switch msg.String() {
-		case "ctrl+c", "esc":
-			f.canceled = true
-			return f, nil
-		case "tab", "down", "enter":
-			// Special handling for Enter on the Submit button
-			if msg.String() == "enter" && f.focusIndex == len(f.inputs) {
-				if valid, err := f.validateForm(); valid {
-					f.submitted = true
-					return f, nil
-				} else {
-					f.ErrorMsg = err
-					return f, nil
-				}
-			}
-
-			// Cycle focus
-			f.focusIndex++
-			if f.focusIndex > len(f.inputs) {
-				f.focusIndex = 0
-			}
-		case "shift+tab", "up":
-			f.focusIndex--
-			if f.focusIndex < 0 {
-				f.focusIndex = len(f.inputs)
-			}
-		}
-	}
-
-	// Set focus/blurring on inputs
-	for i := 0; i < len(f.inputs); i++ {
-		if i == f.focusIndex {
+func (f *BitwardenConfigForm) setFocus(index int) {
+	f.focus = index
+	for i := range f.inputs {
+		if i == index {
 			f.inputs[i].Focus()
-			f.inputs[i].PromptStyle = focusedStyle
-			f.inputs[i].TextStyle = focusedStyle
 		} else {
 			f.inputs[i].Blur()
-			f.inputs[i].PromptStyle = blurredStyle
-			f.inputs[i].TextStyle = blurredStyle
 		}
 	}
-
-	if f.focusIndex < len(f.inputs) {
-		newInput, cmd := f.inputs[f.focusIndex].Update(msg)
-		f.inputs[f.focusIndex] = newInput
-		cmds = append(cmds, cmd)
-	}
-
-	return f, tea.Batch(cmds...)
 }
 
+func (f *BitwardenConfigForm) submit() {
+	if f.focus == 3 {
+		f.account = config.BitwardenConfig{}
+	} else {
+		account, err := config.BitwardenAccount(f.inputs[0].Value(), f.inputs[1].Value())
+		if err != nil {
+			f.warning = err.Error()
+			return
+		}
+		f.account = account
+	}
+	f.submitted = true
+}
+
+// Update handles both field navigation and explicit profile selection.
+func (f *BitwardenConfigForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if f.submitted || f.canceled {
+		return f, nil
+	}
+	count := 4
+	if f.connect {
+		count = 3
+	}
+	switch k := msg.(type) {
+	case tea.WindowSizeMsg:
+		f.SetSize(k.Width, k.Height)
+		return f, nil
+	case tea.KeyMsg:
+		f.warning = ""
+		switch k.Type {
+		case tea.KeyCtrlC, tea.KeyEsc:
+			f.canceled = true
+			return f, nil
+		case tea.KeyCtrlS:
+			f.submit()
+			return f, nil
+		case tea.KeyEnter:
+			if f.focus >= 2 {
+				f.submit()
+				return f, nil
+			}
+			fallthrough
+		case tea.KeyTab, tea.KeyDown:
+			f.setFocus((f.focus + 1) % count)
+			return f, nil
+		case tea.KeyShiftTab, tea.KeyUp:
+			f.setFocus((f.focus + count - 1) % count)
+			return f, nil
+		}
+	}
+	if f.focus < len(f.inputs) {
+		var cmd tea.Cmd
+		f.inputs[f.focus], cmd = f.inputs[f.focus].Update(msg)
+		return f, cmd
+	}
+	return f, nil
+}
+
+func (f *BitwardenConfigForm) rows() []string {
+	w := max(1, min(64, f.width-6))
+	label := "Save profile"
+	if f.connect {
+		label = "Save & connect"
+	}
+	button := func(index int, name string) string {
+		if f.focus == index {
+			return theme.Chip(name)
+		}
+		return theme.Muted(" " + name)
+	}
+	status := "SXT profile · separate CLI storage"
+	if f.external {
+		status = "Using the existing Bitwarden CLI"
+	}
+	if f.connect {
+		status = "Set up a separate SXT profile"
+	}
+	rows := []string{
+		theme.Muted(status),
+		"",
+		formField(w, "Server", f.inputs[0], f.focus == 0),
+		formField(w, "Email", f.inputs[1], f.focus == 1),
+		"",
+		button(2, label),
+	}
+	if !f.connect {
+		rows = append(rows, button(3, "Use existing CLI"))
+	}
+	rows = append(rows, "")
+	if f.warning != "" {
+		rows = append(
+			rows,
+			theme.Ink(theme.P.Error).Render(ansi.Wrap(theme.Label(f.warning), w, "")),
+		)
+	} else {
+		rows = append(
+			rows,
+			theme.Muted(ansi.Wrap("Blank server uses US · EU https://vault.bitwarden.eu", w, "")),
+			theme.Muted(ansi.Wrap("Saves separately. Other CLI sessions stay signed in.", w, "")),
+		)
+	}
+	return rows
+}
+
+// View renders the Bitwarden account card.
 func (f *BitwardenConfigForm) View() string {
-	// 1. Build the form content with Left Alignment
-	var b strings.Builder
-
-	// Labels
-	labelStyle := lipgloss.NewStyle().Foreground(colorSubText).MarginBottom(0)
-
-	b.WriteString(sectionTitleStyle.Render("Bitwarden Setup"))
-	b.WriteString("\n\n")
-
-	b.WriteString(labelStyle.Render("Server URL"))
-	b.WriteString("\n")
-	b.WriteString(f.inputs[0].View())
-	b.WriteString("\n\n")
-
-	b.WriteString(labelStyle.Render("Email"))
-	b.WriteString("\n")
-	b.WriteString(f.inputs[1].View())
-	b.WriteString("\n\n")
-
-	// Render submit button
-	button := blurredButton
-	if f.focusIndex == len(f.inputs) {
-		button = focusedButton
-	}
-	b.WriteString(button)
-
-	if f.ErrorMsg != "" {
-		b.WriteString("\n\n")
-		b.WriteString(errorStyle.Render(f.ErrorMsg))
-	}
-
-	// 2. Wrap content in a Border Box
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).            // Fixed width for the box
-		Align(lipgloss.Left). // Align text inside the box to the left
-		Render(b.String())
-
-	// 3. Center the Box on the Screen
-	availableHeight := max(f.height-3, 0)
-
-	return lipgloss.Place(
-		f.width,
-		availableHeight,
-		lipgloss.Center, // Horizontal Center
-		lipgloss.Center, // Vertical Center
-		formBox,
-	)
+	return theme.Card(f.width, f.height, "Bitwarden account", strings.Join(f.rows(), "\n"))
 }
 
+// Point selects an input or activates a visible button using card-relative cells.
+func (f *BitwardenConfigForm) Point(x, y int) bool {
+	rows := f.rows()
+	row := CardRow(f.width, f.height, lipgloss.Height(strings.Join(rows, "\n")), x, y)
+	switch row {
+	case 2, 3:
+		f.setFocus(row - 2)
+	case 5, 6:
+		left := (f.width-min(64, f.width-6)-4)/2 + 2
+		if row == 6 && f.connect || x-left >= lipgloss.Width(rows[row]) {
+			return false
+		}
+		f.setFocus(row - 3)
+		return true
+	}
+	return false
+}
+
+// SetSize updates the card and the scrolling text inputs together.
 func (f *BitwardenConfigForm) SetSize(width, height int) {
-	f.width = width
-	f.height = height
-}
-
-func (f *BitwardenConfigForm) IsSubmitted() bool {
-	return f.submitted
-}
-
-func (f *BitwardenConfigForm) IsCanceled() bool {
-	return f.canceled
-}
-
-func (f *BitwardenConfigForm) Config() (serverURL, email string) {
-	url := f.inputs[0].Value()
-	if url == "" {
-		url = "https://bitwarden.com"
+	f.width, f.height = width, height
+	w := min(64, width-6)
+	for i := range f.inputs {
+		f.inputs[i].Width = max(1, w-min(15, max(7, w/3))-6)
 	}
-	return url, f.inputs[1].Value()
 }
 
-func (f *BitwardenConfigForm) validateForm() (bool, string) {
-	if strings.TrimSpace(f.inputs[1].Value()) == "" {
-		return false, "Email is required."
+// Result returns the chosen account and whether the user submitted or canceled.
+func (f *BitwardenConfigForm) Result() (config.BitwardenConfig, bool, bool) {
+	return f.account, f.submitted, f.canceled
+}
+
+// Retry keeps user edits available after a storage error.
+func (f *BitwardenConfigForm) Retry(err error) { f.submitted = false; f.warning = err.Error() }
+
+// Action describes the effect of submitting the current selection.
+func (f *BitwardenConfigForm) Action() string {
+	if f.focus == 3 {
+		return "Use existing CLI"
 	}
-	return true, ""
+	if f.connect {
+		return "Save & connect"
+	}
+	return "Save profile"
+}
+
+// Keep the identity visible while typing a password or second factor.
+func vaultCredentialCard(
+	w, h int,
+	account config.BitwardenConfig,
+	title, label string,
+	input textinput.Model,
+	warning string,
+) string {
+	width := max(1, min(64, w-6))
+	server := ansi.Wrap(theme.Label(account.ServerURL), width, "")
+	email := ansi.Wrap(theme.Label(account.Email), width, "")
+	return formCard(
+		w,
+		h,
+		title,
+		[]string{
+			theme.Muted(server),
+			theme.Text(email),
+			"",
+			formField(width, label, input, true),
+			"",
+		},
+		warning,
+	)
 }

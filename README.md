@@ -7,264 +7,361 @@
     <img alt="SSH-X-Term Logo" src="./logo.svg" width="240">
   </picture>
   <br>
-  <!-- Releases -->
-  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/releases"><img src="https://img.shields.io/github/v/release/eugeniofciuvasile/ssh-x-term?style=flat-square" alt="Latest Release"></a>
-  <!-- Homebrew -->
-  <a href="https://github.com/eugeniofciuvasile/homebrew-tap"><img src="https://img.shields.io/badge/homebrew-available-brightgreen?style=flat-square&logo=homebrew" alt="Homebrew Tap"></a>
-  <!-- Chocolatey -->
-  <a href="https://community.chocolatey.org/packages/ssh-x-term"><img src="https://img.shields.io/chocolatey/v/ssh-x-term?style=flat-square&logo=chocolatey" alt="Chocolatey Version"></a>
-  <!-- NPM -->
-  <a href="https://www.npmjs.com/package/ssh-x-term"><img src="https://img.shields.io/npm/v/ssh-x-term?style=flat-square&logo=npm" alt="NPM Version"></a>
-  <!-- Downloads -->
-  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/releases"><img src="https://img.shields.io/github/downloads/eugeniofciuvasile/ssh-x-term/total?style=flat-square&color=blue" alt="GitHub Downloads"></a>
-  <a href="https://www.npmjs.com/package/ssh-x-term"><img src="https://img.shields.io/npm/dt/ssh-x-term?style=flat-square&logo=npm" alt="NPM Downloads"></a>
-  <!-- CI -->
-  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/actions"><img src="https://github.com/eugeniofciuvasile/ssh-x-term/actions/workflows/go.yml/badge.svg" alt="Build Status"></a>
-  <!-- Meta -->
-  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/stargazers"><img src="https://img.shields.io/github/stars/eugeniofciuvasile/ssh-x-term?style=flat-square" alt="GitHub Stars"></a>
-  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/blob/main/LICENSE"><img src="https://img.shields.io/github/license/eugeniofciuvasile/ssh-x-term?style=flat-square" alt="License"></a>
+  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/releases">
+    <img alt="Latest release"
+      src="https://img.shields.io/github/v/release/eugeniofciuvasile/ssh-x-term">
+  </a>
+  <a href="https://www.npmjs.com/package/ssh-x-term">
+    <img alt="npm version" src="https://img.shields.io/npm/v/ssh-x-term">
+  </a>
+  <a href="https://github.com/eugeniofciuvasile/homebrew-tap">
+    <img alt="Homebrew tap" src="https://img.shields.io/badge/Homebrew-tap-blue">
+  </a>
+  <a href="https://community.chocolatey.org/packages/ssh-x-term">
+    <img alt="Chocolatey version" src="https://img.shields.io/chocolatey/v/ssh-x-term">
+  </a>
+  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/actions">
+    <img alt="Build status"
+      src="https://github.com/eugeniofciuvasile/ssh-x-term/actions/workflows/go.yml/badge.svg">
+  </a>
 </p>
 
 ---
 
-**SSH-X-Term** is a modern, terminal-based SSH client with a rich TUI (Text User Interface) built on
-[Bubble Tea](https://github.com/charmbracelet/bubbletea).
+**SSH-X-Term 3.0.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+workspace. Find a host by tag, open shells side by side and keep working while files
+transfer. The native Go client runs without a system SSH or SFTP executable.
 
-SSH-X-Term is a **fully self-contained SSH client** implemented entirely in Go.
-There are **no external SSH tools or wrappers** involved — all SSH, SCP, SFTP, port tunneling, packet inspection, and terminal handling is built in.
+[New features](CHANGELOG.md#new-features) · [Interface and navigation](CHANGELOG.md#interface-and-navigation) ·
+[Security and connection behavior](CHANGELOG.md#security-and-connection-behavior) ·
+[Bug fixes](CHANGELOG.md#bug-fixes)
 
-It combines **SSH connection management**, **interactive terminals**, **SCP/SFTP file transfers**, **visual port forwarding & traffic inspection**, and **secure credential storage** into a single, fast, cross-platform application.
+## Workspace tour
 
-Credentials can be stored securely using your **local system keyring** or directly in your **Bitwarden vault**.
+[![SSH-X-Term preview showing split shells, SFTP transfers and live tunnels](media/tour.gif)](media/tour.mp4)
 
----
+**[Watch the full tour · 1:27](media/tour.mp4)** · [Chapter guide](docs/RECORDING.md#chapters) ·
+[Release notes](CHANGELOG.md)
 
-## ✨ Highlights
+Follow a deployment across two live shells, download a release over SFTP and watch traffic
+move through a tunnel. The video has 13 chapters and uses fictional hosts throughout.
 
-* ✅ **Pure Go SSH client** — no `ssh`, no `passh`, no `plink` required
-* ✅ **SSH Port Forwarding & Tunnels** — Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`)
-* ✅ **Visual Topology Diagrams** — interactive ASCII/Unicode tunnel graph with live metrics
-* ✅ **Live Packet Inspector & Hex Dump** — stream raw payload packets in real time with 1-click clipboard export
-* ✅ **Cross-platform** — identical behavior and rendering on Linux, macOS, and Windows
-* ✅ **Built-in terminal emulator** — full xterm-256color support with scrollback buffer
-* ✅ **SCP / SFTP Dual-Pane File Manager** — seamlessly transfer files over existing sessions
-* ✅ **Secure Credential Storage** — system keyring (Keychain, Secret Service, Credential Manager) + Bitwarden CLI
-* ✅ **First-class TUI** — responsive, keyboard-driven, mouse-aware full-screen experience
+[Upgrade from v2](MIGRATION.md) · [Controls](docs/CONTROLS.md) · [Tunnels](docs/TUNNELS.md) ·
+[SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) ·
+[Feature specs](openspec/README.md) ·
+[Architecture](IMPLEMENTATION.md) · [Distribution](DISTRIBUTION.md)
 
----
+## First run
 
-## 📺 Demo & Walkthrough
-
-<div align="center">
-
-[![Watch on YouTube](https://img.shields.io/badge/Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=C-s-Lh_VdpQ)
-
-![Demo](media/demo.gif)
-
-</div>
-
----
-
-## 🚀 Features
-
-### 🔀 SSH Port Forwarding & Tunnel Manager
-
-Manage and monitor SSH tunnels directly within the TUI without remembering complex CLI flags.
-
-* **Supported Tunnel Modes**:
-  * **Local Port Forwarding (`-L`)**: Forward local ports to remote services (e.g. remote VNC desktop `5900` ➔ `127.0.0.1:5900`, private PostgreSQL/MySQL databases, internal web dashboards, Kubernetes pods).
-  * **Remote Port Forwarding (`-R`)**: Expose local development servers or APIs to a remote relay server.
-  * **Dynamic SOCKS5 Proxy (`-D`)**: Turn your remote SSH host into a flexible SOCKS5 proxy for browsers and CLI tools.
-* **Port Conflict Detection**: Automatically verifies local and remote port availability before binding to prevent socket collisions.
-* **Auto-Start Support**: Flag tunnels to automatically activate whenever a host connection is initiated.
-* **Safe Persistent Storage**: Saved directly alongside your host configuration with OpenSSH compatibility.
-
-```
-                       ◄  Tunnel 1 of 1: Remote VNC Desktop  ►
-
-  ╭───────────────────── TOPOLOGY: LOCAL (Remote VNC Desktop) ───────────────────────╮
-  │                                                                                  │
-  │  ╭──────────────────╮              ╭──────────────────╮              ╭──────────────────╮  │
-  │  │  LOCAL LISTENER  │  ══(SSH)══►  │    SSH RELAY     │  ──(TCP)──►  │  REMOTE TARGET   │  │
-  │  │  127.0.0.1:5900  │              │  remote-host:22  │              │  127.0.0.1:5900  │  │
-  │  │  (Your Machine)  │              │(Bastion / Server)│              │ (Target Service) │  │
-  │  ╰──────────────────╯              ╰──────────────────╯              ╰──────────────────╯  │
-  │                                                                                  │
-  ╰──────────────────────────────────────────────────────────────────────────────────╯
- ╭──────────────────┬──────────────────┬────────────────────────────────────┬──────────────────╮
- │ STATUS: ● ACTIVE │ CONNS: 1 active  │ TRAFFIC: ▲ 14.2 KB    ▼ 84.1 KB    │ UPTIME: 08m 42s  │
- ╰──────────────────┴──────────────────┴────────────────────────────────────┴──────────────────╯
-```
-
----
-
-### 🔍 Visual Topology & Live Packet Inspector
-
-Inspect the live data stream flowing through your SSH tunnels in real time.
-
-* **Visual 2D Topology Diagram (<kbd>v</kbd> / <kbd>g</kbd>)**:
-  * Clear box-and-arrow diagrams detailing listener, bastion gateway, and target endpoints.
-  * Color-coded statuses: Neon Green (`● ACTIVE`), Gray (`○ INACTIVE`), Red (`✖ ERROR`).
-  * Live metrics dashboard: active connection counts, directional byte counters, and uptime.
-* **Live Traffic Inspector (<kbd>x</kbd>)**:
-  * Bidirectional stream tagging (`LOCAL -> REMOTE` vs `REMOTE -> LOCAL`) with microsecond timestamps.
-  * **Hex + ASCII Dump Mode**: Wireshark-style 16-byte hexadecimal offsets alongside ASCII text columns.
-  * **ASCII Text Stream Mode (<kbd>m</kbd>)**: Clean formatted text view for HTTP, Redis, SMTP, or plain socket streams.
-  * **Stream Controls**: Pause / Freeze live feed (<kbd>f</kbd> / <kbd>Space</kbd>), scroll history (<kbd>↑</kbd>/<kbd>↓</kbd>/<kbd>PgUp</kbd>/<kbd>PgDn</kbd>), and clear buffer (<kbd>c</kbd>).
-* **1-Click Clipboard Export (<kbd>y</kbd>)**:
-  * Instantly copy all raw captured traffic data (Hex Dump or ASCII) to the system clipboard.
-
-```
-  LIVE TRAFFIC INSPECTOR: Web Service Tunnel (HEX + ASCII DUMP)    [✓ COPIED TO CLIPBOARD] 
- ╭──────────────────────────────────────────────────────────────────────────────────╮
- │  ──► [12:00:00.100] LOCAL -> REMOTE (16 bytes)                                   │
- │    00000000  47 45 54 20 2f 20 48 54  54 50 2f 31 2e 31 0d 0a  |GET / HTTP/1.1..| │
- │                                                                                  │
- │  ◄── [12:00:00.115] REMOTE -> LOCAL (17 bytes)                                   │
- │    00000000  48 54 54 50 2f 31 2e 31  20 32 30 30 20 4f 4b 0d  |HTTP/1.1 200 OK.| │
- │    00000010  0a                                                |.|                │
- ╰──────────────────────────────────────────────────────────────────────────────────╯
-```
-
----
-
-### ⚡ Quick Connect Mode
-
-Fast SSH access without launching the full TUI.
-
-* `sxt -l` — minimal interactive connection selector
-* `sxt -c <connection-id>` — instant connection by ID
-* Start typing immediately to filter connections
-* Arrow keys exit filter and navigate
-* Fully interactive terminal with resize support
-
----
-
-### 🖥️ Integrated SSH Terminal
-
-* VT100 / ANSI escape sequence compliant
-* Full **xterm-256color** support
-* 10,000-line scrollback buffer
-* Mouse and keyboard scrolling
-* Text selection and clipboard copy
-* Graceful window resize handling
-
----
-
-### 📂 SCP / SFTP File Manager
-
-* Dual-pane Local ↔ Remote interface
-* Upload, download, rename, delete
-* Create files and directories
-* Recursive search (`/`)
-* Uses the active authenticated SSH session
-
----
-
-### 🔐 Secure Credential Management
-
-* **Local storage** via system keyring
-  * macOS Keychain
-  * Linux Secret Service (libsecret / GNOME Keyring / KWallet)
-  * Windows Credential Manager
-* **Bitwarden integration** via Bitwarden CLI (`bw`)
-* Passwords and private key passphrases are never stored in plaintext
-
----
-
-### ⚙️ SSH Authentication
-
-* SSH Agent (recommended for encrypted keys)
-* Encrypted private keys supported via `ssh-agent`
-* Password authentication via system keyring
-* Compatible with standard OpenSSH config
-
----
-
-## 🛠️ Prerequisites
-
-### Required
-* **Go 1.24+** (only if building from source)
-* **System Keyring** (for local password storage)
-
-### Optional
-* **SSH Agent** (recommended for encrypted SSH keys)
-* **Bitwarden CLI (`bw`)** — for Bitwarden vault support
-* **tmux** — open SSH sessions in new tmux windows
-
-> ⚠️ SSH-X-Term 2.0+ has **no external SSH dependencies**.
-> You do not need `ssh`, `passh`, `plink`, or PuTTY.
-
----
-
-## 📥 Installation
-
-### Option 1: Install via npm (Recommended)
+Build with Go 1.25 or newer. The example uses fictional destinations. You can inspect the
+resolved settings without contacting a server.
 
 ```sh
-npm install -g ssh-x-term
-sxt
+go build -o sxt-review ./cmd/sxt
+./sxt-review -F docs/review.sshconfig -G reader@app
+./sxt-review -i
+./sxt-review
 ```
 
-### Option 2: Install via Homebrew (macOS/Linux)
+SXT reads your existing SSH configuration without migrating or rewriting it. Verify the
+destination key and each jump host independently before provisioning trusted entries. Unknown,
+changed and revoked keys stop the connection. Read the
+[compatibility guide](docs/OPENSSH_COMPATIBILITY.md) for supported directives and limits.
+
+Press **/** to search, **Enter** to connect, **s** for Files or **t** for tunnels. Press **?**
+for actions or **,** for Settings. To leave a live embedded shell running and return to Hosts,
+press **F12** then **h**. **Ctrl+]** remains available as a prefix.
+
+## Command line
+
+| Invocation | Purpose |
+| --- | --- |
+| `sxt` | Full-screen workspace |
+| `sxt -i` | Count local profiles without migrating data |
+| `sxt -l` | Compact picker with type-to-filter |
+| `sxt -c <id>` | Connect to a local profile by stable ID |
+| `sxt app`, `sxt reader@app` | Connect directly by SSH alias or literal host |
+| `sxt -as reader -ssh app` | Apply an explicit one-time user |
+| `sxt -G app` | Print native resolution and compatibility diagnostics offline |
+| `sxt -F <path> -G app` | Inspect an alternate configuration |
+| `sxt -system-config <path>` | Apply [shared SSH defaults](docs/OPENSSH_COMPATIBILITY.md#shared-configuration) to personal aliases |
+| `sxt -v` / `--version`, `sxt -h` / `--help` | Version and help |
+
+Direct and quick connections use the current terminal. Workspaces, transfer jobs and
+notification history belong to the full-screen application.
+
+## Installation
+
+Choose one method for your platform. The following versioned commands apply once
+3.0.0 is published. To review an unpublished checkout, use the source build above.
+
+### npm
 
 ```sh
-brew tap eugeniofciuvasile/tap
-brew install ssh-x-term
-sxt
+npm install -g ssh-x-term@3.0.0
 ```
 
-### Option 3: Build from source
+### Homebrew on macOS and Linux
 
 ```sh
-git clone https://github.com/eugeniofciuvasile/ssh-x-term.git
-cd ssh-x-term
-go build -o sxt ./cmd/sxt
+brew install eugeniofciuvasile/tap/ssh-x-term
 ```
 
-Or:
+### Chocolatey on Windows x64
+
+```powershell
+choco install ssh-x-term --version=3.0.0 -y
+```
+
+### Go install
+
+Use Go 1.25 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
-go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest
+go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0
 ```
 
-### Option 4: Prebuilt Binary
+### Standalone binaries
 
-Download prebuilt binaries for Linux, macOS, and Windows from the [GitHub Releases](https://github.com/eugeniofciuvasile/ssh-x-term/releases) page.
+Choose the correct platform and architecture from
+[GitHub Releases](https://github.com/eugeniofciuvasile/ssh-x-term/releases).
+Read the [distribution and verification guide](DISTRIBUTION.md).
 
----
+Run `sxt --version` to check which executable is on PATH. The system keyring is used for
+local password storage. An SSH agent can supply signing keys. Bitwarden requires the
+optional `bw` client. The embedded workspace runs without tmux.
 
-## 🎮 Keybindings & Controls
+## Keyboard and pointer controls
 
-### Main Host View
+### Workspace and appearance
+
+SXT opens local hosts by default. Press **,** on Hosts to open **Settings** or find Settings
+with **Ctrl+K**. The General card previews changes immediately. Tab switches between General and
+Shortcuts. Use ↑ / ↓ to choose a setting, ← / → to change it, Enter to save, or Esc to discard
+the preview. Press **r** to preview factory defaults.
+
+| Preference | Choices |
+| --- | --- |
+| Theme | 20 palettes with live color swatches |
+| Open connections | In-app tab or new window for local profiles |
+| Start with | Local or Bitwarden |
+| Bitwarden account | Change server or email, or restore the existing CLI. Saves separately. |
+| Motion | On or reduced |
+| Glyphs | Safe, Unicode or plain |
+| Mouse | Enable pointer tracking or leave selection and scrolling to the terminal |
+| Notifications | All popups, errors only, or history only |
+| Popup duration | 3, 5, 8 or 12 seconds |
+| Vault idle lock | Off, 1, 5, 15, 30 or 60 minutes. Defaults to 15. |
+| Credential clipboard | Off, 15, 30, 60 or 120 seconds. Defaults to 30. |
+
+The dark palettes are Lagoon, Dusk, Ember, Glacier, Matcha, Orchid, Carbon, Cobalt, Cherry,
+Amber, Abyss, Terminal and Tide. The light palettes are Paper, Porcelain, Sand, Mint, Lilac,
+Rose and Daybreak. Each palette sets the application background and contrast colors. Remote
+shell output retains its own colors.
+
+**Ctrl+T** cycles themes and immediately saves the selection. **o** toggles and saves the window
+preference. **b** switches sources temporarily. Choose the startup source in Settings to make it
+permanent. Bitwarden still requires normal authentication. If the CLI is unavailable, SXT
+returns to local hosts.
+
+The window preference applies to ordinary local connections from Hosts. SXT starts a new tmux
+window when running inside tmux. Otherwise it looks for a supported desktop terminal on Unix or
+uses Windows Terminal or a new console on Windows. If the launcher cannot start, SXT falls back
+to an in-app tab. Vault and one-time logins, splits and restored workspaces stay inside SXT.
+
+Preferences are local to the user in `~/.config/ssh-x-term/settings.json`. Environment variables
+can override the startup appearance. For example, try a light theme or switch to ASCII borders
+and escaped labels on a terminal with inconsistent glyph widths.
+
+```sh
+SXT_THEME=paper sxt
+SXT_THEME=dusk SXT_REDUCED_MOTION=1 sxt
+SXT_GLYPHS=plain sxt
+```
+
+The default safe mode normalizes emoji selectors and joined icons before measuring labels. Set
+`SXT_GLYPHS=unicode` to preserve original emoji presentation. These settings leave saved names
+and remote shell output unchanged. Wide terminals show Connections, Details and workspace
+activity side by side. Narrow terminals stack or collapse secondary cards.
+
+### Messages and shortcuts
+
+Press **F8** to review recent notifications, **Enter** to expand a message, **y** to copy it, or
+**F9** to copy the latest message directly. In an embedded shell, use **F12** then **i** for
+history or **y** for copy. The inbox retains up to 50 messages in memory.
+
+If a host key changes, press **r** in the failed shell pane or on the error in the inbox.
+[Review both fingerprints](docs/CONTROLS.md#changed-host-keys) and verify the full new SHA256
+fingerprint independently before approving a replacement or adding another key type. **Esc**
+cancels. To use a profile-specific trusted fingerprint, select the host and press **H**. See
+[host verification settings](docs/CONTROLS.md#profile-fingerprint).
+
+Use **,** then **Tab** to customize shortcuts. Select an action, press **Space**, press the new
+key, and save with **Enter**. Duplicate and reserved bindings are rejected. The
+[controls guide](docs/CONTROLS.md) covers mouse targets, cancellation, reserved keys and
+configuration examples.
+
+### Host controls
+
 | Key | Action |
 | --- | --- |
-| <kbd>Enter</kbd> | Connect to selected SSH host |
-| <kbd>t</kbd> | Open **Tunnel & Port Forwarding Manager** |
-| <kbd>s</kbd> | Open **SCP / SFTP File Manager** |
-| <kbd>a</kbd> / <kbd>e</kbd> / <kbd>d</kbd> | Add / Edit / Delete host connection |
-| <kbd>o</kbd> | Toggle tmux session window mode |
+| <kbd>Enter</kbd> | Connect using your saved window preference |
+| <kbd>Space</kbd> | Resume the active tab |
+| <kbd>H</kbd> | Review or change host key verification for the selected profile |
+| <kbd>v</kbd> / <kbd>V</kbd> | Add the selected host as a column / row in the active tab |
+| <kbd>w</kbd> | Manage saved workspaces |
+| <kbd>Q</kbd> | View background transfers |
+| <kbd>?</kbd> / <kbd>Ctrl+K</kbd> | Find and run an action |
+| <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> | Cycle All, Favorites and Pinned |
+| <kbd>*</kbd> / <kbd>f</kbd> | Toggle favorite / pin |
+| <kbd>J</kbd> / <kbd>K</kbd> | Move down / up within a pin group in All |
+| <kbd>r</kbd> | Rename |
+| <kbd>p</kbd> | Open masked credentials. Press v to reveal for ten seconds. |
+| <kbd>b</kbd> | Switch between local and Bitwarden |
+| <kbd>B</kbd> | Configure the Bitwarden account and server |
+| <kbd>L</kbd> | [Lock Bitwarden in SXT](docs/CONTROLS.md#vault-idle-lock) |
+| <kbd>,</kbd> | Open Settings and preview defaults |
+| <kbd>Ctrl+T</kbd> | Cycle and save the palette |
+| <kbd>I</kbd> | [Inspect SSH settings](docs/CONTROLS.md#inspect-ssh-settings) and jump hosts offline |
+| <kbd>u</kbd> | [Choose a saved login](docs/CONTROLS.md#alternate-logins) or connect once as another user on a local host |
+| <kbd>t</kbd> | Manage tunnels for the selected host |
+| <kbd>T</kbd> | Open the system overview |
+| <kbd>#</kbd> | Manage tags and filter by category |
+| <kbd>O</kbd> | Cycle manual, tag number and tag name ordering |
+| <kbd>s</kbd> | Open the native SFTP file manager |
+| `a` / `e` / `d` | Add, edit or remove a local profile. Delete hides imports. |
+| <kbd>o</kbd> | Toggle and save in-app tab / new window |
 | <kbd>/</kbd> | Filter / Search hosts |
 | <kbd>q</kbd> | Quit application |
 
-### Tunnel Manager (<kbd>t</kbd>)
+### Tags and categories
+
+On Hosts, click **Tags** or press **#** to manage tags for the selected connection. Press **n**
+to create a tag, **Space** to toggle assignment and **p** to choose the primary tag. **K** and
+**J** move a tag up or down in the numbered catalog. In the tag list, choose **Save & back**
+with **Enter** to return to Hosts with your current filter. **Esc** discards the draft.
+
+Click **Sort** or press **O** to cycle between manual order, tag number and alphabetical tag
+order. The choice persists without changing manual host ranks. **/** searches tag names
+alongside host fields. For an exact category, select a tag in the editor and press **f** to save
+and filter. **Esc** on Hosts clears the filter.
+
+The [tag guide](docs/CONTROLS.md#host-tags) explains secondary tags, renaming and local storage.
+The quick picker also uses the saved order and searches tags.
+
+### Tabs and panes
+
+Shell panes track screen scrolling, cursor visibility and [remote colors](COLOR_SUPPORT.md#remote-shell-colors)
+independently. A screen scroll keeps the cursor in place. Scrolling through local history
+does not send input to the remote program.
+
+Press **Ctrl+]** or **F12**, release it and press a command key. Try **F12 v**, choose another
+host, then use **F12 m** to arrange panes. The **TILES** label means Vim motion keys are local
+to SXT. **Enter** or **Esc** returns keyboard input to the selected shell.
+
+| Key after the prefix | Action |
+| --- | --- |
+| `?` / `:` | Show workspace help / open the SXT command line |
+| `m` | Enter tile mode. Use **h j k l** to focus and **H J K L** to swap with a neighbor. |
+| `p` | List panes by ID. Enter focuses, s swaps and J joins a pane here. |
+| `t` / `n` | Choose a host for a new in-app tab, even when the new-window default is on |
+| `r` | Replace the focused pane and keep the original session in a separate tab |
+| `v` / `s` | Select a host to add a column / row. Esc cancels the picker. |
+| `\|` / `-` / `=` | Arrange existing panes in columns / rows / a grid |
+| `Tab` / `Shift+Tab` | Focus the next / previous pane |
+| `z` / `d` | Zoom the focused pane / detach it into a new tab |
+| `1`–`9` | Select a tab by position. Use **:tab 10** for higher positions. |
+| `gt` / `gT` | Next / previous tab. Arrow keys and square brackets also switch tabs. |
+| `<` / `>` | Move the active tab left / right |
+| `h` / `x` | Return to Hosts / close the focused shell |
+| `w` / `q` | Workspaces / transfer queue |
+| `i` / `y` | Open notification history / copy the latest message |
+
+Each tab holds up to nine independently authenticated shells. **#IDs** stay with live panes when
+you reorder, join or detach them. Numbered tabs describe positions. Small terminals reflow panes
+and show only the focused pane when there is too little space. Growing the window restores the
+requested layout. A dot marks tabs with background activity.
+
+See [workspace commands](docs/CONTROLS.md#workspace-commands) for examples such as `:pane 4`,
+`:swap 7`, `:join 2` and `:tabmove 1`. On a failed or closed pane, **h** alone returns to Hosts.
+Press the same prefix twice to send it to the remote program.
+**Settings → Shortcuts → Terminal / Alternate prefix** changes or disables F12.
+
+### Saved workspaces
+
+Open **w** from Hosts. Press **n**, enter a name and confirm to save the current layout. Enter
+previews a saved layout and **y** opens fresh shells alongside existing tabs. **d** followed by
+**y** removes the saved layout. SXT stores the workspace name, profile references, pane order,
+layout and focus in `~/.config/ssh-x-term/workspaces.json`. Commands, scrollback, passwords and
+running processes are not restored. Alternate logins stay out of layouts. Load the relevant Bitwarden
+collection before restoring its profiles. Missing or blocked profiles stop restoration before
+any connection starts.
+
+### Background transfers
+
+From Files, press **u** on a local item or **g** on a remote item. Copies run one at a time and
+continue when you leave Files. **Q** on Hosts or Files shows progress, speed, endpoints and
+errors. Select a job and press **p** or **Space** to pause or resume, **c** to cancel, **d** to
+clear finished jobs, or **Esc** to return. A paused running job holds the worker. A paused
+waiting job is skipped until resumed. Pause and cancellation take effect between I/O operations.
+Closing the queue keeps the jobs running. Press **Enter** or double-click a job to read
+the full paths and error. If a job says **Review**, [check the destination and staging
+file](docs/CONTROLS.md#transfer-recovery) before retrying.
+
+Use **Tab** to change file panes, **/** to filter the current directory and **Ctrl+F** during
+filtering for a recursive search. **Backspace** goes up a directory. **n**, **r**, **d** and
+**c** start create, rename, delete and change-directory operations. **Esc** cancels a pending
+connection, navigation or search. Once a filesystem write is submitted, allow it to finish.
+
+Existing destinations cause a conflict. Rename the destination or choose a new directory before
+queuing the item again. SXT stages regular files before publishing them. Local downloads require
+hard-link support. Directory transfers can leave previously completed files if a later item
+fails or is canceled. Jobs live only in the running process. Ordinary quit waits for you to
+finish or cancel all jobs.
+
+### System overview and route planner
+
+Press **T** on Hosts for the live overview. See listener counts, pending starts, clients,
+errors, live terminal panes, transfers and measured forward and reply rates. The animated
+cityscape illustrates a selected route. Press **r** to choose **Listener**, **Via** and **Service**
+from saved profiles. Review the bind address and service port before saving. See
+[planning and monitoring tunnels](docs/TUNNELS.md).
+
+### Tunnel manager
+
+Use local forwarding to reach a service through the remote host, remote forwarding for the
+reverse direction, or dynamic forwarding for a SOCKS5 listener. Check which machine and
+interface will listen before starting. The default bind is loopback. A listening tunnel does not
+guarantee its destination is reachable. Space also stops a pending start.
+
 | Key | Action |
 | --- | --- |
 | <kbd>Space</kbd> / <kbd>Enter</kbd> | **Activate / Deactivate** selected tunnel |
-| <kbd>v</kbd> / <kbd>g</kbd> | Open **Visual Topology Graph & Inspector** |
+| `r` / `T` | Plan a route / open the system overview |
+| `v` / `g` | Open the topology graph and inspector |
 | <kbd>a</kbd> / <kbd>e</kbd> / <kbd>d</kbd> | Add / Edit / Delete tunnel configuration |
 | <kbd>Esc</kbd> / <kbd>q</kbd> | Return to host list |
 
-### Tunnel Form (<kbd>a</kbd> / <kbd>e</kbd>)
+### Tunnel form
+
 | Key | Action |
 | --- | --- |
 | <kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> | Navigate fields |
 | <kbd>Ctrl+T</kbd> | Cycle tunnel type (`Local -L` / `Remote -R` / `Dynamic -D`) |
 | <kbd>Ctrl+A</kbd> | Toggle **Auto-start on Connect** |
-| <kbd>Enter</kbd> | Save tunnel |
+| `Ctrl+R` / `Ctrl+S` | Reopen route picker / save tunnel |
+| <kbd>Enter</kbd> | Advance to the next field, or submit when Save is selected |
 | <kbd>Esc</kbd> | Cancel |
 
-### Topology Graph & Live Inspector (<kbd>v</kbd> / <kbd>g</kbd>)
+### Topology graph and traffic inspection
+
+The moving signals illustrate the route, including in preview mode. The listener status, client
+count, byte totals and recent rates come from the tunnel engine. Rate samples are collected only
+while the graph is open. Press **f** to freeze the tracer or inspector. Press **x** to start
+viewing payload samples. Leaving inspection or switching tunnels releases the previous sample
+history.
+
+
 | Key | Action |
 | --- | --- |
 | <kbd>Space</kbd> / <kbd>Enter</kbd> | Activate / Deactivate tunnel |
@@ -279,21 +376,39 @@ Download prebuilt binaries for Linux, macOS, and Windows from the [GitHub Releas
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
 | Storage | Description |
 | --- | --- |
-| Local | Standard SSH config at `~/.ssh/config`, passwords in system keyring |
+| Local | Read-only SSH imports and SXT-owned profiles, with local secrets in the system keyring |
 | Bitwarden | Secrets stored securely in Bitwarden vault via `bw` CLI |
 
-SSH-X-Term stores metadata as clean structured comments in your standard SSH config and remains 100% compatible with OpenSSH tools.
+SXT reads existing `#sxt:` metadata. New profiles and overrides are stored in
+`~/.config/ssh-x-term/profiles.json`. Pinning, ordering, renaming or hiding imports leaves your
+SSH files untouched. Native sessions verify host keys against `~/.ssh/known_hosts` by default. A
+profile can require an independently verified fingerprint instead. SXT verifies each jump host
+and the destination separately. [Native SSH](docs/OPENSSH_COMPATIBILITY.md) supports user
+certificates paired with file or agent identities and [multi-step authentication](docs/CONTROLS.md#ssh-authentication)
+on each hop. Automatic tunnels never ask for input.
+
+Bitwarden requires the optional `bw` client. Press **B** on Hosts or open
+**Settings → Bitwarden account** to
+[change the server or email](docs/CONTROLS.md#bitwarden-accounts). Press **b** to connect and
+**o** in Organizations for your personal vault. **Ctrl+R** reopens setup from a sign-in or
+unlock prompt. **Ctrl+O** starts [browser SSO](docs/CONTROLS.md#browser-sso) from the sign-in
+card for a configured account. The system keyring stores local credentials.
+Bitwarden login items use SSH URIs
+and SXT-managed fields.
+
+Read the [upgrade and compatibility guide](docs/OPENSSH_COMPATIBILITY.md) before upgrading or
+rolling back.
 
 ---
 
-## 🔑 SSH Agent Setup (Recommended)
+## SSH agent setup
 
 ```sh
-eval $(ssh-agent)
+eval "$(ssh-agent -s)"
 ssh-add ~/.ssh/id_ed25519
 ```
 
@@ -301,19 +416,26 @@ Once added, SSH-X-Term can use encrypted keys seamlessly without prompting for p
 
 ---
 
-## 🛡️ Security & Disclaimer
+## Security and license
+
+Before connecting, use `sxt -G alias` to review the destination, user and jump hosts.
+See [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) for supported settings and
+the [release checklist](docs/RELEASE_CHECKLIST.md) for tested behavior and known limits.
 
 SSH-X-Term is released under the **MIT License**.
 
-* Credentials are never logged or stored in plaintext.
-* All secrets are delegated to native OS Keyring APIs or Bitwarden.
-* Tunnels run in secure goroutines with memory isolation and bounded ring buffers for packet inspection.
+* Verify host keys independently. SXT blocks executable configuration directives such as
+  `ProxyCommand` and `Match exec`.
+* Treat local debugging logs and the tunnel inspector as sensitive. Inspection retains up to 150
+  samples of at most 512 bytes each in memory per inspected tunnel. Freezing the view does not
+  disable collection. Review notifications before copying them into support tickets.
 
 ---
 
-## 👏 Credits
+## Credits
 
-* [Bubble Tea](https://github.com/charmbracelet/bubbletea) & [Lip Gloss](https://github.com/charmbracelet/lipgloss) — Terminal UI framework & styling
+* [Bubble Tea](https://github.com/charmbracelet/bubbletea) &
+  [Lip Gloss](https://github.com/charmbracelet/lipgloss) — Terminal UI framework & styling
 * [go-keyring](https://github.com/zalando/go-keyring) — Secure OS credential storage
 * [Bitwarden CLI](https://bitwarden.com/help/cli/) — Vault integration
 * [OpenSSH](https://www.openssh.com/) — Protocol specifications and compatibility

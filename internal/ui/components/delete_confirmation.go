@@ -2,27 +2,33 @@ package components
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
+// DeleteConfirmation requires an explicit choice before removing or hiding a profile.
 type DeleteConfirmation struct {
 	connectionName string
+	hideOnly       bool
 	confirmed      bool
 	canceled       bool
 	width          int
 	height         int
 }
 
+// NewDeleteConfirmation creates a delete confirmation.
 func NewDeleteConfirmation(connectionName string) *DeleteConfirmation {
 	return &DeleteConfirmation{
 		connectionName: connectionName,
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (d *DeleteConfirmation) Init() tea.Cmd {
 	return nil
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (d *DeleteConfirmation) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if d.confirmed || d.canceled {
 		return d, nil
@@ -50,69 +56,38 @@ func (d *DeleteConfirmation) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return d, nil
 }
 
+// View renders the current state within the assigned terminal cells.
 func (d *DeleteConfirmation) View() string {
-	if d.canceled {
-		return ""
+	title, prompt := "Delete connection", "y  Delete"
+	if d.hideOnly {
+		title, prompt = "Hide in SXT · original file unchanged", "y  Hide"
 	}
-
-	// Build the confirmation message
-	title := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(lipgloss.Color("196")). // Red color for warning
-		Render("⚠ Delete Connection")
-
-	message := lipgloss.NewStyle().
-		Foreground(colorSubText).
-		Render("Are you sure you want to delete this connection?")
-
-	connectionDisplay := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(colorPrimary).
-		Render(d.connectionName)
-
-	prompt := lipgloss.NewStyle().
-		Foreground(colorInactive).
-		Render("Press Y to confirm, N or Esc to cancel")
-
-	content := lipgloss.JoinVertical(lipgloss.Center,
-		title,
-		"\n",
-		message,
-		"\n",
-		connectionDisplay,
-		"\n\n",
-		prompt,
-	)
-
-	// Wrap in a bordered box
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("196")). // Red border
-		Padding(1, 3).
-		Width(60).
-		Align(lipgloss.Center).
-		Render(content)
-
-	// Center on screen
-	availableHeight := max(d.height-3, 0)
-	return lipgloss.Place(
+	return theme.Card(
 		d.width,
-		availableHeight,
-		lipgloss.Center,
-		lipgloss.Center,
-		box,
+		d.height,
+		title,
+		"\n"+theme.Text(
+			theme.Label(d.connectionName),
+		)+"\n\n"+errorStyle.Render(
+			prompt,
+		)+"    "+theme.Muted(
+			"Esc  Cancel",
+		),
 	)
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (d *DeleteConfirmation) SetSize(width, height int) {
 	d.width = width
 	d.height = height
 }
 
+// IsConfirmed reports whether the user explicitly confirmed the action.
 func (d *DeleteConfirmation) IsConfirmed() bool {
 	return d.confirmed
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (d *DeleteConfirmation) IsCanceled() bool {
 	return d.canceled
 }
