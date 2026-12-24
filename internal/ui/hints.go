@@ -118,20 +118,8 @@ func (m *Model) helpPairs() []string {
 				return hint("y", "Remove", "Esc", "Keep")
 			}
 			return hint(
-				"Enter",
-				"SSH",
-				"Ctrl+F",
-				"Files",
-				"↑↓",
-				"Logins",
-				"Tab",
-				"Field",
-				"Ctrl+S",
-				"Save",
-				"Ctrl+D",
-				"Remove",
-				"Esc",
-				"Back",
+				"Enter", "SSH", "Ctrl+F", "Files", "Esc", "Back", "↑↓", "Logins",
+				"Tab", "Field", "Ctrl+S", "Save",
 			)
 		}
 		if cl.IsShowingPasswordModal() {

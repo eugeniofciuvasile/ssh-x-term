@@ -49,6 +49,10 @@ func TestAlternateLoginPicker(t *testing.T) {
 		t.Fatal("unmasked password")
 	}
 	key(tea.KeyCtrlS)
+	m.Update(tea.WindowSizeMsg{Width: 68, Height: 19})
+	if m.popupRect().w != 0 || !strings.Contains(m.View(), "Saved reader") {
+		t.Fatal("save feedback obscured login card")
+	}
 	if len(store.Logins(c.ID)) != 1 || m.loginPicker == nil {
 		t.Fatal("save should leave picker open")
 	}

@@ -7,6 +7,8 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
@@ -14,11 +16,11 @@ import (
 )
 
 type loginPicker struct {
-	id, label      string
-	user, password textinput.Model
-	entries        []config.Login
-	index          int
-	removing       bool
+	id, label, feedback string
+	user, password      textinput.Model
+	entries             []config.Login
+	index               int
+	removing            bool
 }
 
 func (m *Model) openLogins(c config.SSHConnection) tea.Cmd {
@@ -57,6 +59,12 @@ func (p *loginPicker) selectEntry(i int) {
 	}
 }
 
+func (m *Model) loginProblem(detail string) {
+	m.loginPicker.feedback = theme.Label(detail)
+	m.problem("Logins", detail)
+	m.alerts.popup = nil
+}
+
 func (m *Model) loginKey(k tea.KeyMsg) tea.Cmd {
 	p := m.loginPicker
 	store := m.sshConfigManager
@@ -64,16 +72,20 @@ func (m *Model) loginKey(k tea.KeyMsg) tea.Cmd {
 	if (m.width < 38 || m.height < 12) && k.Type != tea.KeyEsc && k.Type != tea.KeyCtrlC {
 		return nil
 	}
+	p.feedback = ""
 	if p.removing {
+		if !p.canRemove(m.width, m.height-2) && k.Type != tea.KeyEsc && k.Type != tea.KeyCtrlC {
+			return nil
+		}
 		p.removing = false
 		if k.String() == "y" && !k.Paste && store != nil {
 			err := store.ForgetLogin(p.id, user)
 			p.entries = store.Logins(p.id)
 			p.selectEntry(-1)
 			if err != nil {
-				m.problem("Logins", err.Error())
+				m.loginProblem(err.Error())
 			} else {
-				m.success("Logins", "Removed "+user)
+				p.feedback = "Removed " + theme.Label(user)
 			}
 		}
 		return nil
@@ -111,12 +123,12 @@ func (m *Model) loginKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if store == nil {
-			m.problem("Logins", "Local profiles unavailable")
+			m.loginProblem("Local profiles unavailable")
 			return nil
 		}
 		if k.Type == tea.KeyCtrlS {
 			if err := store.SaveLogin(p.id, user, p.password.Value()); err != nil {
-				m.problem("Logins", err.Error())
+				m.loginProblem(err.Error())
 				return nil
 			}
 			p.entries = store.Logins(p.id)
@@ -126,12 +138,12 @@ func (m *Model) loginKey(k tea.KeyMsg) tea.Cmd {
 					func(l config.Login) bool { return l.Username == user },
 				),
 			)
-			m.success("Logins", "Saved "+user)
+			p.feedback = "Saved " + theme.Label(user)
 			return nil
 		}
 		c, err := store.ConnectAs(p.id, user, p.index >= 0)
 		if err != nil {
-			m.problem("Logins", err.Error())
+			m.loginProblem(err.Error())
 			return nil
 		}
 		c.LoginPassword = p.password.Value()
@@ -157,14 +169,27 @@ func (m *Model) loginKey(k tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+func (p *loginPicker) removal(w int) string {
+	width := max(1, min(64, w-6))
+	identity := theme.Label(p.user.Value()) + " · " + theme.Label(p.label)
+	body := identity + "\n\nRemove login and saved password?\n\ny  Remove     Esc  Keep"
+	return ansi.Wrap(body, width, "")
+}
+
+func (p *loginPicker) canRemove(w, h int) bool {
+	return w >= 38 && h >= lipgloss.Height(p.removal(w))+4
+}
+
 func (p *loginPicker) view(w, h int) string {
 	if w < 38 || h < 10 {
 		return theme.Card(w, h, "Logins", "Enlarge terminal · Esc to close")
 	}
 	label := theme.Label(p.label)
 	if p.removing {
-		return theme.Card(w, h, "Remove saved login?", theme.Label(p.user.Value())+" · "+label+
-			"\n\nRemove this login and its saved password?\n\ny  Remove     Esc  Keep")
+		if !p.canRemove(w, h) {
+			return theme.Card(w, h, "Remove login", "Enlarge terminal · Esc to keep")
+		}
+		return theme.Card(w, h, "Remove saved login?", p.removal(w))
 	}
 	title := "Connect once to " + label
 	info := fmt.Sprintf("↑↓  %d saved · Type for one use", len(p.entries))
@@ -181,13 +206,20 @@ func (p *loginPicker) view(w, h int) string {
 	user, password := p.user, p.password
 	user.Width = max(1, min(50, w-18))
 	password.Width = user.Width
+	note := theme.Muted("Ctrl+S  Save · Keyring for passwords")
+	if p.index >= 0 && !p.password.Focused() {
+		note = theme.Muted("Ctrl+S  Save   Ctrl+D  Remove")
+	}
+	if p.feedback != "" {
+		note = theme.Accent(theme.Clip(p.feedback, min(64, w-6)))
+	}
 	rows := []string{
 		theme.Muted(info),
 		"",
 		user.View(),
 		password.View(),
 		"",
-		theme.Muted("Ctrl+S saves · Passwords use the keyring."),
+		note,
 	}
 	return theme.Card(w, h, title, strings.Join(rows, "\n"))
 }
