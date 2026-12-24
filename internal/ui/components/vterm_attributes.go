@@ -1,91 +1,86 @@
 package components
 
+import (
+	"fmt"
+	"strconv"
+)
+
+// Indexed colors occupy 0–255. The extra bit distinguishes RGB black from
+// palette index zero without allocating an object for every terminal cell.
+const rgbFlag = 1 << 24
+
 func (vt *VTerminal) handleSGR(args []int) {
 	if len(args) == 0 {
-		args = []int{0}
+		vt.attrs = vt.defaultAttrs
 	}
-
-	i := 0
-	for i < len(args) {
-		arg := args[i]
-		switch arg {
-		case 0: // Reset
+	for i := 0; i < len(args); i++ {
+		code := args[i]
+		switch {
+		case code == 0:
 			vt.attrs = vt.defaultAttrs
-		case 1: // Bold
-			vt.attrs.bold = true
-		case 2: // Dim/faint (treat as normal for now)
-			// Not commonly supported
-		case 3: // Italic (ignore for now)
-			// Not commonly supported in terminals
-		case 4: // Underline (ignore for now)
-			// Would require additional attribute tracking
-		case 5, 6: // Blink slow/rapid (ignore)
-			// Not supported in TUI
-		case 7: // Reverse
-			vt.attrs.reverse = true
-		case 8: // Conceal/hidden (ignore)
-			// Not commonly used
-		case 9: // Crossed out (ignore)
-			// Not commonly supported
-		case 21: // Double underline (ignore)
-			// Not commonly supported
-		case 22: // Not bold, not dim
-			vt.attrs.bold = false
-		case 23: // Not italic
-			// Ignore
-		case 24: // Not underlined
-			// Ignore
-		case 25: // Not blinking
-			// Ignore
-		case 27: // Not reverse
-			vt.attrs.reverse = false
-		case 28: // Not concealed
-			// Ignore
-		case 29: // Not crossed out
-			// Ignore
-		// Foreground colors 30-37 (standard colors)
-		case 30, 31, 32, 33, 34, 35, 36, 37:
-			vt.attrs.fgColor = arg - 30
-		// Extended foreground color (256-color or RGB)
-		case 38:
-			if i+1 < len(args) {
-				if args[i+1] == 5 && i+2 < len(args) {
-					// 256-color: ESC[38;5;Nm
-					vt.attrs.fgColor = args[i+2]
-					i += 2
-				} else if args[i+1] == 2 && i+4 < len(args) {
-					// RGB color: ESC[38;2;R;G;Bm
-					// For simplicity, map to closest standard color
-					// In a full implementation, we'd track RGB values
-					i += 4
-				}
-			}
-		case 39: // Default foreground
+		case code == 1 || code == 22:
+			vt.attrs.bold = code == 1
+		case code == 7 || code == 27:
+			vt.attrs.reverse = code == 7
+		case code == 39:
 			vt.attrs.fgColor = -1
-		// Background colors 40-47 (standard colors)
-		case 40, 41, 42, 43, 44, 45, 46, 47:
-			vt.attrs.bgColor = arg - 40
-		// Extended background color (256-color or RGB)
-		case 48:
-			if i+1 < len(args) {
-				if args[i+1] == 5 && i+2 < len(args) {
-					// 256-color: ESC[48;5;Nm
-					vt.attrs.bgColor = args[i+2]
-					i += 2
-				} else if args[i+1] == 2 && i+4 < len(args) {
-					// RGB color: ESC[48;2;R;G;Bm
-					i += 4
-				}
-			}
-		case 49: // Default background
+		case code == 49:
 			vt.attrs.bgColor = -1
-		// Bright foreground colors 90-97
-		case 90, 91, 92, 93, 94, 95, 96, 97:
-			vt.attrs.fgColor = arg - 90 + 8
-		// Bright background colors 100-107
-		case 100, 101, 102, 103, 104, 105, 106, 107:
-			vt.attrs.bgColor = arg - 100 + 8
+		case code >= 30 && code <= 37:
+			vt.attrs.fgColor = code - 30
+		case code >= 40 && code <= 47:
+			vt.attrs.bgColor = code - 40
+		case code >= 90 && code <= 97:
+			vt.attrs.fgColor = code - 90 + 8
+		case code >= 100 && code <= 107:
+			vt.attrs.bgColor = code - 100 + 8
+		case code == 38 || code == 48:
+			color, n := extendedColor(args[i+1:])
+			i += n
+			if color < 0 {
+				continue
+			}
+			if code == 38 {
+				vt.attrs.fgColor = color
+			} else {
+				vt.attrs.bgColor = color
+			}
 		}
-		i++
+	}
+}
+
+// extendedColor consumes one semicolon-separated SGR color. Invalid or
+// incomplete components must not be interpreted as unrelated text styles.
+func extendedColor(args []int) (int, int) {
+	if len(args) == 0 {
+		return -1, 0
+	}
+	switch args[0] {
+	case 5:
+		if len(args) < 2 || args[1] > 255 {
+			return -1, min(2, len(args))
+		}
+		return args[1], 2
+	case 2:
+		if len(args) < 4 || max(args[1], args[2], args[3]) > 255 {
+			return -1, min(4, len(args))
+		}
+		return rgbFlag | args[1]<<16 | args[2]<<8 | args[3], 4
+	}
+	return -1, 1
+}
+
+func colorCode(base, color int) string {
+	switch {
+	case color < 0:
+		return strconv.Itoa(base + 9)
+	case color < 8:
+		return strconv.Itoa(base + color)
+	case color < 16:
+		return strconv.Itoa(base + 60 + color - 8)
+	case color&rgbFlag != 0:
+		return fmt.Sprintf("%d;2;%d;%d;%d", base+8, color>>16&255, color>>8&255, color&255)
+	default:
+		return fmt.Sprintf("%d;5;%d", base+8, color)
 	}
 }

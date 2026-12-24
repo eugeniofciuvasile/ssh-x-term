@@ -9,6 +9,13 @@ Lip Gloss selects a color profile for the output terminal. Color availability ca
 terminal emulators, tmux and redirected output. Focus indicators and textual status labels
 remain useful when colors are unavailable.
 
+## Remote shell colors
+
+Terminal panes retain standard, bright and 256-color attributes and RGB foreground
+and background colors in semicolon-separated SGR sequences. A palette change only
+changes the workspace chrome. Remote programs choose their own colors. The terminal
+emulator and any outer multiplexer determine the colors that reach the display.
+
 ## Fixing uneven dividers
 
 The same icon can occupy different numbers of cells in a terminal and a multiplexer. The default

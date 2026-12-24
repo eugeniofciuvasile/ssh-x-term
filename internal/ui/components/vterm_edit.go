@@ -2,78 +2,35 @@ package components
 
 func (vt *VTerminal) eraseDisplay(mode int) {
 	switch mode {
-	case 0: // Erase from cursor to end of screen
-		// Clear current line from cursor to end
-		if vt.cursorY < len(vt.buffer) {
-			for x := vt.cursorX; x < vt.width; x++ {
-				if x < len(vt.buffer[vt.cursorY]) {
-					vt.buffer[vt.cursorY][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-				}
-			}
-			// Clear all lines below
-			for y := vt.cursorY + 1; y < vt.height; y++ {
-				for x := 0; x < vt.width; x++ {
-					if y < len(vt.buffer) && x < len(vt.buffer[y]) {
-						vt.buffer[y][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-					}
-				}
-			}
+	case 0:
+		vt.eraseLine(0)
+		for _, line := range vt.buffer[vt.cursorY+1:] {
+			vt.blank(line)
 		}
-	case 1: // Erase from start of screen to cursor
-		// Clear all lines above
-		for y := 0; y < vt.cursorY; y++ {
-			for x := 0; x < vt.width; x++ {
-				if y < len(vt.buffer) && x < len(vt.buffer[y]) {
-					vt.buffer[y][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-				}
-			}
+	case 1:
+		for _, line := range vt.buffer[:vt.cursorY] {
+			vt.blank(line)
 		}
-		// Clear current line from start to cursor
-		if vt.cursorY < len(vt.buffer) {
-			for x := 0; x <= vt.cursorX; x++ {
-				if x < len(vt.buffer[vt.cursorY]) {
-					vt.buffer[vt.cursorY][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-				}
-			}
+		vt.eraseLine(1)
+	case 2:
+		for _, line := range vt.buffer {
+			vt.blank(line)
 		}
-	case 2, 3: // Erase entire screen
-		for y := 0; y < vt.height; y++ {
-			for x := 0; x < vt.width; x++ {
-				if y < len(vt.buffer) && x < len(vt.buffer[y]) {
-					vt.buffer[y][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-				}
-			}
-		}
-		if mode == 2 {
-			vt.cursorX = 0
-			vt.cursorY = 0
-		}
+	case 3:
+		clear(vt.scrollback)
+		vt.scrollback = vt.scrollback[:0]
+		vt.scrollOffset = 0
 	}
 }
 
 func (vt *VTerminal) eraseLine(mode int) {
-	if vt.cursorY >= len(vt.buffer) {
-		return
-	}
-
+	line := vt.buffer[vt.cursorY]
 	switch mode {
-	case 0: // Erase from cursor to end of line
-		for x := vt.cursorX; x < vt.width; x++ {
-			if x < len(vt.buffer[vt.cursorY]) {
-				vt.buffer[vt.cursorY][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-			}
-		}
-	case 1: // Erase from start of line to cursor
-		for x := 0; x <= vt.cursorX; x++ {
-			if x < len(vt.buffer[vt.cursorY]) {
-				vt.buffer[vt.cursorY][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-			}
-		}
-	case 2: // Erase entire line
-		for x := 0; x < vt.width; x++ {
-			if x < len(vt.buffer[vt.cursorY]) {
-				vt.buffer[vt.cursorY][x] = cell{char: ' ', attrs: vt.defaultAttrs}
-			}
-		}
+	case 0:
+		vt.blank(line[vt.cursorX:])
+	case 1:
+		vt.blank(line[:vt.cursorX+1])
+	case 2:
+		vt.blank(line)
 	}
 }

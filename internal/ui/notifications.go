@@ -283,7 +283,7 @@ func (m *Model) vaultProblem(err error) {
 	detail := "The vault operation failed. Check the Bitwarden CLI session and try again."
 	if errors.Is(err, config.ErrVaultIdentity) {
 		detail = "CLI account mismatch. Press B on Hosts to review the saved profile."
-	} else if strings.Contains(err.Error(), "not installed") {
+	} else if errors.Is(err, config.ErrVaultCLIUnavailable) {
 		detail = "Bitwarden CLI (bw) was not found. Install it or check PATH."
 	}
 	m.problem("Bitwarden", detail)

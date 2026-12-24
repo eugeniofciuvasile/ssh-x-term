@@ -5,7 +5,9 @@ import (
 	"unicode/utf8"
 )
 
-// VTerminal represents a virtual terminal emulator that can render ANSI/VT100 sequences.
+// VTerminal maintains the visible cell grid, cursor and scrollback for a pane.
+// Write accepts chunks of UTF-8 and terminal control sequences. Render returns
+// a snapshot suitable for display without replaying the remote byte stream.
 type VTerminal struct {
 	width         int
 	height        int
@@ -23,8 +25,8 @@ type VTerminal struct {
 	attrs         cellAttrs
 	defaultAttrs  cellAttrs
 	// UTF-8 decoding state
-	utf8Buf     []byte // Buffer for incomplete UTF-8 sequences
-	utf8BufSize int    // Current size of UTF-8 buffer
+	utf8Buf     [utf8.UTFMax]byte
+	utf8BufSize int // Current size of UTF-8 buffer
 	// Mouse selection support
 	selectionStart *position
 	selectionEnd   *position
@@ -52,7 +54,8 @@ type cell struct {
 	attrs cellAttrs
 }
 
-// NewVTerminal creates a new virtual terminal with specified dimensions.
+// NewVTerminal creates a screen measured in terminal cells. A nonpositive
+// width or height uses the corresponding default of 80 columns or 24 rows.
 func NewVTerminal(width, height int) *VTerminal {
 	// Ensure minimum dimensions
 	if width < 1 {
@@ -66,7 +69,6 @@ func NewVTerminal(width, height int) *VTerminal {
 		width:         width,
 		height:        height,
 		maxScrollback: 10000,
-		utf8Buf:       make([]byte, 4), // UTF-8 characters can be up to 4 bytes
 		defaultAttrs: cellAttrs{
 			fgColor: -1,
 			bgColor: -1,
@@ -82,15 +84,13 @@ func NewVTerminal(width, height int) *VTerminal {
 func (vt *VTerminal) initBuffer() {
 	vt.buffer = make([][]cell, vt.height)
 	for i := range vt.buffer {
-		vt.buffer[i] = make([]cell, vt.width)
-		for j := range vt.buffer[i] {
-			vt.buffer[i][j] = cell{char: ' ', attrs: vt.defaultAttrs}
-		}
+		vt.buffer[i] = vt.blankLine()
 	}
 	vt.scrollback = make([][]cell, 0, vt.maxScrollback)
 }
 
-// Resize changes the terminal dimensions.
+// Resize keeps the cursor visible and moves displaced top rows into history.
+// Nonpositive dimensions are ignored.
 func (vt *VTerminal) Resize(width, height int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -109,13 +109,9 @@ func (vt *VTerminal) Resize(width, height int) {
 	vt.width, vt.height = width, height
 	vt.buffer = make([][]cell, height)
 	for y := range vt.buffer {
-		row := make([]cell, width)
-		n := 0
+		row := vt.blankLine()
 		if y < len(old) {
-			n = copy(row, old[y])
-		}
-		for x := n; x < width; x++ {
-			row[x] = cell{char: ' ', attrs: vt.defaultAttrs}
+			copy(row, old[y])
 		}
 		vt.buffer[y] = row
 	}
@@ -127,7 +123,8 @@ func (vt *VTerminal) Resize(width, height int) {
 	vt.pendingWrap = false
 }
 
-// Write processes incoming data and updates the terminal buffer.
+// Write consumes a chunk of remote output. An incomplete UTF-8 character or
+// escape sequence is retained until the next write.
 func (vt *VTerminal) Write(data []byte) (int, error) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -205,43 +202,22 @@ func (vt *VTerminal) processByte(b byte) {
 		return
 	}
 
-	// Handle printable characters and UTF-8 sequences
-	// Check if this is a single-byte ASCII character (0x20-0x7E)
-	if b < 0x80 {
-		// Reset any incomplete UTF-8 sequence
+	if b < utf8.RuneSelf {
 		vt.utf8BufSize = 0
 		vt.putChar(rune(b))
 		return
 	}
-
-	// Multi-byte UTF-8 character handling
-	// Add byte to UTF-8 buffer
-	if vt.utf8BufSize < len(vt.utf8Buf) {
-		vt.utf8Buf[vt.utf8BufSize] = b
-		vt.utf8BufSize++
-	} else {
-		// Buffer overflow, reset and treat as invalid
-		vt.utf8BufSize = 1
-		vt.utf8Buf[0] = b
+	// A network read may split a rune. A new leading byte always starts
+	// a fresh sequence, even if a previous chunk ended mid-character.
+	if utf8.RuneStart(b) {
+		vt.utf8BufSize = 0
 	}
-
-	// Try to decode UTF-8 sequence
-	r, size := utf8.DecodeRune(vt.utf8Buf[:vt.utf8BufSize])
-
-	if r == utf8.RuneError {
-		if vt.utf8BufSize >= 4 {
-			// We have 4 bytes but still can't decode - invalid UTF-8
-			// Reset buffer and skip this sequence
-			vt.utf8BufSize = 0
-		}
-		// Otherwise, wait for more bytes
-		return
-	}
-
-	// Successfully decoded a rune
-	if size > 0 {
+	vt.utf8Buf[vt.utf8BufSize] = b
+	vt.utf8BufSize++
+	pending := vt.utf8Buf[:vt.utf8BufSize]
+	if utf8.FullRune(pending) {
+		r, _ := utf8.DecodeRune(pending)
 		vt.putChar(r)
-		// Reset UTF-8 buffer
 		vt.utf8BufSize = 0
 	}
 }
@@ -280,20 +256,13 @@ func (vt *VTerminal) putChar(r rune) {
 }
 
 func (vt *VTerminal) newLine() {
-	vt.cursorY++
-	if vt.cursorY >= vt.height {
-		// Scroll: move first line to scrollback
-		if len(vt.scrollback) >= vt.maxScrollback {
-			vt.scrollback = vt.scrollback[1:]
-		}
-		vt.scrollback = append(vt.scrollback, vt.buffer[0])
-
-		// Shift buffer up
-		copy(vt.buffer, vt.buffer[1:])
-		vt.buffer[vt.height-1] = make([]cell, vt.width)
-		for i := range vt.buffer[vt.height-1] {
-			vt.buffer[vt.height-1][i] = cell{char: ' ', attrs: vt.defaultAttrs}
-		}
-		vt.cursorY = vt.height - 1
+	if vt.cursorY+1 < vt.height {
+		vt.cursorY++
+		return
 	}
+	vt.scrollback = append(vt.scrollback, vt.buffer[0])
+	if n := len(vt.scrollback) - vt.maxScrollback; n > 0 {
+		vt.scrollback = vt.scrollback[n:]
+	}
+	vt.shiftRows(0, 1, false)
 }

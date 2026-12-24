@@ -7,7 +7,7 @@ import (
 	"github.com/atotto/clipboard"
 )
 
-// GetCursorPosition returns the current cursor position.
+// GetCursorPosition returns the zero-based column and row on the live screen.
 func (vt *VTerminal) GetCursorPosition() (int, int) {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()
@@ -19,11 +19,7 @@ func (vt *VTerminal) ScrollUp(n int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
 
-	vt.scrollOffset += n
-	maxScroll := len(vt.scrollback)
-	if vt.scrollOffset > maxScroll {
-		vt.scrollOffset = maxScroll
-	}
+	vt.scrollOffset += min(max(0, n), len(vt.scrollback)-vt.scrollOffset)
 }
 
 // ScrollDown scrolls the view down by n lines.
@@ -31,10 +27,7 @@ func (vt *VTerminal) ScrollDown(n int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
 
-	vt.scrollOffset -= n
-	if vt.scrollOffset < 0 {
-		vt.scrollOffset = 0
-	}
+	vt.scrollOffset = max(0, vt.scrollOffset-max(0, n))
 }
 
 // IsScrolledBack returns true if the terminal is scrolled back.
@@ -58,7 +51,7 @@ func (vt *VTerminal) ScrollToTop() {
 	vt.scrollOffset = len(vt.scrollback)
 }
 
-// Clear clears the terminal buffer.
+// Clear resets the screen, history, selection, cursor and pending input.
 func (vt *VTerminal) Clear() {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -68,9 +61,12 @@ func (vt *VTerminal) Clear() {
 // clearInternal clears the terminal buffer without locking (for internal use)
 func (vt *VTerminal) clearInternal() {
 	vt.initBuffer()
-	vt.cursorX = 0
-	vt.cursorY = 0
-	vt.scrollOffset = 0
+	vt.cursorX, vt.cursorY, vt.scrollOffset = 0, 0, 0
+	vt.savedCursorX, vt.savedCursorY = 0, 0
+	vt.attrs = vt.defaultAttrs
+	vt.cursorVisible, vt.autoWrap, vt.pendingWrap = true, true, false
+	vt.selectionStart, vt.selectionEnd = nil, nil
+	vt.inEscapeSeq, vt.escapeSeq, vt.utf8BufSize = false, nil, 0
 }
 
 // StartSelection begins a text selection at the given position.

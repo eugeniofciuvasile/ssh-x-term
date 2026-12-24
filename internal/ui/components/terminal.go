@@ -30,7 +30,9 @@ type SSHSessionMsg struct {
 	Error   error
 }
 
-// TerminalComponent represents a terminal component for SSH sessions.
+// TerminalComponent owns one interactive session and its virtual screen.
+// The component starts connecting after its first resize. Call Close when
+// removing a pane, including while its connection is still pending.
 type TerminalComponent struct {
 	prompt         ssh.Prompt
 	cancelConnect  context.CancelFunc
@@ -52,7 +54,7 @@ type TerminalComponent struct {
 // SetPrompt binds authentication to this component before its first connection.
 func (t *TerminalComponent) SetPrompt(prompt ssh.Prompt) { t.prompt = prompt }
 
-// NewTerminalComponent creates a new terminal component.
+// NewTerminalComponent prepares an unconnected pane for conn.
 func NewTerminalComponent(conn config.SSHConnection) *TerminalComponent {
 	return &TerminalComponent{
 		connection: conn,
@@ -126,7 +128,7 @@ func (t *TerminalComponent) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return t, nil
 }
 
-// View renders the component.
+// View renders the current screen or the pending connection status.
 func (t *TerminalComponent) View() string {
 	if t.finished {
 		return ""
@@ -295,7 +297,7 @@ func (t *TerminalComponent) finish() {
 // PrefixActive reports whether the next keystroke is a workspace command.
 func (t *TerminalComponent) PrefixActive() bool { return t.prefix }
 
-// Busy reports whether the component is waiting for background work.
+// Busy reports whether the initial SSH handshake is still in progress.
 func (t *TerminalComponent) Busy() bool { return t.loading }
 
 // ClearPrefix returns keyboard ownership to the remote shell.

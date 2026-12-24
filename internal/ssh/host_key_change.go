@@ -50,6 +50,7 @@ func (c *HostKeyChange) Presented() string { return ssh.FingerprintSHA256(c.pres
 // Line returns the one-based line number in the user's known_hosts file.
 func (c *HostKeyChange) Line() int { return c.old.Line }
 
+// Error identifies the endpoint and both fingerprints for independent review.
 func (c *HostKeyChange) Error() string {
 	return fmt.Sprintf(
 		"SSH host key changed for %s (%s). Saved %s %s on line %d. "+

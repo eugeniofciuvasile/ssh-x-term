@@ -66,6 +66,15 @@ func TestLayoutAndFilteredPin(t *testing.T) {
 
 func TestNativeUserOverride(t *testing.T) {
 	m := NewModel()
+	defer m.Close()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	manager, err := config.NewSSHConfigManager()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.sshConfigManager = manager
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{
 		{
@@ -93,7 +102,9 @@ func TestNativeUserOverride(t *testing.T) {
 	}
 	typeText("u-invalid")
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if len(m.alerts.items) == 0 || m.View() != m.View() {
+	before := m.View()
+	if len(m.alerts.items) != 1 || m.alerts.items[0].text != "invalid SSH user" ||
+		!strings.Contains(before, "invalid SSH user") || before != m.View() {
 		t.Fatal("expected stable error for invalid username")
 	}
 }

@@ -75,7 +75,7 @@ func (b *BitwardenManager) runBW(input []byte, env []string, args ...string) ([]
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bw", args...)
 	if cmd.Err != nil {
-		return nil, errors.New("Bitwarden CLI (bw) is not installed or not on PATH")
+		return nil, ErrVaultCLIUnavailable
 	}
 	cmd.Env = cmd.Environ()
 	if b.dataDir != "" {
@@ -113,9 +113,9 @@ func (b *BitwardenManager) runBW(input []byte, env []string, args ...string) ([]
 	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("Bitwarden %s: %w", args[0], ctx.Err())
+			return nil, fmt.Errorf("run bw %s: %w", args[0], ctx.Err())
 		}
-		return nil, fmt.Errorf("Bitwarden %s failed: %w", args[0], err)
+		return nil, fmt.Errorf("run bw %s: %w", args[0], err)
 	}
 	return out.Bytes(), nil
 }
@@ -151,7 +151,7 @@ func (b *BitwardenManager) authenticate(password, otp string, args ...string) er
 	defer clear(out)
 	session := strings.TrimSpace(string(out))
 	if session == "" || strings.IndexFunc(session, unicode.IsSpace) >= 0 {
-		return errors.New("Bitwarden did not return a session")
+		return errors.New("no session returned by Bitwarden")
 	}
 	b.vaultMutex.Lock()
 	defer b.vaultMutex.Unlock()
@@ -190,7 +190,7 @@ func (b *BitwardenManager) LoginSSO() error {
 		return err
 	}
 	if !loggedIn {
-		return errors.New("Bitwarden browser sign-in incomplete")
+		return errors.New("incomplete Bitwarden browser sign-in")
 	}
 	return nil
 }
@@ -212,7 +212,7 @@ func (b *BitwardenManager) SessionKey() (string, error) {
 		return "", err
 	}
 	if b.session == "" {
-		return "", errors.New("Bitwarden session unavailable")
+		return "", errors.New("no active Bitwarden session")
 	}
 	return b.session, nil
 }
@@ -276,8 +276,11 @@ func (b *BitwardenManager) Close() {
 	b.collections = nil
 }
 
+// ErrVaultCLIUnavailable indicates that the configured CLI could not be located.
+var ErrVaultCLIUnavailable = errors.New("cannot find Bitwarden CLI (bw) on PATH")
+
 // ErrVaultIdentity indicates an unexpected account or server in isolated CLI state.
-var ErrVaultIdentity = errors.New("Bitwarden server or account differs from the selected profile")
+var ErrVaultIdentity = errors.New("unexpected Bitwarden server or account")
 
 // Account returns the display identity from the most recent status check.
 func (b *BitwardenManager) Account() BitwardenConfig {

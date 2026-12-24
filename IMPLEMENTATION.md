@@ -71,7 +71,10 @@ checks every reference before scheduling a connection. It cannot recover server-
 
 The virtual terminal separates byte decoding, escape sequences, cell mutation, attributes,
 scrollback and rendering into the `vterm*.go` files. It implements a subset of terminal
-behavior. Preserve tests for ANSI colors, cursor movement, resizes and input forwarding.
+behavior. Indexed colors and semicolon-separated RGB values share the same cell attributes.
+Screen edits shift row references and give exposed rows independent storage so scrollback
+cannot change with the active screen. Rendering reads a snapshot under a read lock.
+Preserve tests for cursor visibility, scrolling, colors, resizes and input forwarding.
 
 ### Files and forwarding
 

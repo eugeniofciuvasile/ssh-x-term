@@ -18,6 +18,8 @@ const keyringService = "ssh-x-term"
 // SSHConfigManager merges read-only imports with SXT-owned state. Imported
 // profiles never become independent copies of a potentially changing route.
 type SSHConfigManager struct {
+	// ConfigPath is the personal SSH configuration. SystemConfigPath, when
+	// set, supplies shared defaults. Set both before calling Load or Resolve.
 	ConfigPath       string
 	SystemConfigPath string
 	statePath        string

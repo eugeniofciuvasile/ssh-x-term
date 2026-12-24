@@ -6,7 +6,9 @@ import (
 	"strconv"
 )
 
-// SSHConnection represents a saved SSH connection configuration.
+// SSHConnection describes an imported alias, a local profile or a vault entry.
+// Secrets and resolved SSH options are runtime-only fields. Use
+// [SSHConfigManager.ListConnections] for local inventory without keyring reads.
 type SSHConnection struct {
 	login         Login
 	vaultRevision string

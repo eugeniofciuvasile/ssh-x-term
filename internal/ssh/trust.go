@@ -123,8 +123,13 @@ func (v *hostTrust) verify(endpoint string, remote net.Addr, key ssh.PublicKey) 
 // This value is never used in a handshake.
 type lookupKey struct{}
 
-func (lookupKey) Type() string                        { return "lookup" }
-func (lookupKey) Marshal() []byte                     { return nil }
+// Type identifies a local lookup when querying the host database.
+func (lookupKey) Type() string { return "lookup" }
+
+// Marshal returns no key bytes so a lookup cannot match a stored public key.
+func (lookupKey) Marshal() []byte { return nil }
+
+// Verify rejects every signature. The lookup value is only for record discovery.
 func (lookupKey) Verify([]byte, *ssh.Signature) error { return errors.New("lookup only") }
 
 // Prefer already trusted algorithms when a server offers several host keys.

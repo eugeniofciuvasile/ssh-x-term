@@ -33,7 +33,7 @@ func (s *SCPManager) PrepareTransfer(upload bool) (FileJob, error) {
 		return FileJob{}, errors.New("SFTP is not ready")
 	}
 	if upload != (s.activePanel == 0) {
-		return FileJob{}, errors.New("Tab to the source pane first")
+		return FileJob{}, errors.New("press Tab to select the source pane first")
 	}
 	p := s.getActivePanel()
 	if p.SelectedIdx >= len(p.Files) {
