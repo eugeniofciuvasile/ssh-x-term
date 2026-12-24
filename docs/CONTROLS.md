@@ -17,6 +17,8 @@ prevents the connection. Ignored options have no effect on the native client.
 - **Esc** returns to the selected host. Remap **I** under Settings → Shortcuts.
 
 The report uses the current inventory snapshot. It never dials a host or reads credentials.
+The `passwordauthentication` row shows whether the configured policy allows password
+authentication. The value stays the same when you save or forget a password.
 Hostnames and identity file paths may be sensitive. Review screenshots before sharing them.
 The SSH `tag` row belongs to SSH configuration matching. **#** manages SXT categories separately.
 

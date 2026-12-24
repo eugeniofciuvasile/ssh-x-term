@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -18,13 +19,22 @@ func (c SSHConnection) SSHSettings() []SSHSetting {
 		return nil
 	}
 	var rows []SSHSetting
-	add := func(key string, value any) {
-		rows = append(rows, SSHSetting{Key: key, Value: fmt.Sprint(value)})
+	add := func(key, value string) {
+		rows = append(rows, SSHSetting{Key: key, Value: value})
+	}
+	// Authentication settings are policy flags. Only these two labels
+	// belong in the report, regardless of available credentials.
+	flag := func(key string, enabled bool) {
+		if enabled {
+			add(key, "true")
+		} else {
+			add(key, "false")
+		}
 	}
 	add("host", c.HostPattern)
 	add("hostname", c.Host)
 	add("user", c.Username)
-	add("port", c.Port)
+	add("port", strconv.Itoa(c.Port))
 	for _, hop := range o.Jumps {
 		add(
 			"via",
@@ -58,11 +68,11 @@ func (c SSHConnection) SSHSettings() []SSHSetting {
 	if o.IdentityAgent != "" {
 		add("identityagent", o.IdentityAgent)
 	}
-	add("identitiesonly", o.IdentitiesOnly)
-	add("pubkeyauthentication", o.PublicKeyAuth)
-	add("passwordauthentication", o.PasswordAuth)
-	add("kbdinteractiveauthentication", o.InteractiveAuth)
-	add("batchmode", o.BatchMode)
+	flag("identitiesonly", o.IdentitiesOnly)
+	flag("pubkeyauthentication", o.PublicKeyAuth)
+	flag("passwordauthentication", o.PasswordAuth)
+	flag("kbdinteractiveauthentication", o.InteractiveAuth)
+	flag("batchmode", o.BatchMode)
 	if len(o.Preferred) > 0 {
 		add("preferredauthentications", strings.Join(o.Preferred, ","))
 	}
@@ -74,10 +84,10 @@ func (c SSHConnection) SSHSettings() []SSHSetting {
 	default:
 		add("addressfamily", "any")
 	}
-	add("connectionattempts", o.ConnectionAttempts)
-	add("connecttimeout", o.ConnectTimeout)
-	add("serveraliveinterval", o.ServerAliveInterval)
-	add("serveralivecountmax", o.ServerAliveCountMax)
+	add("connectionattempts", strconv.Itoa(o.ConnectionAttempts))
+	add("connecttimeout", strconv.Itoa(o.ConnectTimeout))
+	add("serveraliveinterval", strconv.Itoa(o.ServerAliveInterval))
+	add("serveralivecountmax", strconv.Itoa(o.ServerAliveCountMax))
 	for _, t := range c.Tunnels {
 		add(
 			"tunnel",
