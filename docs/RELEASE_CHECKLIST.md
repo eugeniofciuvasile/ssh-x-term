@@ -1,19 +1,22 @@
 # SSH-X-Term 3.0.0 release checklist
 
-**Recommended scope — controlled pilot.** Treat these local results as evidence for
-a pilot. Production approval depends on your SSH policies, authentication methods,
-operating systems and release controls. The [earlier proposal](V3_DESIGN.md)
-records the baseline before the workspace redesign.
+Use this checklist to see which SSH, SFTP, tunnel and interface changes have been
+tested locally and which checks still need a specific device, account or operating system.
+See [what changed in v3](../CHANGELOG.md) for the user-facing changes and
+[the original design](V3_DESIGN.md) for the issues that led to them.
 
 ## Verified locally
 
+- [x] Check terminal screen scrolling, cursor visibility, RGB output and history clearing.
+- [x] Verify that the README preview loops, all 13 video chapters open and the npm package
+  links to the tagged media without including local review files.
 - [x] Load legacy JSON and tagged SSH imports without changing source files or keyring IDs.
 - [x] Exercise user certificates through a jump server, host-key changes and fingerprint pins.
 - [x] Authenticate to a loopback gateway with a password and challenge and reach SFTP
   through a destination certificate followed by two independent challenge rounds.
   Reconnect after replacing the synthetic certificate and verify its new serial with the
-  same resolved profile. Check cancellation,
-  background prompt ownership, strict host verification and noninteractive mode.
+  same resolved profile. Check cancellation, background prompt ownership, strict host
+  verification and noninteractive mode.
 - [x] Start a loopback listener with a manual challenge and verify the same unattended
   route cannot prompt. Open an SFTP connection with a selected alternate password.
 - [x] Exercise alternate SSH and SFTP login selection, per-login keyring separation, stale
@@ -64,7 +67,7 @@ evidence for the same six tasks in order.
    [compatibility guide](OPENSSH_COMPATIBILITY.md). Shared defaults require `-system-config`.
    Verify certificate renewal against your CA and multi-factor challenges on each gateway
    and destination. Direct FIDO device support remains outstanding.
-- **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
+- **Test Bitwarden sign-in.** Exercise sign-in, MFA, SSO where required, collection
    permissions, account changes, lock and logout policies with test accounts.
    Confirm the CLI version accepts the authenticator code via its standard input prompt.
    Verify browser SSO and unlock with your identity provider. Check the external CLI

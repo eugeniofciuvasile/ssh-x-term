@@ -4,7 +4,9 @@
 
 Product proposal based on revision `dd7ca92`. The screens, shortcuts and performance targets below describe a proposed release.
 
-**Release priority** • A first load of a synthetic SSH configuration dropped directives and comments. Start with the [v3 design plan](V3_DESIGN.md) for the reproduction, read-only import, multiple identities, SFTP and tunnels. The [implementation guide](OPENSSH_COMPATIBILITY.md) tracks the fixes since that baseline.
+An early import test lost SSH directives and comments. The [v3 design plan](V3_DESIGN.md)
+records the reproduction. The [compatibility guide](OPENSSH_COMPATIBILITY.md) explains how
+v3 preserves source files, and the [release notes](../CHANGELOG.md) list the shipped fixes.
 
 The most useful daily workflow is to open SXT, find a host, start a shell, check a second host, and return to the first shell with its scrollback intact. The same flow should work on an 80×24 terminal, with a locked vault, and without tmux installed.
 

@@ -4,9 +4,9 @@
 
 Companion to the [terminal UX roadmap](UX_ROADMAP.md). This is a proposed implementation sequence against `dd7ca92`. The examples use fictional destinations. New commands and shortcuts are design proposals.
 
-## 1. Make a read safe before shipping more writes
+## 1. Preserve SSH configuration during import and edits
 
-**Observed on first load.** In an isolated temporary home with a mock keyring and no migration marker, one call to [SSHConfigManager.Load](../internal/config/sshconfig.go) made a backup, then rewrote the file below. The comment, Include, ProxyJump and ServerAliveInterval were all gone. This happened before any user edit. The test only establishes behavior for the fixture in this checkout. It says nothing about the number of affected installations.
+**Observed on first load.** In an isolated temporary home with a mock keyring and no migration marker, one call to [SSHConfigManager.Load](../internal/config/config.go) made a backup, then rewrote the file below. The comment, Include, ProxyJump and ServerAliveInterval were all gone. This happened before any user edit. The test only establishes behavior for the fixture in this checkout. It says nothing about the number of affected installations.
 
 ```sshconfig
 # owner notes

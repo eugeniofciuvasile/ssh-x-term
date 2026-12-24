@@ -28,9 +28,13 @@
 
 ---
 
-**SSH-X-Term 3.0.0** is a terminal workspace for SSH, SFTP and tunnels. Search saved
-profiles, tile live shells, queue transfers and monitor forwarding routes with one native
-Go client. No system SSH or SFTP executable is required.
+**SSH-X-Term 3.0.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+workspace. Find a host by tag, open shells side by side and keep working while files
+transfer. The native Go client runs without a system SSH or SFTP executable.
+
+[New features](CHANGELOG.md#new-features) · [Interface and navigation](CHANGELOG.md#interface-and-navigation) ·
+[Security and connection behavior](CHANGELOG.md#security-and-connection-behavior) ·
+[Bug fixes](CHANGELOG.md#bug-fixes)
 
 ## Workspace tour
 
@@ -413,9 +417,9 @@ Once added, SSH-X-Term can use encrypted keys seamlessly without prompting for p
 
 ## Security and license
 
-For production rollout decisions, review the
-[release checklist](docs/RELEASE_CHECKLIST.md) and
-[native SSH compatibility](docs/OPENSSH_COMPATIBILITY.md).
+Before connecting, use `sxt -G alias` to review the destination, user and jump hosts.
+See [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) for supported settings and
+the [release checklist](docs/RELEASE_CHECKLIST.md) for tested behavior and known limits.
 
 SSH-X-Term is released under the **MIT License**.
 
