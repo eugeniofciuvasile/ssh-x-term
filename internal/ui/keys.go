@@ -92,7 +92,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch m.state {
 	case StateConnectionList:
 		return m.hostKey(msg)
+	case StateTunnelOverview:
+		return m, m.dashboardKey(msg.String())
 	case StateTunnelManager:
+		if msg.String() == "T" && !m.tunnelManager.Confirming() {
+			return m, m.openDashboard()
+		}
 		if m.tunnelManager.Confirming() {
 			_, cmd := m.tunnelManager.Update(msg)
 			return m, cmd

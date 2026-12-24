@@ -61,6 +61,11 @@ func (m *Model) busy() bool {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case dashboardTick:
+		if m.state == StateTunnelOverview && msg.owner == m.dashboard && m.dashboard != nil {
+			return m, m.sampleDashboard(msg.at)
+		}
+		return m, nil
 	case keyReviewResult:
 		return m, m.finishKeyReview(msg)
 	case vaultReply:

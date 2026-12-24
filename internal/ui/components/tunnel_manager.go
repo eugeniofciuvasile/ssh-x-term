@@ -17,6 +17,7 @@ import (
 
 // TunnelAddRequestMsg requests opening the tunnel creation form.
 type TunnelAddRequestMsg struct {
+	Plan       bool
 	Connection config.SSHConnection
 }
 
@@ -146,9 +147,9 @@ func (tm *TunnelManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return tm, nil
 
-		case key.Matches(msg, key.NewBinding(key.WithKeys("a", "A"))):
+		case key.Matches(msg, key.NewBinding(key.WithKeys("a", "A", "r"))):
 			return tm, func() tea.Msg {
-				return TunnelAddRequestMsg{Connection: tm.Connection}
+				return TunnelAddRequestMsg{Connection: tm.Connection, Plan: msg.String() == "r"}
 			}
 
 		case key.Matches(msg, key.NewBinding(key.WithKeys("e", "E"))):
@@ -234,8 +235,8 @@ func (tm *TunnelManager) View() string {
 			"\n"+theme.Muted(
 				"No tunnels for this connection.",
 			)+"\n\n"+theme.Accent(
-				"a",
-			)+"  Add a local, remote or SOCKS5 tunnel\n",
+				"r",
+			)+"  Plan a route from saved hosts\n"+theme.Accent("a")+"  Configure manually",
 		)
 	}
 	t := tm.SelectedTunnel()

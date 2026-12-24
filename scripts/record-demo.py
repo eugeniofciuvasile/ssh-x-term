@@ -15,7 +15,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = "1536x864"
-CHAPTERS = 10
+CHAPTERS = 12
 
 
 def run(*args, **kwargs):
@@ -38,7 +38,8 @@ def process(*args, **kwargs):
 
 
 class Tour:
-    def __init__(self, base, quick):
+    def __init__(self, base, quick, tunnels):
+        self.tunnels = tunnels
         self.base = base
         self.quick = quick
         self.socket = str(base / "tour.sock")
@@ -74,11 +75,14 @@ class Tour:
             time.sleep(0.03 if self.quick else 0.095)
 
     def chapter(self, number, title, keys):
+        count = 3 if self.tunnels else CHAPTERS
+        if self.tunnels:
+            number -= 6
         print(f"{number:02}  {title}", flush=True)
         width = int(self.tmux("display-message", "-p", "#{pane_width}"))
-        split = int(width * number / CHAPTERS)
+        split = int(width * number / count)
         progress = "#[fg=#55e6c1]" + "━" * split + "#[fg=#294357]" + "━" * (width - split)
-        label = (f"#[bg=#55e6c1,fg=#0e1822,bold]  {number:02} / {CHAPTERS:02}  "
+        label = (f"#[bg=#55e6c1,fg=#0e1822,bold]  {number:02} / {count:02}  "
                  f"#[bg=#192b3b,fg=#f4f8fc]  {title}"
                  f"#[align=right,fg=#88d9fe] {keys}   "
                  "#[fg=#91aabc,nobold]   DEMO DATA  ")
@@ -86,7 +90,61 @@ class Tour:
         self.tmux("set", "-g", "status-format[1]", label)
         self.tmux("refresh-client", "-S")
 
+    def routes(self, port):
+        self.chapter(7, "Monitor tunnels across the workspace", "T     Space")
+        self.keys("T")
+        self.wait("Saved tunnels")
+        self.pause(1.0)
+        self.keys("Space")
+        self.wait("Live · Metrics stream")
+        with traffic(port):
+            self.pause(6)
+            self.keys("Down")
+            self.pause(1.25)
+            self.keys("Up")
+            self.pause(1)
+            self.chapter(8, "Follow a live route and inspect sample traffic", "g     x     m")
+            self.keys("g")
+            self.wait("Connection path")
+            self.pause(3.2)
+            self.keys("x")
+            self.pause(0.5)
+            self.keys("m")
+            self.wait("ASCII")
+            self.pause(1.5)
+            self.keys("x")
+            self.pause(0.95)
+            self.keys("Escape")
+        self.keys("Space")
+        self.wait("Tunnel stopped")
+        self.chapter(9, "Plan a route from saved hosts", "r     Enter     /")
+        self.keys("r")
+        self.wait("Listen on")
+        self.pause(1.3)
+        self.keys("Down")
+        self.pause(1)
+        self.keys("Enter")
+        self.wait("Forward through")
+        self.pause(1.3)
+        self.keys("Enter")
+        self.wait("Reach service")
+        self.pause(1.2)
+        self.keys("/")
+        self.type("Postgres")
+        self.wait("Postgres Primary")
+        self.pause(1.4)
+        self.keys("Enter")
+        self.wait("Target port")
+        self.type("Data preview")
+        self.pause(1.2)
+        self.keys("Escape", "Escape")
+        self.wait("Connections")
+
     def show(self, port):
+        if self.tunnels:
+            self.pause(1.1)
+            self.routes(port)
+            return
         self.pause(2.4)
         self.keys("Tab")
         self.wait("All 20")
@@ -177,30 +235,9 @@ class Tour:
         self.pause(1.2)
         self.keys("Escape")
 
-        self.chapter(7, "Watch a live tunnel carry test traffic", "t     Space     g")
-        self.keys("t")
-        self.wait("Metrics stream")
-        self.pause(0.9)
-        self.keys("Space")
-        self.wait("Listening")
-        with traffic(port):
-            self.keys("g")
-            self.wait("Connection path")
-            self.pause(4.5)
-            self.keys("x")
-            self.pause(0.5)
-            self.keys("m")
-            self.wait("ASCII")
-            self.pause(1.5)
-            self.keys("x")
-            self.pause(1.25)
-            self.keys("Escape")
-        self.keys("Space")
-        self.wait("Stopped")
-        self.keys("Escape")
-        self.wait("Connections")
+        self.routes(port)
 
-        self.chapter(8, "Find Bitwarden setup in the action palette", "Ctrl+K     Enter")
+        self.chapter(10, "Find Bitwarden setup in the action palette", "Ctrl+K     Enter")
         self.keys("C-k")
         self.wait("Actions")
         self.type("reconfigure")
@@ -216,7 +253,7 @@ class Tour:
         self.keys("Escape")
         self.wait("Connections")
 
-        self.chapter(9, "Choose a palette and review shortcuts", ",     arrows     Tab")
+        self.chapter(11, "Choose a palette and review shortcuts", ",     arrows     Tab")
         self.keys(",")
         self.wait("Palettes")
         self.pause(0.9)
@@ -228,7 +265,7 @@ class Tour:
         self.pause(1.45)
         self.keys("Escape")
 
-        self.chapter(10, "Return to both live shells", "Space     F12  z")
+        self.chapter(12, "Return to both live shells", "Space     F12  z")
         self.keys("Space")
         self.wait("edge-router")
         self.pause(0.85)
@@ -267,9 +304,9 @@ def traffic(port):
         thread.join(3)
 
 
-def record(base, port, quick):
+def record(base, port, quick, tunnels):
     # This function is called only inside xvfb-run. Never capture the user's display.
-    tour = Tour(base, quick)
+    tour = Tour(base, quick, tunnels)
     conf = base / "tmux.conf"
     conf.write_text("""set -g default-terminal tmux-256color
 set -as terminal-features ',xterm*:RGB'
@@ -296,7 +333,10 @@ set -g allow-rename off
                 time.sleep(0.1)
             else:
                 raise RuntimeError("The isolated display has no terminal client")
-            tour.chapter(1, "Find hosts by tag, favorite or name", "Tab     Tags     /")
+            if tunnels:
+                tour.chapter(7, "Monitor tunnels across the workspace", "T     Space")
+            else:
+                tour.chapter(1, "Find hosts by tag, favorite or name", "Tab     Tags     /")
             time.sleep(0.7)
             if quick:
                 tour.show(port)
@@ -319,6 +359,7 @@ set -g allow-rename off
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Exercise demo screens without encoding")
+    parser.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
     parser.add_argument("--out", type=Path, default=ROOT/"media")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="sxt-tour-") as tmp:
@@ -331,9 +372,15 @@ def main():
                    DBUS_SESSION_BUS_ADDRESS="unix:path="+tmp+"/no-bus")
         with process(base/"fixtures",base/"lab", stdout=sp.PIPE, env=env, text=True) as server:
             port = int(server.stdout.readline())
-            child = "import runpy,sys,pathlib; runpy.run_path(sys.argv[1])['record'](pathlib.Path(sys.argv[2]),int(sys.argv[3]),sys.argv[4]=='1')"
+            child = (
+                "import runpy, sys, pathlib\n"
+                "record = runpy.run_path(sys.argv[1])['record']\n"
+                "record(pathlib.Path(sys.argv[2]), int(sys.argv[3]), "
+                "sys.argv[4]=='1', sys.argv[5]=='1')"
+            )
             run("xvfb-run","-a","-s",f"-screen 0 {SIZE}x24 -nolisten tcp",sys.executable,
-                "-c",child,Path(__file__).resolve(),base,str(port),str(int(args.check)),env=env)
+                "-c",child,Path(__file__).resolve(),base,str(port),str(int(args.check)),
+                str(int(args.tunnels_only)),env=env)
         if args.check:
             return
         src = base/"tour.mp4"
@@ -343,7 +390,8 @@ def main():
             filters+"[scaled];[scaled][1:v]paletteuse=dither=none:diff_mode=rectangle","-loop","0",base/"tour.gif")
         args.out.mkdir(exist_ok=True,parents=True)
         for name in ("tour.gif","tour.mp4"):
-            shutil.copyfile(base/name,args.out/name)
+            destination = name.replace("tour", "tunnels") if args.tunnels_only else name
+            shutil.copyfile(base/name,args.out/destination)
 
 
 if __name__ == "__main__":

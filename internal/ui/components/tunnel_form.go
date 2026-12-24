@@ -18,6 +18,10 @@ import (
 
 // TunnelForm is a form for adding or editing a tunnel configuration.
 type TunnelForm struct {
+	hosts        []routeHost
+	gateway      routeHost
+	picker       *routePicker
+	customTarget bool
 	Connection   config.SSHConnection
 	editing      bool
 	tunnel       config.TunnelConfig
@@ -86,6 +90,7 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 	inputs[0].TextStyle = focusedStyle
 
 	tf := &TunnelForm{
+		gateway:    routeProfile(conn, nil),
 		Connection: conn,
 		editing:    editing,
 		tunnel:     tun,
@@ -103,6 +108,9 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 
 // Init initializes the form inputs and cursor blinking.
 func (tf *TunnelForm) Init() tea.Cmd {
+	if tf.picker != nil {
+		return tf.picker.tick()
+	}
 	return textinput.Blink
 }
 
@@ -213,17 +221,39 @@ func isPortInUseError(err error) bool {
 // Update handles user key input, cycling options, and form submission.
 func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case routePulse:
+		if tf.picker != nil && tf.picker == msg.owner {
+			tf.picker.frame++
+			return tf, tf.picker.tick()
+		}
+		return tf, nil
 	case tea.WindowSizeMsg:
 		tf.SetSize(msg.Width, msg.Height)
 		return tf, nil
 
 	case tea.KeyMsg:
+		if tf.picker != nil {
+			tf.routeKey(msg)
+			return tf, nil
+		}
 		switch msg.String() {
+		case "ctrl+r":
+			tf.OpenRoutePicker()
+			return tf, tf.picker.tick()
+		case "ctrl+s":
+			if err := tf.validate(); err != nil {
+				tf.errorMessage = err.Error()
+				return tf, nil
+			}
+			tf.submitted = true
+			return tf, nil
 		case "esc":
 			tf.canceled = true
 			return tf, nil
 
 		case "ctrl+t":
+			tf.autoStart = false
+			tf.inputs[1].SetValue("127.0.0.1")
 			// Cycle tunnel type: Local -> Remote -> Dynamic -> Local
 			switch tf.tunnelType {
 			case config.TunnelTypeLocal:
@@ -259,7 +289,7 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return tf, nil
 		case "enter":
 			// If on submit button or last input, submit form
-			if tf.focusIndex == len(tf.inputs)+1 || tf.focusIndex == len(tf.inputs) {
+			if tf.focusIndex == len(tf.inputs) {
 				if err := tf.validate(); err != nil {
 					tf.errorMessage = err.Error()
 					return tf, nil
@@ -310,6 +340,9 @@ func (tf *TunnelForm) validate() error {
 	}
 
 	if tf.tunnelType != config.TunnelTypeDynamic {
+		if tf.customTarget && strings.TrimSpace(tf.inputs[3].Value()) == "" {
+			return fmt.Errorf("enter a target address")
+		}
 		targetPort, err := strconv.Atoi(tf.inputs[4].Value())
 		if err != nil || targetPort <= 0 || targetPort > 65535 {
 			return fmt.Errorf("invalid target port number (1-65535)")
@@ -319,8 +352,30 @@ func (tf *TunnelForm) validate() error {
 	return nil
 }
 
-// View renders the centered card containing the interactive tunnel form.
+func (tf *TunnelForm) bindAddress() string {
+	return tf.inputAddress(tf.inputs[1].Value(), 2)
+}
+
+func (tf *TunnelForm) targetAddress(host string) string {
+	if host == "" {
+		return "Custom address"
+	}
+	return tf.inputAddress(host, 4)
+}
+
+func (tf *TunnelForm) inputAddress(host string, index int) string {
+	port, err := strconv.Atoi(tf.inputs[index].Value())
+	if err != nil {
+		return "Set port"
+	}
+	return address(host, port)
+}
+
+// View renders the route planner or the tunnel details awaiting confirmation.
 func (tf *TunnelForm) View() string {
+	if tf.picker != nil {
+		return tf.routeView()
+	}
 	w := min(64, tf.width-6)
 	title := "New tunnel"
 	if tf.editing {
@@ -332,11 +387,8 @@ func (tf *TunnelForm) View() string {
 	rows := []string{
 		field(0, "Name"),
 		"",
-		theme.Chip(
-			strings.ToUpper(string(tf.tunnelType)),
-		) + "  " + theme.Muted(
-			"Ctrl+T  Change type",
-		),
+		theme.Chip(strings.ToUpper(string(tf.tunnelType))) + "  " +
+			theme.Muted("Ctrl+T Type   Ctrl+R Plan route"),
 		"",
 		field(1, "Bind host"),
 		field(2, "Bind port"),
@@ -358,7 +410,7 @@ func (tf *TunnelForm) View() string {
 	return formCard(
 		tf.width,
 		tf.height,
-		title+"   /   "+theme.Label(tf.Connection.Name),
+		title+"   /   "+theme.Label(tf.gateway.name),
 		rows,
 		tf.errorMessage,
 	)

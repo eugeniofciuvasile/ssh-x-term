@@ -218,7 +218,9 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			_, sizeCmd := m.scpManager.Update(sizeMsg)
 			return m, tea.Batch(initCmd, sizeCmd)
 		}
-	case "t", "T":
+	case "T":
+		return m, m.openDashboard()
+	case "t":
 		// Open Tunnel Manager for highlighted connection
 		if selectedItem := m.connectionList.HighlightedConnection(); selectedItem != nil {
 			conn := *selectedItem

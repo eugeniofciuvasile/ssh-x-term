@@ -30,6 +30,7 @@ const (
 	StateAddTunnel
 	StateEditTunnel
 	StateTunnelGraph
+	StateTunnelOverview
 )
 
 const (
@@ -42,6 +43,7 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
+	dashboard         *components.TunnelOverview
 	vaultProfile      *config.BitwardenProfile
 	connectAfterSetup bool
 	tags              *config.HostTags

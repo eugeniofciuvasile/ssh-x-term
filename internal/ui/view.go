@@ -14,6 +14,7 @@ var screenNames = map[AppState]string{
 	StateSSHTerminal:        "Shell",
 	StateSCPFileManager:     "Files  /  SFTP",
 	StateSSHPassphrase:      "Authentication",
+	StateTunnelOverview:     "System overview",
 	StateTunnelManager:      "Tunnels",
 	StateAddTunnel:          "Tunnels  /  New",
 	StateEditTunnel:         "Tunnels  /  Edit",
@@ -56,6 +57,12 @@ func (m *Model) header() string {
 			right = theme.Accent(m.keyLabel(hostKeys, "B")) + " Setup   " + right
 		}
 		right = theme.Accent(m.keyLabel(hostKeys, "b")) + " " + theme.Text(switchTo) + "   " + right
+	case StateTunnelOverview:
+		provider := "Local"
+		if m.inVault() {
+			provider = "Bitwarden"
+		}
+		left += theme.Muted("  /  " + provider + " routes · All SXT traffic")
 	case StateTunnelManager, StateTunnelGraph:
 		if m.currentTunnelConn != nil {
 			left += theme.Muted("  /  ") + theme.Text(theme.Label(m.currentTunnelConn.Name))
@@ -129,6 +136,8 @@ func (m *Model) View() string {
 		body = m.layoutView()
 	case m.queue.visible:
 		body = m.queueView()
+	case m.state == StateTunnelOverview:
+		body = m.dashboardView()
 	case m.state == StateSSHTerminal:
 		body = m.shellView()
 	case m.palette != nil:

@@ -13,6 +13,18 @@ python3 scripts/record-demo.py --out /tmp/sxt-preview
 
 The check goes through every screen without encoding. The second command writes `tour.mp4` and `tour.gif` to the chosen directory. Omit `--out` to replace the two README assets in `media/`. Inspect both outputs after changing terminal fonts or rendering code.
 
+## Tunnel review
+
+To record only the dashboard, topology and route planning scenes, run
+
+```sh
+python3 scripts/record-demo.py --tunnels-only --out dist/review-v3
+```
+
+This writes `tunnels.mp4` and `tunnels.gif` without touching the README assets.
+The full sequence also includes those chapters. Keep the current published
+tour in place until the preview has been reviewed.
+
 ## How it works
 
 The [recorder](../scripts/record-demo.py) builds the real application and a [fixture server](../tools/demo/main.go) in a temporary directory. It starts an isolated tmux server and Kitty on a private Xvfb display. The capture contains that display alone. The process receives a temporary home, a separate local profile catalog, generated host and user keys and no agent or Bitwarden session. It does not import the current user's SSH configuration or read their terminal history.

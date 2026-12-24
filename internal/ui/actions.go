@@ -85,6 +85,7 @@ func (m *Model) actions() []action {
 		[]action{
 			{"#", "Tags · assign, number or filter"},
 			{"O", "Sort · manual / tag number / tag name"},
+			{"T", "System overview · all tunnels"},
 		},
 		all...)
 	if c := m.connectionList.HighlightedConnection(); c != nil {

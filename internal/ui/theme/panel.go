@@ -114,3 +114,6 @@ func Panel(w, h int, title, aside, body string, focus bool) string {
 	lines = append(lines, edge("╰"+strings.Repeat("─", w-2)+"╯"))
 	return strings.Join(lines, "\n")
 }
+
+// Plain reports whether line art and icons should use ASCII cells.
+func Plain() bool { return glyphs == "plain" }

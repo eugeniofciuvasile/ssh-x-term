@@ -180,6 +180,14 @@ func seedProfiles(root string, port, forward int) {
 					TargetHost: "127.0.0.1", TargetPort: 3000, Enabled: true},
 			}
 		}
+		if i == 1 || i == 2 {
+			c.Tunnels = []config.TunnelConfig{{
+				ID:   fmt.Sprintf("demo-extra-%d", i),
+				Name: []string{"API preview", "Job monitor"}[i-1],
+				Type: config.TunnelTypeLocal, BindHost: "127.0.0.1", BindPort: 8090 + i,
+				TargetHost: "app.example.invalid", TargetPort: 8080, Enabled: true,
+			}}
+		}
 		profiles.Profiles = append(profiles.Profiles, c)
 		tags.Set(c, []string{tags.Labels[i/5]})
 	}

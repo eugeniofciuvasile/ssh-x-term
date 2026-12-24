@@ -16,12 +16,22 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := event.(type) {
 	case components.TunnelAddRequestMsg:
 		m.tunnelForm = components.NewTunnelForm(msg.Connection, nil)
+		m.tunnelForm.SetRouteHosts(m.connectionList.Connections, m.tags)
+		if msg.Plan {
+			m.tunnelForm.OpenRoutePicker()
+		}
 		m.tunnelForm.SetSize(m.width, m.listHeight())
 		m.state = StateAddTunnel
 		return m, m.tunnelForm.Init()
 
 	case components.TunnelEditRequestMsg:
+		status := tunnel.GetEngine().GetRuntimeInfo(msg.Tunnel.ID).Status
+		if status == tunnel.StatusActive || status == tunnel.StatusStarting {
+			m.problem("Tunnels", "Stop the tunnel before editing its route.")
+			return m, nil
+		}
 		m.tunnelForm = components.NewTunnelForm(msg.Connection, &msg.Tunnel)
+		m.tunnelForm.SetRouteHosts(m.connectionList.Connections, m.tags)
 		m.tunnelForm.SetSize(m.width, m.listHeight())
 		m.state = StateEditTunnel
 		return m, m.tunnelForm.Init()
@@ -43,6 +53,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.storageProblem("Tunnels", msg.err)
 			return m, m.tunnelManager.Init()
 		}
+		m.connectionList.SetConnections(m.storageBackend.ListConnections())
 		m.currentTunnelConn = &msg.conn
 		m.tunnelManager = components.NewTunnelManager(msg.conn)
 		m.tunnelManager.SetSize(m.width, m.listHeight())

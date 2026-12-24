@@ -259,6 +259,17 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		if target != "" && m.pointer.double("file:"+target) {
 			return m.dispatch("enter")
 		}
+	case StateTunnelOverview:
+		if delta != 0 {
+			m.dashboard.Move(delta)
+			return nil
+		}
+		if click && m.dashboard.Point(m.width, m.listHeight(), y) {
+			id, index := m.dashboard.Selected()
+			if m.pointer.double(fmt.Sprintf("overview:%s:%d", id, index)) {
+				return m.dispatch("enter")
+			}
+		}
 	case StateTunnelManager:
 		target := m.tunnelManager.PointTunnel(y, delta)
 		if target != "" && m.pointer.double("tunnel:"+target) {
@@ -293,6 +304,10 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			return m.dispatch(m.connectionForm.PointField(x, y))
 		}
 	case StateAddTunnel, StateEditTunnel:
+		if m.tunnelForm.PickingRoute() {
+			m.tunnelForm.PointRoute(y, delta)
+			return nil
+		}
 		if click {
 			return m.dispatch(m.tunnelForm.PointField(x, y))
 		}

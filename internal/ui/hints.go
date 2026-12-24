@@ -134,21 +134,27 @@ func (m *Model) helpPairs() []string {
 				target = "Window"
 			}
 			return hint(
-				"Enter", target, "Space", "Resume", "v", "Split", "w", "Layouts",
+				"Enter", target, "Space", "Resume", "v", "Split", "T", "Overview", "w", "Layouts",
 				"Q", "Queue", "?", "Actions", "/", "Search",
 			)
 		}
 		return hint(
 			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
-			"t", "Tunnels", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin",
+			"t", "Tunnels", "T", "Overview", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin",
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
+		)
+	case StateTunnelOverview:
+		return hint(
+			"Enter", "Manage", "r", "Plan route", "Space", "Toggle", "g", "Topology",
+			"↑↓", "Select", "Esc", "Hosts",
 		)
 	case StateTunnelManager:
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
 		return hint(
-			"Space", "Toggle", "g", "Topology", "a", "New", "e", "Edit",
+			"Space", "Toggle", "r", "Plan route", "T", "Overview", "g", "Topology",
+			"a", "New", "e", "Edit",
 			"d", "Delete", "Esc", "Hosts",
 		)
 	case StateTunnelGraph:
@@ -157,9 +163,13 @@ func (m *Model) helpPairs() []string {
 			"f", "Freeze", "m", "Format", "y", "Copy",
 		)
 	case StateAddTunnel, StateEditTunnel:
+		if m.tunnelForm.PickingRoute() {
+			return hint("Enter", "Choose", "/", "Search", "Backspace", "Back",
+				"Esc", "Cancel", "↑↓", "Select")
+		}
 		return hint(
-			"Tab", "Next", "Ctrl+T", "Type", "Ctrl+A", "Auto-start",
-			"Enter", "Save", "Esc", "Back",
+			"Tab", "Next", "Ctrl+R", "Plan route", "Ctrl+S", "Save",
+			"Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",
 		)
 	case StateSSHTerminal:
 		if m.desk.list != nil {

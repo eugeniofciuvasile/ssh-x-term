@@ -203,6 +203,20 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 		if m.tunnelForm.IsSubmitted() {
 			tun := m.tunnelForm.Tunnel()
 			conn := m.tunnelForm.Connection
+			if id := m.tunnelForm.GatewayID(); id != conn.ID {
+				hosts := m.connectionList.Connections
+				i := slices.IndexFunc(
+					hosts,
+					func(c config.SSHConnection) bool { return c.ID == id },
+				)
+				if i < 0 || m.state == StateEditTunnel {
+					m.problem("Tunnels", "Gateway unavailable. Reopen the route picker.")
+					m.tunnelForm = nil
+					m.state = StateTunnelManager
+					return m.tunnelManager.Init()
+				}
+				conn = hosts[i]
+			}
 			conn.Tunnels = slices.Clone(conn.Tunnels)
 			if m.state == StateEditTunnel {
 				for i, t := range conn.Tunnels {
