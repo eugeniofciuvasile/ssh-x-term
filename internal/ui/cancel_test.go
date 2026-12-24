@@ -87,7 +87,7 @@ func TestCancelDuringHandshake(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("handshake abandoned without cleanup")
 			}
-			if m.state != StateConnectionList || m.sshPassphraseForm != nil {
+			if m.state != StateConnectionList || m.challenge != nil {
 				t.Fatal("late connection result took focus")
 			}
 		})

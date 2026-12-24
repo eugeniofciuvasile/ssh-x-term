@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +25,10 @@ import (
 // The second SSH server runs inside the first channel. It has no listening
 // address, so a client cannot succeed by silently taking a direct route.
 func TestNativeSFTPViaJump(t *testing.T) {
+	t.Run("batch", func(t *testing.T) { exerciseJump(t, false) })
+	t.Run("interactive", func(t *testing.T) { exerciseJump(t, true) })
+}
+func exerciseJump(t *testing.T, interactive bool) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -124,6 +130,30 @@ Host *
 			}
 			cfg.PublicKeyCallback = checker.Authenticate
 		}
+		if interactive && user == "gateway" {
+			cfg.PublicKeyCallback = nil
+			cfg.PasswordCallback = func(
+				meta ssh.ConnMetadata, password []byte,
+			) (*ssh.Permissions, error) {
+				if meta.User() != user || string(password) != "relay-test" {
+					return nil, fmt.Errorf("wrong gateway login")
+				}
+				return nil, nil
+			}
+		}
+		if interactive && user == "ops" {
+			verify := cfg.PublicKeyCallback
+			cfg.PublicKeyCallback = func(
+				meta ssh.ConnMetadata, key ssh.PublicKey,
+			) (*ssh.Permissions, error) {
+				if _, err := verify(meta, key); err != nil {
+					return nil, err
+				}
+				return nil, &ssh.PartialSuccessError{Next: ssh.ServerAuthCallbacks{
+					KeyboardInteractiveCallback: verifyChallenge,
+				}}
+			}
+		}
 		cfg.AddHostKey(signer)
 		_, channels, requests, err := ssh.NewServerConn(conn, cfg)
 		if err != nil {
@@ -186,7 +216,35 @@ Host *
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := NewSFTPClient(c)
+	ctx := t.Context()
+	if interactive {
+		c.Options.BatchMode = false
+		c.Options.Jumps[0].Options.BatchMode = false
+		c.Options.Jumps[0].OneTime = true
+		c.LoginPassword = "target-test"
+		round := 0
+		ctx = WithPrompt(ctx, func(_ context.Context, req Challenge) ([]string, error) {
+			round++
+			switch round {
+			case 1:
+				if !req.Jump || !strings.HasPrefix(req.Endpoint, "gateway@127.0.0.1:") {
+					t.Fatal("expected gateway")
+				}
+				return []string{"relay-test"}, nil
+			case 2, 3:
+				if req.Jump || req.Endpoint != "ops@app.invalid:22" ||
+					strings.ContainsAny(req.Instruction, "\x1b\r\n") {
+					t.Fatal("incorrect destination prompt")
+				}
+				if round == 2 {
+					return []string{"blue", "green"}, nil
+				}
+				return []string{"test-code"}, nil
+			}
+			return nil, fmt.Errorf("unexpected prompt")
+		})
+	}
+	client, err := NewSFTPClientContext(ctx, c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,4 +260,24 @@ Host *
 	case <-time.After(5 * time.Second):
 		t.Fatal("jump did not close")
 	}
+}
+
+func verifyChallenge(
+	_ ssh.ConnMetadata,
+	ask ssh.KeyboardInteractiveChallenge,
+) (*ssh.Permissions, error) {
+	reply, err := ask(
+		"Test",
+		"Choose\x1b[2J\ncolors",
+		[]string{"First", "Second"},
+		[]bool{true, false},
+	)
+	if err != nil || len(reply) != 2 || reply[0] != "blue" || reply[1] != "green" {
+		return nil, fmt.Errorf("first challenge failed")
+	}
+	reply, err = ask("Test", "Enter code", []string{"Code"}, []bool{false})
+	if err != nil || len(reply) != 1 || reply[0] != "test-code" {
+		return nil, fmt.Errorf("second challenge failed")
+	}
+	return nil, nil
 }

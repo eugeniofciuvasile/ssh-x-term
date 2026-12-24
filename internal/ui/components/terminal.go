@@ -24,17 +24,6 @@ type SSHErrorMsg struct {
 	Err error
 }
 
-// SSHPassphraseRequiredMsg indicates that a passphrase is needed.
-type SSHPassphraseRequiredMsg struct {
-	Connection config.SSHConnection
-	KeyFile    string
-}
-
-// SSHPasswordRequiredMsg indicates that a password is needed (not found in keyring).
-type SSHPasswordRequiredMsg struct {
-	Connection config.SSHConnection
-}
-
 // SSHSessionMsg is a message containing an SSH session.
 type SSHSessionMsg struct {
 	Session *ssh.BubbleTeaSession
@@ -43,6 +32,7 @@ type SSHSessionMsg struct {
 
 // TerminalComponent represents a terminal component for SSH sessions.
 type TerminalComponent struct {
+	prompt         ssh.Prompt
 	cancelConnect  context.CancelFunc
 	connection     config.SSHConnection
 	session        *ssh.BubbleTeaSession
@@ -58,6 +48,9 @@ type TerminalComponent struct {
 	sessionStarted bool // Track if session has been initiated
 	prefix         bool
 }
+
+// SetPrompt binds authentication to this component before its first connection.
+func (t *TerminalComponent) SetPrompt(prompt ssh.Prompt) { t.prompt = prompt }
 
 // NewTerminalComponent creates a new terminal component.
 func NewTerminalComponent(conn config.SSHConnection) *TerminalComponent {
@@ -111,16 +104,6 @@ func (t *TerminalComponent) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			Username: t.connection.Username,
 		}
 		return t, t.listenForSSHOutput()
-
-	case SSHPassphraseRequiredMsg:
-		return t, func() tea.Msg {
-			return msg
-		}
-
-	case SSHPasswordRequiredMsg:
-		return t, func() tea.Msg {
-			return msg
-		}
 
 	case SSHOutputMsg:
 		if len(msg.Data) > 0 {
@@ -202,6 +185,7 @@ func (t *TerminalComponent) resizeTerminal() {
 func (t *TerminalComponent) startSession(conn config.SSHConnection, width, height int) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.cancelConnect = cancel
+	ctx = ssh.WithPrompt(ctx, t.prompt)
 	return func() tea.Msg {
 		defer cancel()
 		if width <= 0 {
@@ -213,19 +197,6 @@ func (t *TerminalComponent) startSession(conn config.SSHConnection, width, heigh
 		// Only subtract 1 for the terminal header (footer is now in main view)
 		session, err := ssh.OpenShellContext(ctx, conn, width, height-1)
 		if err != nil {
-			var passphraseErr *ssh.PassphraseRequiredError
-			if errors.As(err, &passphraseErr) {
-				return SSHPassphraseRequiredMsg{
-					Connection: conn,
-					KeyFile:    passphraseErr.KeyFile,
-				}
-			}
-			var passwordErr *ssh.PasswordRequiredError
-			if errors.As(err, &passwordErr) {
-				return SSHPasswordRequiredMsg{
-					Connection: conn,
-				}
-			}
 			return SSHSessionMsg{nil, err}
 		}
 		return SSHSessionMsg{session, nil}

@@ -38,7 +38,7 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 	}
 	client := &Client{}
 	for _, hop := range chain {
-		next, err := dialEndpoint(ctx, hop, client.conn)
+		next, err := dialEndpoint(ctx, hop, client.conn, true)
 		if err != nil {
 			client.Close()
 			if ctx.Err() != nil {
@@ -62,7 +62,7 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		}
 		client.conn = next
 	}
-	target, err := dialEndpoint(ctx, c, client.conn)
+	target, err := dialEndpoint(ctx, c, client.conn, false)
 	if err != nil {
 		client.Close()
 		return nil, err
@@ -77,7 +77,7 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 func dialEndpoint(
 	ctx context.Context,
 	c config.SSHConnection,
-	parent *ssh.Client,
+	parent *ssh.Client, jump bool,
 ) (*ssh.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -85,10 +85,11 @@ func dialEndpoint(
 	o := c.Options
 	if o == nil {
 		o = &config.SSHOptions{
-			Network:        "tcp",
-			ConnectTimeout: 10,
-			PublicKeyAuth:  !c.UsePassword,
-			PasswordAuth:   c.UsePassword,
+			Network:         "tcp",
+			ConnectTimeout:  10,
+			PublicKeyAuth:   !c.UsePassword,
+			PasswordAuth:    c.UsePassword,
+			InteractiveAuth: true,
 		}
 		if c.KeyFile != "" {
 			o.IdentityFiles = []string{c.KeyFile}
@@ -111,7 +112,16 @@ func dialEndpoint(
 			return nil, err
 		}
 	}
-	auth, cleanup := authMethods(c, o)
+	ctx, abort := context.WithCancelCause(ctx)
+	defer abort(nil)
+	var timer *time.Timer
+	timeout := time.Duration(o.ConnectTimeout) * time.Second
+	if timeout > 0 {
+		timer = time.AfterFunc(timeout, func() { abort(context.DeadlineExceeded) })
+		defer timer.Stop()
+	}
+	ask := endpointPrompt(ctx, c, jump, timer, timeout, abort)
+	auth, cleanup := authMethods(ctx, c, o, ask)
 	defer cleanup()
 	if len(auth) == 0 {
 		return nil, errors.New("no supported SSH authentication methods enabled")
@@ -125,18 +135,15 @@ func dialEndpoint(
 		HostKeyCallback:   trust.verify,
 		HostKeyAlgorithms: trust.algorithms(addr),
 		Auth:              auth,
+		AuthCallback: func(*ssh.ClientAuthContext) (ssh.AuthMethod, error) {
+			return nil, context.Cause(ctx)
+		},
 	}
-	if o.ConnectTimeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(o.ConnectTimeout)*time.Second)
-		defer cancel()
+	dial := (&net.Dialer{}).DialContext
+	if parent != nil {
+		dial = parent.DialContext
 	}
-	var raw net.Conn
-	if parent == nil {
-		raw, err = (&net.Dialer{}).DialContext(ctx, o.Network, addr)
-	} else {
-		raw, err = parent.DialContext(ctx, o.Network, addr)
-	}
+	raw, err := dialTransport(ctx, dial, o, addr)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s: %w", addr, err)
 	}
@@ -146,7 +153,7 @@ func dialEndpoint(
 	conn, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
 	if !stop() || ctx.Err() != nil {
 		raw.Close()
-		return nil, fmt.Errorf("SSH handshake %s: %w", addr, ctx.Err())
+		return nil, fmt.Errorf("SSH handshake %s: %w", addr, context.Cause(ctx))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("SSH handshake %s: %w", addr, err)
@@ -160,6 +167,29 @@ func dialEndpoint(
 		)
 	}
 	return client, nil
+}
+
+// Only repeat transport establishment. Verification and authentication run once.
+func dialTransport(
+	ctx context.Context,
+	dial func(context.Context, string, string) (net.Conn, error),
+	o *config.SSHOptions,
+	addr string,
+) (net.Conn, error) {
+	for attempt := 1; ; attempt++ {
+		if ctx.Err() != nil {
+			return nil, context.Cause(ctx)
+		}
+		raw, err := dial(ctx, o.Network, addr)
+		if err == nil || attempt >= o.ConnectionAttempts {
+			return raw, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, context.Cause(ctx)
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func keepAlive(c *ssh.Client, interval time.Duration, limit int) {

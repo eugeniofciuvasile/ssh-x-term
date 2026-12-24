@@ -27,7 +27,7 @@ const (
 	StateBitwardenUnlock
 	StateOrganizationSelect
 	StateCollectionSelect
-	StateSSHPassphrase
+
 	StateTunnelManager
 	StateAddTunnel
 	StateEditTunnel
@@ -48,6 +48,9 @@ type Model struct {
 	credentialClipboard *credentialClipboard
 	vaultClock          *vaultClock
 	requireVaultUnlock  bool
+	authInbox           chan *authRequest
+	pendingAuth         []*authRequest
+	challenge           *challengeForm
 	lifetime            context.Context
 	shutdown            context.CancelFunc
 	listenerPrompt      *listenerPrompt
@@ -91,8 +94,6 @@ type Model struct {
 	bitwardenUnlockForm       *components.BitwardenUnlockForm
 	bitwardenOrganizationList *components.BitwardenOrganizationList
 	bitwardenCollectionList   *components.BitwardenCollectionList
-	sshPassphraseForm         *components.SSHPassphraseForm
-	pendingAction             string
 	spinner                   spinner.Model
 	loading                   bool
 }
@@ -105,6 +106,7 @@ func NewModel() *Model {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Model{
 		credentialClipboard: newCredentialClipboard(),
+		authInbox:           make(chan *authRequest),
 		lifetime:            ctx,
 		shutdown:            cancel,
 		settings:            config.DefaultSettings(),
@@ -143,11 +145,17 @@ func (m *Model) Init() tea.Cmd {
 	scm, err := config.NewSSHConfigManager()
 	if err != nil {
 		m.problem("Hosts", err.Error())
-		return tea.Batch(enableMouse, m.popupTimer())
+		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge)
 	}
 	m.storageBackend, m.sshConfigManager = scm, scm
 	m.loading = true
-	return tea.Batch(loadConnectionsCmd(scm), m.spinner.Tick, enableMouse, m.popupTimer())
+	return tea.Batch(
+		loadConnectionsCmd(scm),
+		m.spinner.Tick,
+		enableMouse,
+		m.popupTimer(),
+		m.waitForChallenge,
+	)
 }
 
 func (m *Model) openVault() tea.Cmd {

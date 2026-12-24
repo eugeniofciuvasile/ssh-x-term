@@ -22,7 +22,7 @@ type pane struct {
 	term          *components.TerminalComponent
 	ref           config.ProfileRef
 	name          string
-	auth          tea.Msg
+	auth          *authRequest
 	unread        bool
 	width, height int
 }
@@ -121,6 +121,7 @@ func (m *Model) resizeTab(tab *shellTab) tea.Cmd {
 			continue
 		}
 		p.width, p.height = w, h
+		p.term.SetPrompt(m.promptFor(p.term))
 		cmds = append(cmds, p.send(tea.WindowSizeMsg{Width: w, Height: h}))
 	}
 	return tea.Batch(cmds...)
@@ -141,10 +142,7 @@ func (m *Model) showTab(index int) tea.Cmd {
 	p := m.desk.focused()
 	p.unread = false
 	cmd := m.resizeTab(m.desk.current())
-	if p.auth != nil && !m.desk.managing() {
-		_, prompt := m.update(p.auth)
-		return tea.Batch(cmd, prompt)
-	}
+	m.showChallenge()
 	return cmd
 }
 
@@ -221,13 +219,6 @@ func (m *Model) onShell(event shellEvent) tea.Cmd {
 		}
 	}
 	switch event.msg.(type) {
-	case components.SSHPasswordRequiredMsg, components.SSHPassphraseRequiredMsg:
-		p.auth = event.msg
-		if foreground {
-			return m.showTab(m.desk.active)
-		}
-		p.unread = true
-		return nil
 	case components.SSHOutputMsg, components.SSHErrorMsg:
 		p.unread = !foreground
 	}

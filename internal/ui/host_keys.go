@@ -211,6 +211,7 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.connectionList.Reset()
 
 			// Send initial size to SCP manager
+			m.scpManager.SetPrompt(m.promptFor(m.scpManager))
 			initCmd := m.scpManager.Init()
 			contentHeight := max(m.height-headerHeight-footerHeight, 12)
 			sizeMsg := tea.WindowSizeMsg{

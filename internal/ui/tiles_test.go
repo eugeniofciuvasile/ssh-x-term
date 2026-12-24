@@ -196,17 +196,12 @@ func TestPaneListAndPendingAuthentication(t *testing.T) {
 	m.addShell(config.SSHConnection{Name: "next"})
 	prefixAction(m, "p")
 	m.Update(runeKey("k"))
-	m.Update(
-		shellEvent{
-			p.term,
-			components.SSHPasswordRequiredMsg{Connection: config.SSHConnection{Name: "pending"}},
-		},
-	)
+	m.Update(testRequest(t, p))
 	if m.state != StateSSHTerminal || m.desk.list == nil {
 		t.Fatal("stole focus from list")
 	}
 	m.Update(runeKey("J"))
-	if m.state != StateSSHPassphrase || m.desk.focused() != p {
+	if m.challenge == nil || m.desk.focused() != p {
 		t.Fatal("wrong authentication owner")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})

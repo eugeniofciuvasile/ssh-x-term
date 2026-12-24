@@ -51,6 +51,7 @@ func runAlias(alias, user, file string, inspect bool) error {
 		fmt.Println("identitiesonly", o.IdentitiesOnly)
 		fmt.Println("pubkeyauthentication", o.PublicKeyAuth)
 		fmt.Println("passwordauthentication", o.PasswordAuth)
+		fmt.Println("kbdinteractiveauthentication", o.InteractiveAuth)
 		fmt.Println("batchmode", o.BatchMode)
 		if len(o.Preferred) > 0 {
 			fmt.Println("preferredauthentications", strings.Join(o.Preferred, ","))
@@ -61,6 +62,7 @@ func runAlias(alias, user, file string, inspect bool) error {
 		for _, path := range o.KnownHosts {
 			fmt.Println("userknownhostsfile", path)
 		}
+		fmt.Println("connectionattempts", o.ConnectionAttempts)
 		fmt.Println("connecttimeout", o.ConnectTimeout)
 		fmt.Println("serveraliveinterval", o.ServerAliveInterval)
 		fmt.Println("serveralivecountmax", o.ServerAliveCountMax)

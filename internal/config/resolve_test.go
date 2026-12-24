@@ -159,3 +159,29 @@ Host *
 		t.Fatalf("resolution failed: %v %+v", err, c.Options)
 	}
 }
+
+func TestInteractiveAuthenticationRules(t *testing.T) {
+	m := nativeFixture(t, `Host interactive
+   ChallengeResponseAuthentication yes
+   PreferredAuthentications keyboard-interactive
+   ConnectionAttempts 3
+Host invalid
+   ConnectionAttempts 0
+Host *
+   PasswordAuthentication no
+   PubkeyAuthentication no
+   KbdInteractiveAuthentication no
+`)
+	c, err := m.Resolve("interactive", "")
+	if err != nil || !c.Options.InteractiveAuth || len(c.Options.Blocked) > 0 ||
+		len(c.Options.Ignored) > 0 ||
+		c.Options.ConnectionAttempts != 3 {
+		t.Fatalf("first setting or method ignored %v %v", c.Options, err)
+	}
+	for _, host := range []string{"invalid", "disabled"} {
+		c, err = m.Resolve(host, "")
+		if err != nil || len(c.Options.Blocked) == 0 {
+			t.Fatal("expected blocked profile")
+		}
+	}
+}

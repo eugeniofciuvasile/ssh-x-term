@@ -111,7 +111,7 @@ func (m *Model) shellPrefixLabel() string {
 }
 
 func (m *Model) keyScope() string {
-	if m.listenerPrompt != nil || m.tagMenu != nil || m.preferences != nil ||
+	if m.challenge != nil || m.listenerPrompt != nil || m.tagMenu != nil || m.preferences != nil ||
 		m.trustEditor != nil || m.alerts.open ||
 		m.loading ||
 		m.layouts != nil ||

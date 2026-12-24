@@ -41,9 +41,9 @@ connection fields.
 | --- | --- |
 | Discovery | Literal aliases, multiple names per Host, repeated blocks, case-insensitive keywords, single and double quoted fields, optional equals signs and static Include patterns with bounded recursion. Relative includes use the root config directory. |
 | Matching | Ordered first-value resolution, Host wildcards and negation, Match all, host, originalhost, user and localuser. Static includes are evaluated in their containing scope. |
-| Destination | HostName with %h, User, Port, AddressFamily and ConnectTimeout in seconds. Identity paths support ~/ and common tokens including %h, %n, %r, %p and %u. |
-| Credentials | Multiple IdentityFile and CertificateFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication and the publickey and password entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
-| Routing | Native ProxyJump with a comma-separated chain and optional user and port per hop. Jump aliases resolve independently. Cycles, ambiguous nested routes and excessive depth are blocked. Jump hosts currently need noninteractive credentials. |
+| Destination | HostName with %h, User, Port, AddressFamily, ConnectionAttempts and ConnectTimeout in seconds. Identity paths support ~/ and common tokens including %h, %n, %r, %p and %u. |
+| Credentials | Multiple IdentityFile and CertificateFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication, KbdInteractiveAuthentication (also ChallengeResponseAuthentication) and the publickey, password and keyboard-interactive entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
+| Routing | Native ProxyJump with a comma-separated chain and optional user and port per hop. Jump aliases resolve independently. Cycles, ambiguous nested routes and excessive depth are blocked. Each hop can request its own interactive login. |
 | Trust | UserKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
 | Connection health | ServerAliveInterval and ServerAliveCountMax govern periodic SSH keepalive requests and the outstanding reply timeout. |
 | Forwarding | TCP LocalForward, RemoteForward and DynamicForward become entries in the tunnel manager. Start them explicitly. Existing SXT metadata can retain its original auto-start flag. |
@@ -51,6 +51,21 @@ connection fields.
 When preferring a saved algorithm, SXT uses the host key list from Go’s
 `ssh.SupportedAlgorithms()`. Servers limited to legacy SHA-1 RSA signatures or DSA may fail
 negotiation. Go FIPS mode retains its own negotiation defaults.
+
+**Interactive login.** Shells, SFTP and manually started tunnels keep one SSH handshake
+open for multiple factors. Check the destination or jump host above the server's questions.
+Answers are masked even when the server requests echo. A password from the keyring is only
+used for password authentication. SXT never fills a server challenge with that password.
+Enter advances through the questions. Esc cancels the pending operation. The TUI allows two
+minutes per round, including time waiting for a background tab to receive focus. Each endpoint
+allows 16 rounds, with at most 16 questions and 8 KiB of prompt text per round.
+
+The native default order is publickey, password, keyboard-interactive. To prefer a server's
+interactive login, set `PreferredAuthentications publickey,keyboard-interactive,password`.
+`BatchMode yes` suppresses prompts for that endpoint. Auto-started tunnels and direct CLI
+connections without terminal input cannot prompt. Set `ConnectionAttempts` from 1 to 100 for
+transport retries one second apart within the dial budget. Verification and authentication
+failures never trigger a redial. The network timeout pauses during an interactive prompt.
 
 **User certificates.** Set `CertificateFile` to an OpenSSH user certificate and provide its
 matching signer through `IdentityFile` or the SSH agent. SXT expands the same configured tokens
@@ -66,7 +81,7 @@ offline with `sxt -G alias`.
 runs configuration-supplied shell commands. ProxyCommand, Match exec, dynamic includes, custom
 algorithm policies and CA signature algorithm restrictions are examples of unsupported settings.
 Some options including ControlMaster, agent forwarding, X11 forwarding, environment forwarding
-and compression are reported as ignored by `-G`. Keyboard-interactive challenges, FIDO and full
+and compression are reported as ignored by `-G`. Direct FIDO device support and full
 OpenSSH parity remain future work.
 
 ## Data ownership and rollback

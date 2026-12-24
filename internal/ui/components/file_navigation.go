@@ -51,6 +51,7 @@ type FileOpenResult struct {
 func (s *SCPManager) connectSFTP() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancelConnect = cancel
+	ctx = ssh.WithPrompt(ctx, s.prompt)
 	conn := s.connection
 	return func() tea.Msg {
 		defer cancel()
@@ -61,14 +62,6 @@ func (s *SCPManager) connectSFTP() tea.Cmd {
 func openFiles(ctx context.Context, conn config.SSHConnection) tea.Msg {
 	client, err := ssh.NewSFTPClientContext(ctx, conn)
 	if err != nil {
-		var key *ssh.PassphraseRequiredError
-		if errors.As(err, &key) {
-			return SSHPassphraseRequiredMsg{Connection: conn, KeyFile: key.KeyFile}
-		}
-		var password *ssh.PasswordRequiredError
-		if errors.As(err, &password) {
-			return SSHPasswordRequiredMsg{Connection: conn}
-		}
 		return SCPConnectionMsg{Err: err}
 	}
 	stop := context.AfterFunc(ctx, func() { client.Close() })

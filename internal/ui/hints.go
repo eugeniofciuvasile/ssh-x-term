@@ -10,6 +10,9 @@ import (
 
 func (m *Model) helpPairs() []string {
 	hint := func(pairs ...string) []string { return pairs }
+	if m.challenge != nil {
+		return hint("Enter", "Continue", "Esc", "Cancel authentication")
+	}
 	if m.alerts.open {
 		if review := m.alerts.review; review != nil {
 			if review.saving {

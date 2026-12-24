@@ -434,6 +434,9 @@ func authLabel(c config.SSHConnection) string {
 	switch {
 	case c.Options != nil && len(c.Options.Blocked) > 0:
 		return "Blocked"
+	case c.Options != nil && !c.Options.PublicKeyAuth &&
+		!c.Options.PasswordAuth && c.Options.InteractiveAuth:
+		return "Interactive"
 	case c.Options != nil && c.Options.PublicKeyAuth && c.Options.PasswordAuth:
 		return "Auto"
 	case c.UsePassword:

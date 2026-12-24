@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
@@ -44,7 +46,26 @@ func (m *Model) startTunnel(
 	t config.TunnelConfig,
 	p tunnel.StartPolicy,
 ) tea.Cmd {
-	ctx := m.lifetime
+	var owner any
+	switch m.state {
+	case StateTunnelOverview:
+		owner = m.dashboard
+	case StateTunnelManager:
+		owner = m.tunnelManager
+	case StateTunnelGraph:
+		owner = m.tunnelGraph
+	default:
+		return startRoute(m.lifetime, c, t, p)
+	}
+	return startRoute(ssh.WithPrompt(m.lifetime, m.promptFor(owner)), c, t, p)
+}
+
+func startRoute(
+	ctx context.Context,
+	c config.SSHConnection,
+	t config.TunnelConfig,
+	p tunnel.StartPolicy,
+) tea.Cmd {
 	return func() tea.Msg {
 		err := tunnel.GetEngine().StartTunnel(ctx, c, t, p)
 		return components.TunnelChange{ID: c.TunnelKey(t.ID), Err: err}

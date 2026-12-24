@@ -8,12 +8,12 @@ import (
 )
 
 var screenNames = map[AppState]string{
-	StateConnectionList:     "Hosts",
-	StateAddConnection:      "Hosts  /  New",
-	StateEditConnection:     "Hosts  /  Edit",
-	StateSSHTerminal:        "Shell",
-	StateSCPFileManager:     "Files  /  SFTP",
-	StateSSHPassphrase:      "Authentication",
+	StateConnectionList: "Hosts",
+	StateAddConnection:  "Hosts  /  New",
+	StateEditConnection: "Hosts  /  Edit",
+	StateSSHTerminal:    "Shell",
+	StateSCPFileManager: "Files  /  SFTP",
+
 	StateTunnelOverview:     "System overview",
 	StateTunnelManager:      "Tunnels",
 	StateAddTunnel:          "Tunnels  /  New",
@@ -118,6 +118,8 @@ func (m *Model) View() string {
 	}
 	var body string
 	switch {
+	case m.challenge != nil:
+		body = m.challenge.view(w, h-2)
 	case m.alerts.open:
 		body = m.historyView()
 	case m.listenerPrompt != nil:

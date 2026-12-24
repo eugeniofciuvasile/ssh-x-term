@@ -15,10 +15,11 @@ type SSHOptions struct {
 	IdentityFiles, CertificateFiles                          []string
 	IdentitiesOnly, BatchMode                                bool
 	IdentityAgent                                            string
-	PublicKeyAuth, PasswordAuth                              bool
+	PublicKeyAuth, PasswordAuth, InteractiveAuth             bool
 	Preferred                                                []string
 	KnownHosts                                               []string
 	HostKeyAlias                                             string
+	ConnectionAttempts                                       int
 	ConnectTimeout, ServerAliveInterval, ServerAliveCountMax int
 	Network                                                  string
 	Jumps                                                    []SSHConnection
@@ -78,8 +79,10 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 	o := &SSHOptions{
 		PublicKeyAuth:       true,
 		PasswordAuth:        true,
+		InteractiveAuth:     true,
 		Network:             "tcp",
 		ConnectTimeout:      10,
+		ConnectionAttempts:  1,
 		ServerAliveCountMax: 3,
 	}
 	c.Options = o
@@ -123,7 +126,7 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 		s.seen["identitiesonly"] ||
 		s.seen["preferredauthentications"]
 	c.UsePassword = o.PasswordAuth && (!o.PublicKeyAuth || !keyHint)
-	if !o.PasswordAuth && !o.PublicKeyAuth {
+	if !o.PasswordAuth && !o.PublicKeyAuth && (!o.InteractiveAuth || o.BatchMode) {
 		o.Blocked = append(o.Blocked, "no authentication methods enabled")
 	}
 	for _, paths := range [][]string{o.IdentityFiles, o.CertificateFiles, o.KnownHosts} {
@@ -265,6 +268,9 @@ func (s *resolution) matches(d directive) bool {
 
 func (s *resolution) set(d directive) {
 	k, o := d.key, s.o
+	if k == "challengeresponseauthentication" {
+		k = "kbdinteractiveauthentication"
+	}
 	if len(d.args) == 0 {
 		o.Blocked = append(o.Blocked, "missing value for "+k)
 		return
@@ -320,6 +326,8 @@ func (s *resolution) set(d directive) {
 		o.IdentitiesOnly = boolean()
 	case "batchmode":
 		o.BatchMode = boolean()
+	case "kbdinteractiveauthentication":
+		o.InteractiveAuth = boolean()
 	case "passwordauthentication":
 		o.PasswordAuth = boolean()
 	case "pubkeyauthentication":
@@ -330,6 +338,11 @@ func (s *resolution) set(d directive) {
 		o.HostKeyAlias = v
 	case "userknownhostsfile":
 		o.KnownHosts = slices.Clone(d.args)
+	case "connectionattempts":
+		o.ConnectionAttempts = number(100)
+		if o.ConnectionAttempts == 0 {
+			invalid()
+		}
 	case "connecttimeout":
 		o.ConnectTimeout = number(86400)
 	case "serveraliveinterval":
@@ -381,7 +394,6 @@ func (s *resolution) set(d directive) {
 		"visualhostkey",
 		"ignoreunknown",
 		"requesttty",
-		"kbdinteractiveauthentication",
 		"gssapiauthentication":
 		o.Ignored = append(o.Ignored, k)
 	default:

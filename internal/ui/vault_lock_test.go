@@ -82,8 +82,8 @@ func TestVaultLockPreservesLiveShellAndCancelsPending(t *testing.T) {
 		!pending.term.IsFinished() {
 		t.Fatal("wrong shell ownership after idle lock")
 	}
-	m.Update(shellEvent{pending.term, components.SSHPasswordRequiredMsg{Connection: c}})
-	if m.sshPassphraseForm != nil {
+	m.Update(testRequest(t, pending))
+	if m.challenge != nil {
 		t.Fatal("late prompt reopened")
 	}
 	m.showTab(0)

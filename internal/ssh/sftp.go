@@ -2,7 +2,6 @@ package ssh
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	remotePath "path"
@@ -45,11 +44,6 @@ func NewSFTPClientContext(
 ) (*SFTPClient, error) {
 	client, err := NewClientContext(ctx, connConfig)
 	if err != nil {
-		// Check if it's a passphrase error - don't wrap it
-		var passphraseErr *PassphraseRequiredError
-		if errors.As(err, &passphraseErr) {
-			return nil, err
-		}
 		return nil, fmt.Errorf("failed to create SSH client: %w", err)
 	}
 

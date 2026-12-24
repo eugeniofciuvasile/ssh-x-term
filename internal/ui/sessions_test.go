@@ -51,6 +51,17 @@ func workspaceServer(
 	t *testing.T, accepted chan<- net.Conn, key ssh.Signer, extra ...ssh.Signer,
 ) config.SSHConnection {
 	t.Helper()
+	return authenticationServer(t, &ssh.ServerConfig{NoClientAuth: true}, accepted, key, extra...)
+}
+
+func authenticationServer(
+	t *testing.T,
+	cfg *ssh.ServerConfig,
+	accepted chan<- net.Conn,
+	key ssh.Signer,
+	extra ...ssh.Signer,
+) config.SSHConnection {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -60,7 +71,7 @@ func workspaceServer(
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
-	cfg := &ssh.ServerConfig{NoClientAuth: true}
+
 	for _, signer := range extra {
 		cfg.AddHostKey(signer)
 	}
@@ -381,12 +392,12 @@ func TestPromptFromHiddenPane(t *testing.T) {
 	m.addShell(c)
 	first := m.desk.focused()
 	m.addShell(c)
-	m.Update(shellEvent{first.term, components.SSHPasswordRequiredMsg{Connection: c}})
+	m.Update(testRequest(t, first))
 	if m.state != StateSSHTerminal || first.auth == nil {
 		t.Fatal("background prompt stole focus")
 	}
 	m.showTab(0)
-	if m.state != StateSSHPassphrase {
+	if m.challenge == nil {
 		t.Fatal("pending prompt was not restored")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})

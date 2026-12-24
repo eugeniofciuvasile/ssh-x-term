@@ -23,7 +23,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	mouse := m.settings.Mouse
 	if k, ok := msg.(tea.KeyMsg); ok {
 		m.pointer.hover = false
-		k, ok = m.translateShortcut(k)
+		if m.challenge == nil {
+			k, ok = m.translateShortcut(k)
+		}
 		if !ok {
 			return m, nil
 		}
@@ -53,14 +55,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.alerts.popup != nil && m.alerts.popup.id > previous {
 		cmd = tea.Batch(cmd, m.popupTimer())
 	}
-	if m.state == StateSSHTerminal && !m.desk.managing() && !m.alerts.open && m.layouts == nil &&
-		!m.queue.visible &&
-		m.desk.focused().auth != nil {
-		cmd = tea.Batch(cmd, m.showTab(m.desk.active))
-	}
 	if !wasBusy && m.busy() && !m.loading && theme.Motion {
 		cmd = tea.Batch(cmd, m.spinner.Tick)
 	}
+	m.showChallenge()
 	return model, cmd
 }
 
@@ -72,6 +70,9 @@ func (m *Model) busy() bool {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case *authRequest:
+		m.pendingAuth = append(m.pendingAuth, msg)
+		return m, m.waitForChallenge
 	case clipboardExpiry:
 		m.expiredClipboard(msg)
 		return m, nil
@@ -123,6 +124,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.copied(msg)
 		return m, nil
 	case tea.MouseMsg:
+		if m.challenge != nil {
+			return m, nil
+		}
 		return m, m.mouse(msg)
 	case spinner.TickMsg:
 		if m.busy() && theme.Motion {
@@ -149,13 +153,6 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		components.MoveConnectionDownMsg,
 		LoadConnectionsFinishedMsg:
 		return m.hostEvent(msg)
-
-	case components.SSHPassphraseRequiredMsg:
-		m.askCredential(msg.Connection, msg.KeyFile)
-		return m, nil
-	case components.SSHPasswordRequiredMsg:
-		m.askCredential(msg.Connection, "")
-		return m, nil
 
 	case tunnelSaved,
 		components.TunnelAddRequestMsg,
@@ -190,6 +187,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.KeyMsg:
+		if m.challenge != nil {
+			return m, m.challengeKey(msg)
+		}
 		return m.handleKey(msg)
 	}
 

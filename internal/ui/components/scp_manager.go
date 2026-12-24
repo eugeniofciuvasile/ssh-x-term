@@ -61,6 +61,7 @@ const (
 
 // SCPManager manages two file panes and the lifetime of their shared SFTP client.
 type SCPManager struct {
+	prompt                          ssh.Prompt
 	cancelConnect, cancelNavigation context.CancelFunc
 	navigationID                    uint64
 	transfers                       int
@@ -86,6 +87,9 @@ type SCPManager struct {
 	originalFiles                   []ssh.FileInfo // Original file list before search
 	deleteTarget                    *ssh.FileInfo  // File to delete (pending confirmation)
 }
+
+// SetPrompt binds authentication to this component before its first connection.
+func (s *SCPManager) SetPrompt(prompt ssh.Prompt) { s.prompt = prompt }
 
 // NewSCPManager starts the local pane in the current working directory.
 func NewSCPManager(conn config.SSHConnection) *SCPManager {
@@ -147,16 +151,6 @@ func (s *SCPManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		s.remotePanel.Path = msg.WorkingDir
 
 		return s, s.listRemoteFiles()
-
-	case SSHPassphraseRequiredMsg:
-		return s, func() tea.Msg {
-			return msg
-		}
-
-	case SSHPasswordRequiredMsg:
-		return s, func() tea.Msg {
-			return msg
-		}
 
 	case SCPListFilesMsg:
 		if msg.owner != nil && (msg.owner != s || msg.navigationID != s.navigationID) {
