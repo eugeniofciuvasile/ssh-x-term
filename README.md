@@ -38,6 +38,7 @@ Go client. No system SSH or SFTP executable is required.
 
 [Upgrade from v2](MIGRATION.md) · [Controls](docs/CONTROLS.md) · [Tunnels](docs/TUNNELS.md) ·
 [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) ·
+[Feature specs](openspec/README.md) ·
 [Architecture](IMPLEMENTATION.md) · [Distribution](DISTRIBUTION.md)
 
 ## First run

@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  SSH-X-Term v3 is a native Go SSH client and terminal workspace.
+  The user guide is README.md. CONTRIBUTING.md lists the test commands.
+  Treat imported SSH files and vault data as user-owned. Configuration discovery
+  must be read-only and offline. Use synthetic fixtures for examples and tests.
+  Keep a single native transport for sessions, SFTP and tunnels.
+  Preserve existing IDs, keyring isolation and strict endpoint verification.
+  Distinguish locally verified behavior from deployment evidence in
+  docs/RELEASE_CHECKLIST.md. Write artifacts in English.
+
+rules:
+  proposal:
+    - Identify affected capabilities and user-visible changes, including compatibility.
+  design:
+    - Describe data ownership, cancellation and rollback where relevant.
+  specs:
+    - State observable behavior and include a WHEN and THEN for each scenario.
+    - Give every requirement a Guide and Check reference following openspec/README.md.
+  tasks:
+    - Track implementation, regression tests and guide updates separately.
+    - Check off only completed work. Leave live-service and platform checks open until verified.

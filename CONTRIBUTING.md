@@ -5,6 +5,19 @@ SXT is an interactive Go application. Start with the [user guide](README.md),
 records design work and the original baseline. Check the user guide and tests for shipped
 behavior.
 
+## Track behavior with OpenSpec
+
+Start with the [capability index and change workflow](openspec/README.md).
+For a behavior change, describe the affected requirements and scenarios, then track the
+implementation, tests and guide updates in the same change. The project already contains
+the OpenSpec configuration. Running or installing SXT requires no OpenSpec tooling.
+
+```sh
+openspec validate --all --strict --no-interactive
+openspec validate --archived --strict --no-interactive
+python3 scripts/check-spec-coverage.py
+```
+
 ## Build and try a change
 
 Use Go 1.25 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH

@@ -27,6 +27,16 @@ jobs:
         with:
           node-version: '24'
       - run: node --test scripts/installer.test.js
+      - name: Validate OpenSpec and check test and guide references
+        if: runner.os == 'Linux'
+        env:
+          OPENSPEC_TELEMETRY: '0'
+          DO_NOT_TRACK: '1'
+        run: |
+          cli=(npx --yes --package=@fission-ai/openspec@2.1.1 openspec)
+          "${cli[@]}" validate --all --strict --no-interactive
+          "${cli[@]}" validate --archived --strict --no-interactive
+          python3 scripts/check-spec-coverage.py
       - run: go mod verify
       - name: Check formatting and module files
         if: runner.os == 'Linux'
