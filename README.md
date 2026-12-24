@@ -340,7 +340,7 @@ guarantee its destination is reachable. Space also stops a pending start.
 | `r` / `T` | Plan a route / open the system overview |
 | `v` / `g` | Open the topology graph and inspector |
 | <kbd>a</kbd> / <kbd>e</kbd> / <kbd>d</kbd> | Add / Edit / Delete tunnel configuration |
-| <kbd>Esc</kbd> | Return to host list |
+| <kbd>Esc</kbd> / <kbd>q</kbd> | Return to host list |
 
 ### Tunnel form
 
@@ -350,6 +350,7 @@ guarantee its destination is reachable. Space also stops a pending start.
 | <kbd>Ctrl+T</kbd> | Cycle tunnel type (`Local -L` / `Remote -R` / `Dynamic -D`) |
 | <kbd>Ctrl+A</kbd> | Toggle **Auto-start on Connect** |
 | `Ctrl+R` / `Ctrl+S` | Reopen route picker / save tunnel |
+| <kbd>Enter</kbd> | Advance to the next field, or submit when Save is selected |
 | <kbd>Esc</kbd> | Cancel |
 
 ### Topology graph and traffic inspection

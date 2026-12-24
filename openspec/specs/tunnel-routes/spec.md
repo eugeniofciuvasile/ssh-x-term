@@ -55,3 +55,14 @@ Guide `README.md#topology-graph-and-traffic-inspection` · Check `TestInspection
 #### Scenario: An operator disables inspection
 - **WHEN** an operator disables inspection
 - **THEN** previous samples disappear while ordinary counters remain independent
+
+### Requirement: Leave the tunnel manager
+
+With default shortcuts, the tunnel manager SHALL return to Hosts on either Esc or q
+when no confirmation dialog is open.
+
+Guide `README.md#tunnel-manager` · Check `TestTunnelManagerBackKeys`
+
+#### Scenario: Return to the host list
+- **WHEN** the operator presses q while browsing saved tunnels
+- **THEN** the workspace displays Hosts without quitting SXT

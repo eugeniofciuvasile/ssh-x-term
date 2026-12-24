@@ -4,7 +4,8 @@
 // Registry pages cannot resolve repository-relative documentation or media.
 const fs = require('fs');
 const path = require('path');
-const { version, homepage } = require('../package.json');
+const { renderMarkdown } = require('./release-markdown');
+const { version } = require('../package.json');
 const root = path.join(__dirname, '..');
 const { assetName, expectedDigest } = require('../install');
 
@@ -19,16 +20,7 @@ for (const platform of ['darwin', 'linux', 'win32']) {
     }
 }
 
-const repository = homepage.split('#')[0];
-const blob = repository + '/blob/' + tag + '/';
-const raw = repository.replace('github.com', 'raw.githubusercontent.com') + '/' + tag + '/';
-const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
-    .replaceAll('srcset="./logo.svg"', 'srcset="' + raw + 'logo.svg"')
-    .replaceAll('src="./logo.svg"', 'src="' + raw + 'logo.svg"')
-    .replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, file) => {
-        const base = file.startsWith('media/') ? raw : blob;
-        return '](' + base + file + ')';
-    });
+const readme = renderMarkdown(fs.readFileSync(path.join(root, 'README.md'), 'utf8'));
 fs.mkdirSync(directory);
 for (const name of ['package.json', 'LICENSE', 'index.js', 'install.js']) {
     fs.copyFileSync(path.join(root, name), path.join(directory, name));

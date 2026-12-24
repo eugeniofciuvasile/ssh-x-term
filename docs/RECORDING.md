@@ -37,7 +37,9 @@ python3 scripts/record-demo.py --out /tmp/sxt-preview
 python3 scripts/record-demo.py --verify --out /tmp/sxt-preview
 ```
 
-The check goes through every screen without encoding. The second command writes `tour.mp4` and
+The full check also runs help, version, inventory, offline resolution, quick pick,
+direct ID, alias and alternate-user commands against the isolated fixtures. It checks
+that the imported SSH file stays byte-identical and walks the tour without encoding. The second command writes `tour.mp4` and
 `tour.gif` to the chosen directory. Omit `--out` to replace the two README assets in `media/`.
 Both files are checked before replacement.
 

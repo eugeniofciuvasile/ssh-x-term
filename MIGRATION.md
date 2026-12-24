@@ -17,6 +17,17 @@ until the new version has passed your own connection checks.
 4. Verify the destination key and each jump host independently. Test one non-production
    shell, SFTP directory and forwarding rule before rolling out more widely.
 
+## Commands and shortcuts from v2
+
+| In v2 | In v3 |
+| --- | --- |
+| `sxt -i` runs initialization and migration | Counts local profiles without writing to SSH configuration. You can start SXT directly. |
+| `sxt -l` and `sxt -c ID` require initialization | Both work on first use. The picker filters while you type. |
+| SXT tries to launch inside tmux | The workspace runs directly. Use **o** on Hosts to change the new-window default. |
+| **s** opens the two-pane file manager | Files uses its own authenticated SFTP connection. **/** filters locally and **Ctrl+F** starts a recursive search while filtering. |
+| **Enter** in the tunnel form | Advances through fields and submits on Save. **Ctrl+S** saves from any field. |
+| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0` after publication. |
+
 ## What changes from earlier versions
 
 - **Storage.** SXT reads existing SSH aliases, legacy SXT metadata and the older

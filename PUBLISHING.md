@@ -24,6 +24,7 @@ go vet ./...
 go test ./...
 go test -race ./...
 node --test scripts/installer.test.js
+node scripts/release-markdown.js
 scripts/build-release.sh v3.0.0 dist/release-3.0.0
 dist/release-3.0.0/ssh-x-term-linux-amd64 --version
 dist/release-3.0.0/ssh-x-term-linux-amd64 -F docs/review.sshconfig -G reader@app
@@ -43,13 +44,29 @@ Review the [release checklist](docs/RELEASE_CHECKLIST.md), including real
 login flows and recovery from interrupted transfers. Follow the [migration guide](MIGRATION.md)
 with disposable data. Keep private user data out of release artifacts.
 
+## Dispatch v3.0.0
+
+Merge the reviewed PR first and wait for **Build** to pass on the merged commit.
+Check that `main` contains the new manual release workflow. The previous workflow used
+different release rules. Confirm that GitHub, npm and Chocolatey have no v3.0.0 release
+and that the [package channels](README_PUBLISHING.md) are configured.
+
+The following command starts **public publication** from the current tip of `main`.
+Run it once, after approval. Do not push a tag separately.
+
+```sh
+gh workflow run go.yml --repo eugeniofciuvasile/ssh-x-term --ref main -f manual_version=v3.0.0
+```
+
+Open the run URL or use `gh run list --workflow go.yml --event workflow_dispatch --limit 3`
+in the checkout. Verify the run SHA, then use `gh run watch RUN_ID --exit-status`.
+Homebrew and Chocolatey run separately. Follow each workflow through completion.
+
 ## Publish and verify
 
-1. Confirm all [distribution channels](README_PUBLISHING.md) have the required access.
-   Check the version and release notes. Confirm the tag and registry versions are unused.
-2. Dispatch **Build** on main with the exact tag. After tests and cross-builds, the release job
-   requests GitHub attestations, tags the tested SHA and publishes the assets. The release
-   workflow does not modify main or create a separate version bump commit.
+1. Check that the release job built and attested all five binaries and the manifest.
+2. Confirm that the published tag points to the reviewed SHA and the release notes link
+   to the versioned upgrade guide and workspace tour.
 3. Check GitHub attestations against the reviewed commit. Download the matching assets and
    manifest into a clean directory. See [distribution verification](DISTRIBUTION.md).
 4. Confirm the Homebrew, Chocolatey and npm jobs all completed. Test real clean installs on

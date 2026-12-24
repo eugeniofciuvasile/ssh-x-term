@@ -271,7 +271,7 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tf.updateFocus()
 			return tf, nil
 		case "enter":
-			// If on submit button or last input, submit form
+			// Only the Save button submits on Enter. Ctrl+S works from any field.
 			if tf.focusIndex == len(tf.inputs) {
 				if err := tf.validate(); err != nil {
 					tf.errorMessage = err.Error()

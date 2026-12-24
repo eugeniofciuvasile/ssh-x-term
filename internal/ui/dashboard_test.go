@@ -86,3 +86,23 @@ func TestPlannerSavesOnChosenGateway(t *testing.T) {
 		t.Fatal("missing Hosts")
 	}
 }
+
+func TestTunnelManagerBackKeys(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	c := config.SSHConnection{ID: "test", Name: "Example", Host: "app.example.invalid", Port: 22}
+	if err := m.sshConfigManager.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	m.connectionList.SetConnections(m.storageBackend.ListConnections())
+	for _, key := range []string{"q", "esc"} {
+		m.Update(actionKey("t"))
+		if m.state != StateTunnelManager {
+			t.Fatal("t did not open Tunnels")
+		}
+		m.Update(actionKey(key))
+		if m.state != StateConnectionList || m.tunnelManager != nil || m.currentTunnelConn != nil {
+			t.Fatalf("%s did not close the tunnel manager", key)
+		}
+	}
+}

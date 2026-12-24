@@ -60,3 +60,13 @@ test('registry README points to tagged assets and documents', async t => {
     assert.ok(readme.includes('/ssh-x-term/blob/' + tag + '/docs/CONTROLS.md'));
     assert.ok(!readme.includes('#readme/'));
 });
+
+test('GitHub release notes link to the tagged guides and tour', () => {
+    const { execFileSync } = require('node:child_process');
+    const script = path.join(__dirname, 'release-markdown.js');
+    const notes = execFileSync(process.execPath, [script], { encoding: 'utf8' });
+    const tag = 'v' + require('../package.json').version;
+    assert.ok(notes.includes('/blob/' + tag + '/MIGRATION.md'));
+    assert.ok(notes.includes('/' + tag + '/media/tour.mp4'));
+    assert.ok(!/\]\((?!https?:|#)/.test(notes));
+});

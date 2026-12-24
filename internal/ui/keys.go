@@ -112,7 +112,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			_, cmd := m.tunnelManager.Update(msg)
 			return m, cmd
 		}
-		if key.Matches(msg, key.NewBinding(key.WithKeys("esc"))) {
+		if key.Matches(msg, key.NewBinding(key.WithKeys("esc", "q"))) {
 			m.tunnelManager = nil
 			m.currentTunnelConn = nil
 			m.state = StateConnectionList

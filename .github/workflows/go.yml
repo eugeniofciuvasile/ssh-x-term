@@ -130,6 +130,7 @@ jobs:
         env:
           VERSION: ${{ steps.tag_step.outputs.new_tag }}
         run: |
+          node scripts/release-markdown.js > release-notes.md
           node scripts/prepare-npm.js "$VERSION" npm-preview release-assets/SHA256SUMS
           (cd npm-preview && npm pack --ignore-scripts --dry-run)
           scripts/render-formula.sh "${VERSION#v}" release-assets > ssh-x-term.rb
@@ -150,7 +151,7 @@ jobs:
           git tag "$VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$VERSION"
           gh release create "$VERSION" release-assets/* --verify-tag \
-            --notes-file CHANGELOG.md --title "SSH-X-Term $VERSION"
+            --notes-file release-notes.md --title "SSH-X-Term $VERSION"
 
       - name: Dispatch package workflows from the release tag
         env:

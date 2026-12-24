@@ -51,15 +51,53 @@ class Tour:
     def tmux(self, *args):
         return sp.check_output(["tmux", "-S", self.socket, *args], text=True)
 
-    def wait(self, label, timeout=7):
+    def wait(self, label, timeout=7, pane="tour:"):
         deadline = time.monotonic() + timeout
         while True:
-            screen = self.tmux("capture-pane", "-p")
+            screen = self.tmux("capture-pane", "-p", "-t", pane)
             if label in screen:
                 return
             if time.monotonic() > deadline:
                 raise RuntimeError(f"Expected {label!r} in demo screen\n{screen}")
             time.sleep(0.06)
+
+    def check_cli(self):
+        """Check legacy and v3 entry points against the loopback fixture only."""
+        binary = str(self.base / "sxt")
+        config = self.base / "lab/.ssh/config"
+        original = config.read_bytes()
+        for flags, expected in (
+            (["-v"], "ssh-x-term version"),
+            (["--version"], "ssh-x-term version"),
+            (["-h"], "Usage"),
+            (["--help"], "Usage"),
+            (["-i"], "Found 20 connection(s)"),
+            (["-G", "reader@atlas"], "user reader"),
+            (["-F", str(config), "-G", "atlas"], "hostname 127.0.0.1"),
+        ):
+            output = sp.check_output([binary, *flags], text=True, timeout=5)
+            if expected not in output:
+                raise RuntimeError(f"Unexpected result for {flags}: {output}")
+        for flags, user in (
+            (["-l"], "atlas"),
+            (["-c", "demo-00"], "atlas"),
+            (["atlas"], "atlas"),
+            (["reader@atlas"], "reader"),
+            (["-as", "reader", "-ssh", "atlas"], "reader"),
+        ):
+            pane = self.tmux(
+                "new-window", "-d", "-P", "-F", "#{pane_id}", "--", binary, *flags,
+            ).strip()
+            if flags == ["-l"]:
+                self.wait("Quick connect", pane=pane)
+                self.tmux("send-keys", "-t", pane, "atlas", "Enter")
+            self.wait(f"{user}  /  demo cluster", pane=pane)
+            self.tmux("send-keys", "-t", pane, "status", "Enter")
+            self.wait("edge-router", pane=pane)
+            self.tmux("kill-pane", "-t", pane)
+        if config.read_bytes() != original:
+            raise RuntimeError("The SSH configuration changed during CLI checks")
+        print("Verified CLI entry points and read-only import", flush=True)
 
     def pause(self, seconds):
         time.sleep(min(seconds, 0.18) if self.quick else seconds)
@@ -431,6 +469,8 @@ set -g allow-rename off
                 tour.chapter("Browse favorites, pins and tags", "Tab     Tags")
             time.sleep(0.7)
             if quick:
+                if not tunnels:
+                    tour.check_cli()
                 tour.show(port)
                 return
             encoders = sp.check_output(["ffmpeg", "-hide_banner", "-encoders"], text=True)

@@ -7,6 +7,7 @@ if [[ ! $version =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
     echo "Expected v3.X.Y" >&2
     exit 2
 fi
+mkdir -p -- "$(dirname -- "$out")"
 mkdir -- "$out"
 stamp=$(git show -s --format=%ct HEAD)
 date_utc=$(date -u -d "@$stamp" +%Y-%m-%dT%H:%M:%SZ)
