@@ -121,3 +121,35 @@ func TestPausedQueuedJobWaitsForResume(t *testing.T) {
 	}
 	m.transferFinished(cmd().(tea.BatchMsg)[1]().(transferDone))
 }
+
+func TestForcedExitCancelsQueue(t *testing.T) {
+	m := NewModel()
+	started := make(chan struct{})
+	job := components.FileJob{Name: "fixture", Run: func(ctx context.Context, _ func(int64)) error {
+		close(started)
+		<-ctx.Done()
+		return ctx.Err()
+	}}
+	worker := m.enqueue(job)().(tea.BatchMsg)[1]
+	m.enqueue(job)
+	done := make(chan tea.Msg, 1)
+	go func() { done <- worker() }()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("transfer never started")
+	}
+	m.Close()
+	if m.queue.active() != 0 || m.queue.running != nil {
+		t.Fatal("work survived shutdown")
+	}
+	select {
+	case result := <-done:
+		if m.transferFinished(result.(transferDone)) != nil {
+			t.Fatal("late callback scheduled work")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("canceled transfer did not return")
+	}
+	m.Close()
+}

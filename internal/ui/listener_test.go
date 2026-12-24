@@ -106,3 +106,57 @@ func isTimeout(err error) bool {
 	e, ok := err.(net.Error)
 	return ok && e.Timeout()
 }
+
+func TestLostTransportClosesLocalListener(t *testing.T) {
+	accepted := make(chan net.Conn, 1)
+	signer, _ := testServerKeys(t)
+	host := workspaceServer(t, accepted, signer)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	rule := config.TunnelConfig{
+		ID: "disconnect", Type: config.TunnelTypeLocal, BindPort: port,
+		TargetHost: "127.0.0.1", TargetPort: 12345,
+	}
+	m := NewModel()
+	defer m.Close()
+	result := runCommand(t, m.requestToggle(host, rule)).(components.TunnelChange)
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	(<-accepted).Close()
+	engine := tunnel.GetEngine()
+	until := time.Now().Add(3 * time.Second)
+	for engine.GetRuntimeInfo(result.ID).Status != tunnel.StatusError {
+		if time.Now().After(until) {
+			t.Fatal("dashboard kept a dead transport active")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	rebound, err := net.Listen("tcp4", addr)
+	if err != nil {
+		t.Fatal("listener was not released", err)
+	}
+	rebound.Close()
+}
+
+func TestExposedAutoStartSkipped(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	host := *m.connectionList.HighlightedConnection()
+	host.Tunnels = []config.TunnelConfig{{
+		ID: "auto", Type: config.TunnelTypeRemote, Name: "demo", BindHost: "::",
+		BindPort: 12345, Enabled: true, AutoStart: true,
+	}}
+	m.handleSelectedConnection(&host)
+	if len(m.alerts.items) != 1 || !strings.Contains(m.alerts.items[0].text, "approval") {
+		t.Fatal("auto-start skip was not reported")
+	}
+	if m.state != StateSSHTerminal || m.listenerPrompt != nil {
+		t.Fatal("skipping a listener should not block the shell")
+	}
+}

@@ -25,6 +25,8 @@ type transfer struct {
 	started, ended, pausedAt time.Time
 	pausedFor                time.Duration
 	cancel                   context.CancelFunc
+	done                     chan struct{}
+	workerStarted            atomic.Bool
 }
 
 type transferQueue struct {
@@ -78,7 +80,10 @@ func (q *transferQueue) start() tea.Cmd {
 		j.started, j.status, j.cancel = time.Now(), "Running", cancel
 		q.running = j
 		run := j.job.Run
+		j.done = make(chan struct{})
 		return tea.Batch(q.tick(transferTick{j}), func() tea.Msg {
+			j.workerStarted.Store(true)
+			defer close(j.done)
 			err := run(ctx, func(n int64) { j.bytes.Add(n) })
 			return transferDone{j, err}
 		})
@@ -303,12 +308,33 @@ func (m *Model) Close() {
 	if m.tunnelGraph != nil {
 		m.tunnelGraph.StopInspection()
 	}
-	if m.queue.running != nil {
-		m.queue.running.cancel()
-	}
 	if m.scpManager != nil {
 		m.scpManager.Close()
 	}
+	m.queue.close()
 	m.desk.close()
 	_ = m.credentialClipboard.clear(0)
+}
+
+// close handles a forced exit when no more UI messages will be processed.
+// Give a running transfer time to remove its staged file before releasing
+// the last SFTP lease. Never start a queued job during shutdown.
+func (q *transferQueue) close() {
+	running := q.running
+	if running != nil {
+		running.cancel()
+		if running.workerStarted.Load() {
+			select {
+			case <-running.done:
+			case <-time.After(time.Second):
+			}
+		}
+	}
+	q.running = nil
+	for _, j := range q.jobs {
+		if j.ended.IsZero() {
+			j.ended, j.status = time.Now(), "Canceled"
+			j.job.Release(false)
+		}
+	}
 }

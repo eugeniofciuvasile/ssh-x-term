@@ -109,6 +109,7 @@ func (s *SCPManager) Close() {
 	s.cancelSearch()
 	if s.transfers == 0 && s.sftpClient != nil {
 		s.sftpClient.Close()
+		s.sftpClient = nil
 	}
 }
 

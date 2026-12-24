@@ -42,6 +42,15 @@ func workspaceEndpoint(t *testing.T) config.SSHConnection {
 
 func workspaceWithKeys(t *testing.T, key ssh.Signer, extra ...ssh.Signer) config.SSHConnection {
 	t.Helper()
+	return workspaceServer(t, nil, key, extra...)
+}
+
+// workspaceServer optionally exposes the next loopback connection to a test
+// that needs to simulate a transport interruption.
+func workspaceServer(
+	t *testing.T, accepted chan<- net.Conn, key ssh.Signer, extra ...ssh.Signer,
+) config.SSHConnection {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -73,6 +82,14 @@ func workspaceWithKeys(t *testing.T, key ssh.Signer, extra ...ssh.Signer) config
 			raw, err := l.Accept()
 			if err != nil {
 				return
+			}
+			if accepted != nil {
+				select {
+				case accepted <- raw:
+				case <-t.Context().Done():
+					raw.Close()
+					return
+				}
 			}
 			go func() {
 				defer raw.Close()
