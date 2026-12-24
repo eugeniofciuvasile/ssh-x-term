@@ -59,6 +59,7 @@ type Model struct {
 	tags                *config.HostTags
 	tagMenu             *tagMenu
 	vaultPending        bool
+	browserLogin        bool
 	settings            config.Settings
 	current             config.Settings
 	preferences         *settingsMenu
@@ -189,6 +190,7 @@ func (m *Model) returnLocal() {
 		m.bitwardenManager.Close()
 	}
 	m.vaultPending = false
+	m.browserLogin = false
 	m.bitwardenManager = nil
 	m.bitwardenForm = nil
 	m.bitwardenLoginForm = nil

@@ -1,11 +1,14 @@
 package config
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestVaultCredentialsStayOutOfArguments(t *testing.T) {
@@ -74,5 +77,87 @@ esac
 	}
 	if os.Getenv("BW_SESSION") != "outside-session" {
 		t.Fatal("changed the parent environment")
+	}
+}
+
+func TestBrowserLoginUsesIsolatedProfileAndVerifiesAccount(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX test CLI")
+	}
+	home := t.TempDir()
+	isolatedHome(t, home)
+	t.Setenv("PATH", home)
+	t.Setenv("BW_SESSION", "external-test")
+	t.Setenv("SXT_BW_PASSWORD", "unexpected-test")
+	const cli = `#!/bin/sh
+set -eu
+test -n "$BITWARDENCLI_APPDATA_DIR"
+test -z "${BW_SESSION-}"
+test -z "${SXT_BW_PASSWORD-}"
+case "$1" in
+ config) test "$2" = server && test "$3" = https://vault.example.test ;;
+ login)
+  test "$#" -eq 2
+  test "$2" = --sso
+  echo "untrusted output" >&2
+  echo "untrusted browser URL"
+  case "$SXT_TEST" in
+   fail) exit 7 ;;
+   wait) echo ready > "$HOME/ready"; exec /bin/sleep 30 ;;
+  esac ;;
+ status)
+  echo '{"status":"locked","serverUrl":"https://vault.example.test",'
+  printf '"userEmail":"%s@example.test"}' "$SXT_TEST" ;;
+ *) exit 5 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(home, "bw"), []byte(cli), 0700); err != nil {
+		t.Fatal(err)
+	}
+	account := BitwardenConfig{
+		ServerURL: "https://vault.example.test",
+		Email:     "reader@example.test",
+	}
+	b, err := NewBitwardenManager(&account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	t.Setenv("SXT_TEST", "reader")
+	if err := b.LoginSSO(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SessionKey(); err == nil {
+		t.Fatal("SSO skipped unlock")
+	}
+	t.Setenv("SXT_TEST", "other")
+	if err := b.LoginSSO(); !errors.Is(err, ErrVaultIdentity) {
+		t.Fatal("wrong account accepted", err)
+	}
+	t.Setenv("SXT_TEST", "fail")
+	if err := b.LoginSSO(); err == nil || strings.Contains(err.Error(), "untrusted") {
+		t.Fatal("CLI failure leaked", err)
+	}
+	t.Setenv("SXT_TEST", "wait")
+	done := make(chan error, 1)
+	go func() { done <- b.LoginSSO() }()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(home, "ready")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no browser request")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	b.Close()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("browser login did not stop")
 	}
 }

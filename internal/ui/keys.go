@@ -49,6 +49,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if m.state == StateBitwardenLogin && msg.Type == tea.KeyCtrlO && !msg.Paste {
+		return m, m.startBrowserLogin()
+	}
 	if msg.Type == tea.KeyCtrlR {
 		switch m.state {
 		case StateBitwardenUnlock,

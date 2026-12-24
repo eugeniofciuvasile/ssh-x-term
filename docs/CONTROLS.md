@@ -93,8 +93,21 @@ Switching away cancels pending requests and releases the active adapter. It does
 CLI cache, lock the CLI, sign out other applications or close SSH shells, tunnels and transfers.
 In-app sign-in supports a master password and an optional six-digit authenticator code.
 SXT sends the code to the CLI prompt on standard input and never retries with a code on
-the command line. For SSO, email codes or other challenges, sign in with the external
-CLI before opening SXT and select **Use existing CLI**.
+the command line.
+
+### Browser SSO
+
+With a configured SXT account, press **Ctrl+O** on the Bitwarden sign-in card to run
+[`bw login --sso`](https://bitwarden.com/help/cli/) in that account's CLI directory.
+Complete the organization's sign-in in your browser. SXT checks the returned server
+and email before showing the vault unlock prompt. You still need a CLI-compatible
+unlock method with a master password. Browser approval alone never loads vault items.
+
+**Esc** stops the pending CLI request. Close the browser tab yourself if it remains open.
+The browser step times out after three minutes and the configured vault idle lock can
+end it earlier. A canceled sign-in may have updated the CLI cache. For environments
+without a local browser, email codes or other challenges, sign in with the external CLI
+before opening SXT and select **Use existing CLI**.
 
 ### Vault idle lock
 

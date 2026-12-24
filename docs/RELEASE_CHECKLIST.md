@@ -9,6 +9,13 @@ records the baseline before the workspace redesign.
 
 - [x] Load legacy JSON and tagged SSH imports without changing source files or keyring IDs.
 - [x] Exercise user certificates through a jump server, host-key changes and fingerprint pins.
+- [x] Authenticate to a loopback gateway with a separate password and reach SFTP through
+  a destination certificate followed by two keyboard-interactive rounds. Check cancellation,
+  background prompt ownership, strict host verification and noninteractive mode.
+- [x] Exercise alternate SSH and SFTP login selection, per-login keyring separation, stale
+  writes and destination changes with disposable profiles and a mock keyring.
+- [x] Simulate Bitwarden browser SSO and account verification with a test CLI. Verify
+  cancellation, late replies and the separate vault unlock step.
 - [x] Load 1,000 and 10,000 synthetic profiles. Verify all IDs, the last search result and
   the original include file in the 10,000-host fixture.
 - [x] Test isolated CLI status, profile switching, simulated lock and account mismatch,
@@ -35,12 +42,13 @@ behavior on every supported platform. See the [reproduction commands](../CONTRIB
 
 - [ ] **Check SSH policy.** Test representative configurations against the
    [compatibility guide](OPENSSH_COMPATIBILITY.md). System-wide SSH policy is not merged.
-   Verify user certificate renewal against your CA. Direct FIDO device support and
-   keyboard-interactive authentication remain outstanding.
+   Verify certificate renewal against your CA and multi-factor challenges on each gateway
+   and destination. Direct FIDO device support remains outstanding.
 - [ ] **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
    permissions, account changes, lock and logout policies with test accounts.
    Confirm the CLI version accepts the authenticator code via its standard input prompt.
-   Verify email, SSO or device challenges through the external CLI where needed.
+   Verify browser SSO and unlock with your identity provider. Check the external CLI
+   workflow for other challenges.
 - [ ] **Check secret handling.** Verify native keychain prompts, clipboard managers, local vault
    locks and CLI cache retention. A local SXT lock leaves the external CLI alone.
    Account changes leave SSH sessions running.

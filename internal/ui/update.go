@@ -85,6 +85,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case keyReviewResult:
 		return m, m.finishKeyReview(msg)
+	case browserLoginResult:
+		return m, m.finishBrowserLogin(msg)
 	case vaultReply:
 		if msg.owner != m.bitwardenManager {
 			return m, nil

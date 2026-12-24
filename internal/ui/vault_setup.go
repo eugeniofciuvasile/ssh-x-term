@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
@@ -86,4 +88,38 @@ func (m *Model) promptVaultUnlock() {
 	m.bitwardenUnlockForm = components.NewBitwardenUnlockForm()
 	m.bitwardenUnlockForm.Account = m.bitwardenManager.Account()
 	m.bitwardenUnlockForm.SetSize(m.width, m.listHeight())
+}
+
+type browserLoginResult struct{ err error }
+
+func (m *Model) startBrowserLogin() tea.Cmd {
+	bw := m.bitwardenManager
+	if bw == nil || bw.External() || m.vaultPending {
+		return nil
+	}
+	m.browserLogin = true
+	m.bitwardenLoginForm = nil
+	m.alerts.popup = nil
+	return m.vaultRequest(func() tea.Msg { return browserLoginResult{bw.LoginSSO()} })
+}
+
+func (m *Model) finishBrowserLogin(msg browserLoginResult) tea.Cmd {
+	if !m.browserLogin {
+		return nil
+	}
+	m.browserLogin, m.loading = false, false
+	if msg.err != nil {
+		m.returnLocal()
+		if errors.Is(msg.err, config.ErrVaultIdentity) {
+			m.vaultProblem(msg.err)
+		} else {
+			m.problem(
+				"Bitwarden",
+				"Browser sign-in failed. Check your CLI and browser, then reopen Bitwarden.",
+			)
+		}
+		return nil
+	}
+	m.promptVaultUnlock()
+	return nil
 }

@@ -244,7 +244,18 @@ func (m *Model) helpPairs() []string {
 		)
 	case StateSCPFileManager:
 		return m.scpManager.HintPairs()
-	case StateBitwardenLogin, StateBitwardenUnlock:
+	case StateBitwardenLogin:
+		return hint(
+			"Enter",
+			"Continue",
+			"Ctrl+O",
+			"Browser SSO",
+			"Ctrl+R",
+			"Reconfigure",
+			"Esc",
+			"Local",
+		)
+	case StateBitwardenUnlock:
 		return hint("Enter", "Continue", "Ctrl+R", "Reconfigure", "Esc", "Local")
 	case StateOrganizationSelect:
 		return hint(

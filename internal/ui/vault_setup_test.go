@@ -147,3 +147,37 @@ func TestVaultSetupResizeAndClick(t *testing.T) {
 		t.Fatal("failed to click Save profile", err, m.View())
 	}
 }
+
+func TestBrowserLoginCancellationAndUnlock(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	account := config.BitwardenConfig{
+		Email:     "reader@example.test",
+		ServerURL: config.BitwardenCloud,
+	}
+	for _, cancel := range []bool{true, false} {
+		bw, err := config.NewBitwardenManager(&account)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.bitwardenManager = bw
+		m.promptVaultLogin()
+		m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+		if !m.vaultPending || !strings.Contains(m.View(), "browser") ||
+			m.bitwardenLoginForm != nil {
+			t.Fatal("missing browser progress view")
+		}
+		if cancel {
+			m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		}
+		m.Update(vaultReply{bw, browserLoginResult{}})
+		if cancel {
+			if m.state != StateConnectionList || m.browserLogin || m.bitwardenManager != nil {
+				t.Fatal("stale login restored")
+			}
+		} else if m.state != StateBitwardenUnlock || m.bitwardenUnlockForm == nil ||
+			m.browserLogin {
+			t.Fatal("expected unlock after SSO")
+		}
+	}
+}

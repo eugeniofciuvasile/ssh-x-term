@@ -80,7 +80,7 @@ func (m *Model) vaultEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.storageBackend = m.bitwardenManager
 		m.loading = true
 		m.bitwardenLoginForm = nil
-		return m, m.vaultRequest(loadBitwardenOrganizationsCmd(m.bitwardenManager))
+		return m, m.vaultRequest(loadBitwardenStatusCmd(m.bitwardenManager))
 
 	case BitwardenUnlockResultMsg:
 		m.loading = false
@@ -92,7 +92,7 @@ func (m *Model) vaultEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.storageBackend = m.bitwardenManager
 		m.loading = true
 		m.bitwardenUnlockForm = nil
-		return m, m.vaultRequest(loadBitwardenOrganizationsCmd(m.bitwardenManager))
+		return m, m.vaultRequest(loadBitwardenStatusCmd(m.bitwardenManager))
 
 	}
 	return m, nil

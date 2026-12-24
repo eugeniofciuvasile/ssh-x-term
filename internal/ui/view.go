@@ -151,6 +151,9 @@ func (m *Model) View() string {
 		body = m.actionsView()
 	case m.loginPicker != nil:
 		body = m.loginPicker.view(w, h-2)
+	case m.browserLogin:
+		body = theme.Card(w, h-2, "Bitwarden · Single sign-on",
+			"Complete sign-in in your browser.\n\nEsc cancels the request in SXT.")
 	case m.loading:
 		label := "Loading hosts…"
 		if m.bitwardenManager != nil {

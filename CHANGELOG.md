@@ -27,7 +27,9 @@ monitoring into one terminal workspace.
 - Work in tabs with up to nine panes apiece. Move panes with Vim keys and save layouts by
   profile ID.
 - Use native SSH with jump hosts, OpenSSH user certificates, verified host keys and local keyring
-  support. Configure per-account Bitwarden CLI profiles independently of your default CLI.
+  support. Complete keyboard-interactive challenges on each hop.
+- Press **u** for alternate local logins, separate optional passwords and one-time SSH or SFTP.
+- Configure per-account Bitwarden CLI profiles and use **Ctrl+O** for browser SSO at sign-in.
 - Browse local and remote files, queue SFTP copies, pause or cancel work and inspect errors.
 - Plan forwarding routes from saved hosts and watch measured traffic in the animated dashboard.
 - Choose a palette, configure keyboard shortcuts and mouse input, and review notifications.
@@ -37,6 +39,6 @@ monitoring into one terminal workspace.
 ## Compatibility
 
 SXT implements a subset of OpenSSH configuration. System-wide SSH policy is not automatically
-merged. Executable proxy directives, direct hardware-key access and keyboard-interactive challenges
+merged. Executable proxy directives and direct hardware-key access
 remain unsupported. Check the compatibility guide before rollout. Saved layouts open fresh SSH
 sessions. Transfer jobs exist only for the lifetime of the running application.

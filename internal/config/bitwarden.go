@@ -66,7 +66,12 @@ func NewBitwardenManager(cfg *BitwardenConfig) (*BitwardenManager, error) {
 // runBW centralizes timeouts and secret handling. Keep stdout inside the
 // adapter and discard raw subprocess diagnostics, which may contain secrets.
 func (b *BitwardenManager) runBW(input []byte, env []string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(b.ctx, time.Minute)
+	sso := len(args) == 2 && args[0] == "login" && args[1] == "--sso"
+	timeout := time.Minute
+	if sso {
+		timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(b.ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bw", args...)
 	if cmd.Err != nil {
@@ -101,7 +106,11 @@ func (b *BitwardenManager) runBW(input []byte, env []string, args ...string) ([]
 	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin = bytes.NewReader(input)
 	var out bytes.Buffer
-	cmd.Stdout = &out
+	// Browser sign-in needs no CLI output. Never capture the browser URL.
+	if !sso {
+		cmd.Stdout = &out
+	}
+	cmd.WaitDelay = 2 * time.Second
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("Bitwarden %s: %w", args[0], ctx.Err())
@@ -162,6 +171,28 @@ func (b *BitwardenManager) Login(password, otp string) error {
 		return err
 	}
 	return b.authenticate(password, otp, "login", b.cfg.Email)
+}
+
+// LoginSSO delegates browser sign-in to the CLI in the configured account's
+// private directory. Verify the resulting identity before offering vault unlock.
+func (b *BitwardenManager) LoginSSO() error {
+	if b.cfg.External() {
+		return errors.New("select an SXT profile for browser sign-in")
+	}
+	if _, err := b.runBW(nil, nil, "config", "server", b.cfg.ServerURL); err != nil {
+		return err
+	}
+	if _, err := b.runBW(nil, nil, "login", "--sso"); err != nil {
+		return err
+	}
+	loggedIn, _, err := b.Status()
+	if err != nil {
+		return err
+	}
+	if !loggedIn {
+		return errors.New("Bitwarden browser sign-in incomplete")
+	}
+	return nil
 }
 
 // Unlock creates an in-memory CLI session for an already signed-in account.
