@@ -44,28 +44,39 @@ behavior on every supported platform. See the [reproduction commands](../CONTRIB
 
 ## Before broad deployment
 
-- [ ] **Check SSH policy.** Test representative configurations against the
+The [OpenSpec change](../openspec/changes/) named `verify-v3-pilot` owns the remaining
+task checkboxes. Run `openspec list` for progress. Use the checks below to collect
+evidence for the same six tasks in order.
+
+- **Check SSH policy.** Test representative configurations against the
    [compatibility guide](OPENSSH_COMPATIBILITY.md). Shared defaults require `-system-config`.
    Verify certificate renewal against your CA and multi-factor challenges on each gateway
    and destination. Direct FIDO device support remains outstanding.
-- [ ] **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
+- **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
    permissions, account changes, lock and logout policies with test accounts.
    Confirm the CLI version accepts the authenticator code via its standard input prompt.
    Verify browser SSO and unlock with your identity provider. Check the external CLI
    workflow for other challenges.
-- [ ] **Check secret handling.** Verify native keychain prompts, clipboard managers, local vault
+- **Check secret handling.** Verify native keychain prompts, clipboard managers, local vault
    locks and CLI cache retention. A local SXT lock leaves the external CLI alone.
    Account changes leave SSH sessions running.
    Inspection is opt-in. The dashboard reads counters independently of packet capture.
-- [ ] **Exercise recovery.** Repeat interruption and concurrency tests on real filesystems and
+- **Exercise recovery.** Repeat interruption and concurrency tests on real filesystems and
    high-latency links. Test full disks, large directories and the target operating systems.
    Transfer jobs do not survive restart.
-- [ ] **Verify release provenance.** The [workflow](../.github/workflows/go.yml) only
+- **Verify release provenance.** The [workflow](../.github/workflows/go.yml) only
    publishes after explicit dispatch on main. Verify real hosted attestations,
    downstream installs, platform signing requirements and rollback on each platform.
    A cross-build alone gives no evidence about native keychain or terminal behavior.
-- [ ] **Obtain independent review.** Security and organization-specific compliance reviews
+- **Obtain independent review.** Security and organization-specific compliance reviews
    remain outstanding. Local checks do not certify the release.
+
+## Pilot record
+
+For each trial, record the candidate commit and checksum, date, operating system, terminal
+and relevant CLI versions, scenario, expected and actual outcome, reviewer, evidence
+reference and rollback decision. Use sanitized labels. Keep the detailed evidence private.
+Only close a task after reviewing all supported target environments for that task.
 
 Start with non-production profiles and disposable vault items. Keep the prior binary
 and private configuration backups. Record which server policies, login flows, terminal

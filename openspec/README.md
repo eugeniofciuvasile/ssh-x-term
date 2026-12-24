@@ -3,7 +3,8 @@
 The current specs describe behavior in the source tree. Read a capability before changing
 it, then review the active proposals in [changes](changes/). Historical proposals remain
 in [the archive](changes/archive/). The [deployment checklist](../docs/RELEASE_CHECKLIST.md)
-tracks the pilot evidence still needed for a production rollout.
+explains how to collect evidence for the open `verify-v3-pilot` tasks. Use `openspec list`
+to see the number of tasks completed in each active change.
 
 | Capability | Guide |
 | --- | --- |
@@ -38,6 +39,8 @@ openspec status --change improve-file-search
    in the change's spec files. Use the CLI instructions for each artifact.
 2. In each new or modified requirement, put a reference line before the scenarios.
    Paths start at the repository root. Use the exact name of a Go test or a release check.
+   For a check that requires human review, use `manual:docs/file.md#procedure` to reference
+   the actual procedure. Checking a reference never marks a manual task complete.
 
    ```text
    Guide `docs/CONTROLS.md#alternate-logins` · Check `TestAlternateLoginPicker`

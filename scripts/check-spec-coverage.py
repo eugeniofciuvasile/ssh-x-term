@@ -55,7 +55,10 @@ def main():
             guide, test = refs[0]
             if guide not in guides:
                 errors.append(f"{label} has an unknown guide section {guide}")
-            if test not in tests:
+            if test.startswith("manual:"):
+                if test.removeprefix("manual:") not in guides:
+                    errors.append(f"{label} has an unknown manual procedure {test}")
+            elif test not in tests:
                 errors.append(f"{label} has an unknown check {test}")
     if not specs:
         errors.append("No current OpenSpec specifications found")
