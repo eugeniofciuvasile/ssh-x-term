@@ -13,7 +13,10 @@ import (
 
 // certificateSigners pairs user certificates with their existing private
 // key signer. The destination sshd is responsible for trust and principals.
-func certificateSigners(paths, identities []string, local, agent []ssh.Signer) ([]ssh.Signer, error) {
+func certificateSigners(
+	paths, identities []string,
+	local, agent []ssh.Signer,
+) ([]ssh.Signer, error) {
 	explicit := len(paths) > 0
 	if !explicit {
 		for _, path := range identities {

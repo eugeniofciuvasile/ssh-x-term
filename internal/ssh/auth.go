@@ -15,7 +15,7 @@ import (
 	"golang.org/x/crypto/ssh/agent"
 	"golang.org/x/term"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 const keyringService = "ssh-x-term"
@@ -130,7 +130,12 @@ func authMethods(c config.SSHConnection, o *config.SSHOptions) ([]ssh.AuthMethod
 		var certificates []ssh.Signer
 		if len(c.PrivateKey) == 0 {
 			var certErr error
-			certificates, certErr = certificateSigners(o.CertificateFiles, files, signers, available)
+			certificates, certErr = certificateSigners(
+				o.CertificateFiles,
+				files,
+				signers,
+				available,
+			)
 			if certErr != nil {
 				if needsKey != nil {
 					return nil, needsKey

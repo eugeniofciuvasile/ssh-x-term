@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
 // A file mutation captures the target and client before starting the worker.
@@ -58,7 +58,13 @@ func (s *SCPManager) executeRename() (tea.Model, tea.Cmd) {
 		old, dest := filepath.Join(panel.Path, previous), filepath.Join(panel.Path, name)
 		return s.mutate("Rename", func() error { return ssh.RenameLocalFile(old, dest) })
 	}
-	old, dest := path.Join(panel.Path, filepath.ToSlash(previous)), path.Join(panel.Path, filepath.ToSlash(name))
+	old, dest := path.Join(
+		panel.Path,
+		filepath.ToSlash(previous),
+	), path.Join(
+		panel.Path,
+		filepath.ToSlash(name),
+	)
 	client := s.sftpClient
 	return s.mutate("Rename", func() error {
 		if client == nil {
@@ -82,7 +88,10 @@ func (s *SCPManager) handleDeleteConfirmation(msg tea.KeyMsg) (tea.Model, tea.Cm
 		base := s.getActivePanel().Path
 		if s.activePanel == 0 {
 			selected := filepath.Join(base, file.Name)
-			return s.mutate("Delete", func() error { return ssh.DeleteLocalFile(selected, file.IsDir) })
+			return s.mutate(
+				"Delete",
+				func() error { return ssh.DeleteLocalFile(selected, file.IsDir) },
+			)
 		}
 		selected, client := path.Join(base, filepath.ToSlash(file.Name)), s.sftpClient
 		return s.mutate("Delete", func() error {

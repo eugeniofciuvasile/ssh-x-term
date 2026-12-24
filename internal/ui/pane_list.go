@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // Keep the pane reference for live status. Actions use its stable ID.
@@ -69,7 +69,14 @@ func (l *paneList) view(w, h int) string {
 			rows = append(rows, theme.Text("  "+line))
 		}
 	}
-	return theme.Panel(w, h, "Open panes", fmt.Sprintf("%d / %d", l.index+1, len(l.entries)), strings.Join(rows, "\n"), true)
+	return theme.Panel(
+		w,
+		h,
+		"Open panes",
+		fmt.Sprintf("%d / %d", l.index+1, len(l.entries)),
+		strings.Join(rows, "\n"),
+		true,
+	)
 }
 
 func (m *Model) paneListKey(key string) tea.Cmd {
@@ -91,7 +98,10 @@ func (m *Model) paneListKey(key string) tea.Cmd {
 		l.index = min(len(l.entries)-1, l.index+max(1, m.listHeight()-3))
 	case "enter", "s", "J":
 		m.desk.list = nil
-		return m.paneByID(map[string]string{"enter": "pane", "s": "swap", "J": "join"}[key], l.entries[l.index].id)
+		return m.paneByID(
+			map[string]string{"enter": "pane", "s": "swap", "J": "join"}[key],
+			l.entries[l.index].id,
+		)
 	}
 	return nil
 }

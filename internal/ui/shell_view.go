@@ -7,7 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func (m *Model) shellMouse(msg tea.MouseMsg) tea.Cmd {
@@ -22,7 +22,8 @@ func (m *Model) shellMouse(msg tea.MouseMsg) tea.Cmd {
 			return m.paneListKey("down")
 		case tea.MouseButtonLeft:
 			idx := l.start(m.listHeight()) + msg.Y - 3
-			if msg.Action == tea.MouseActionPress && msg.Y >= 3 && msg.Y < m.height-2 && idx < len(l.entries) {
+			if msg.Action == tea.MouseActionPress && msg.Y >= 3 && msg.Y < m.height-2 &&
+				idx < len(l.entries) {
 				l.index = idx
 				return m.paneListKey("enter")
 			}
@@ -39,7 +40,8 @@ func (m *Model) shellMouse(msg tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	tab := m.desk.current()
-	if msg.Y == 0 && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.X >= m.tabOffset() {
+	if msg.Y == 0 && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft &&
+		msg.X >= m.tabOffset() {
 		start, n, width := m.tabStrip()
 		if index := (msg.X - m.tabOffset()) / width; index < n {
 			return m.showTab(start + index)
@@ -50,7 +52,8 @@ func (m *Model) shellMouse(msg tea.MouseMsg) tea.Cmd {
 	for i, p := range tab.panes {
 		r := bounds[i]
 		x, y := msg.X-r.x, msg.Y-r.y-1
-		if y == 0 && x >= 0 && x < r.w && msg.Button == tea.MouseButtonLeft && msg.Action == tea.MouseActionPress {
+		if y == 0 && x >= 0 && x < r.w && msg.Button == tea.MouseButtonLeft &&
+			msg.Action == tea.MouseActionPress {
 			tab.active = i
 			return m.showTab(m.desk.active)
 		}

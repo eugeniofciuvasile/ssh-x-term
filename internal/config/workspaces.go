@@ -48,7 +48,8 @@ func (l Workspace) Validate() error {
 		return errors.New("invalid workspace name or active tab")
 	}
 	for _, t := range l.Tabs {
-		if len(t.Panes) > MaxWorkspacePanes || (t.Grid && t.Stacked) || t.Active < 0 || t.Active >= len(t.Panes) {
+		if len(t.Panes) > MaxWorkspacePanes || (t.Grid && t.Stacked) || t.Active < 0 ||
+			t.Active >= len(t.Panes) {
 			return errors.New("invalid workspace panes")
 		}
 		for _, p := range t.Panes {

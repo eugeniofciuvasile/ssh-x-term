@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func TestNativeAliasResolution(t *testing.T) {
@@ -45,13 +45,25 @@ Host * !relay
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Host != "app.example.org" || c.Username != "reader" || c.Port != 2222 || !c.OneTime || len(c.Options.Jumps) != 1 || c.Options.Jumps[0].Host != "relay" || c.Options.Jumps[0].Port != 22 || !slices.Equal(c.Options.IdentityFiles, []string{"~/.ssh/one", "~/.ssh/two"}) {
+	if c.Host != "app.example.org" || c.Username != "reader" || c.Port != 2222 || !c.OneTime ||
+		len(c.Options.Jumps) != 1 ||
+		c.Options.Jumps[0].Host != "relay" ||
+		c.Options.Jumps[0].Port != 22 ||
+		!slices.Equal(c.Options.IdentityFiles, []string{"~/.ssh/one", "~/.ssh/two"}) {
 		t.Fatalf("incorrect native resolution %+v %+v", c, c.Options)
 	}
 }
 
 func TestInvalidAlias(t *testing.T) {
-	for _, alias := range []string{"", "-v", "*", "!internal", "app other", "ops@server", "app\nother"} {
+	for _, alias := range []string{
+		"",
+		"-v",
+		"*",
+		"!internal",
+		"app other",
+		"ops@server",
+		"app\nother",
+	} {
 		if config.ValidAlias(alias) {
 			t.Errorf("accepted %q", alias)
 		}
@@ -81,7 +93,12 @@ func TestNativeHostTrust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := check.verify(host, remote, key); err == nil || !strings.Contains(err.Error(), ssh.FingerprintSHA256(key)) {
+	if err := check.verify(
+		host,
+		remote,
+		key,
+	); err == nil ||
+		!strings.Contains(err.Error(), ssh.FingerprintSHA256(key)) {
 		t.Fatalf("missing first use diagnostic: %v", err)
 	}
 	if err := os.Mkdir(filepath.Dir(path), 0700); err != nil {
@@ -98,7 +115,12 @@ func TestNativeHostTrust(t *testing.T) {
 	if err := check.verify(host, remote, key); err != nil {
 		t.Fatal(err)
 	}
-	if err := check.verify(host, remote, makeKey()); err == nil || !strings.Contains(err.Error(), "changed") {
+	if err := check.verify(
+		host,
+		remote,
+		makeKey(),
+	); err == nil ||
+		!strings.Contains(err.Error(), "changed") {
 		t.Fatalf("mismatch: %v", err)
 	}
 	if err := os.WriteFile(path, []byte("@revoked "+line), 0600); err != nil {

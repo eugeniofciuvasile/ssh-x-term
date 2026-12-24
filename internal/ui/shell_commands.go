@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // The command line recognizes only workspace operations. It never evaluates
@@ -34,7 +34,8 @@ func (m *Model) commandKey(k tea.KeyMsg) tea.Cmd {
 		return m.runShellCommand(line)
 	case tea.KeySpace, tea.KeyRunes:
 		text := k.String()
-		if len(s.command)+len(text) <= 60 && strings.IndexFunc(text, func(r rune) bool { return r < 32 || r > 126 }) < 0 {
+		if len(s.command)+len(text) <= 60 &&
+			strings.IndexFunc(text, func(r rune) bool { return r < 32 || r > 126 }) < 0 {
 			s.command += text
 		}
 	}
@@ -42,10 +43,31 @@ func (m *Model) commandKey(k tea.KeyMsg) tea.Cmd {
 }
 
 var commandActions = map[string]string{
-	"vsp": "v", "vs": "v", "vsplit": "v", "sp": "s", "split": "s", "tabnew": "t", "tabe": "t", "replace": "r",
-	"tabnext": "]", "tn": "]", "tabn": "]", "tabprevious": "[", "tp": "[", "tabp": "[", "detach": "d",
-	"grid": "=", "rows": "-", "columns": "|", "zoom": "z", "close": "x", "q": "x",
-	"hosts": "h", "help": "?", "tiles": "m", "workspaces": "w",
+	"vsp":         "v",
+	"vs":          "v",
+	"vsplit":      "v",
+	"sp":          "s",
+	"split":       "s",
+	"tabnew":      "t",
+	"tabe":        "t",
+	"replace":     "r",
+	"tabnext":     "]",
+	"tn":          "]",
+	"tabn":        "]",
+	"tabprevious": "[",
+	"tp":          "[",
+	"tabp":        "[",
+	"detach":      "d",
+	"grid":        "=",
+	"rows":        "-",
+	"columns":     "|",
+	"zoom":        "z",
+	"close":       "x",
+	"q":           "x",
+	"hosts":       "h",
+	"help":        "?",
+	"tiles":       "m",
+	"workspaces":  "w",
 }
 
 func (m *Model) runShellCommand(line string) tea.Cmd {
@@ -129,7 +151,10 @@ func (m *Model) tileHelpRows() []string {
 	line(":tab N", "Select tab N")
 	line(":tabmove N", "Reorder current tab")
 	line(":ls", "List panes and IDs")
-	line(":tabnew  :vsplit  :split  :replace  :close", ":columns  :rows  :grid  :zoom  :detach  :hosts")
+	line(
+		":tabnew  :vsplit  :split  :replace  :close",
+		":columns  :rows  :grid  :zoom  :detach  :hosts",
+	)
 	return rows
 }
 
@@ -141,5 +166,12 @@ func (m *Model) tileHelpView() string {
 	w, h := m.width, m.listHeight()
 	rows := m.tileHelpRows()
 	start := min(m.desk.helpOffset, max(0, len(rows)-max(1, h-2)))
-	return theme.Panel(w, h, "Workspace commands", fmt.Sprintf("%d / %d", start+1, len(rows)), strings.Join(rows[start:], "\n"), true)
+	return theme.Panel(
+		w,
+		h,
+		"Workspace commands",
+		fmt.Sprintf("%d / %d", start+1, len(rows)),
+		strings.Join(rows[start:], "\n"),
+		true,
+	)
 }

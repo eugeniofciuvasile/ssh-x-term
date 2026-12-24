@@ -14,7 +14,17 @@ func TestPanelGlyphWidths(t *testing.T) {
 	defer func() { glyphs = old }()
 	for _, mode := range []string{"safe", "plain"} {
 		glyphs = mode
-		for _, label := range []string{"☁️  Cloud", "⚙️  Tool", "🛡️  Shield", "👨‍💻  App", "🇨🇭  Test", "👩🏿‍💻  Dev", "東京", "e\u0301", "\x1b[31mred\x1b[0m"} {
+		for _, label := range []string{
+			"☁️  Cloud",
+			"⚙️  Tool",
+			"🛡️  Shield",
+			"👨‍💻  App",
+			"🇨🇭  Test",
+			"👩🏿‍💻  Dev",
+			"東京",
+			"e\u0301",
+			"\x1b[31mred\x1b[0m",
+		} {
 			s := Label(label)
 			if strings.ContainsAny(s, "\ufe0f\u200d\x1b") {
 				t.Fatalf("unsafe cluster %q", s)

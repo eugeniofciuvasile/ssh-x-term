@@ -9,39 +9,39 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// SSHOutputMsg contains output from the SSH session
+// SSHOutputMsg contains output from the SSH session.
 type SSHOutputMsg struct {
 	Data []byte
 }
 
-// SSHErrorMsg contains an error from the SSH session
+// SSHErrorMsg contains an error from the SSH session.
 type SSHErrorMsg struct {
 	Err error
 }
 
-// SSHPassphraseRequiredMsg indicates that a passphrase is needed
+// SSHPassphraseRequiredMsg indicates that a passphrase is needed.
 type SSHPassphraseRequiredMsg struct {
 	Connection config.SSHConnection
 	KeyFile    string
 }
 
-// SSHPasswordRequiredMsg indicates that a password is needed (not found in keyring)
+// SSHPasswordRequiredMsg indicates that a password is needed (not found in keyring).
 type SSHPasswordRequiredMsg struct {
 	Connection config.SSHConnection
 }
 
-// SSHSessionMsg is a message containing an SSH session
+// SSHSessionMsg is a message containing an SSH session.
 type SSHSessionMsg struct {
 	Session *ssh.BubbleTeaSession
 	Error   error
 }
 
-// TerminalComponent represents a terminal component for SSH sessions
+// TerminalComponent represents a terminal component for SSH sessions.
 type TerminalComponent struct {
 	cancelConnect  context.CancelFunc
 	connection     config.SSHConnection
@@ -59,7 +59,7 @@ type TerminalComponent struct {
 	prefix         bool
 }
 
-// NewTerminalComponent creates a new terminal component
+// NewTerminalComponent creates a new terminal component.
 func NewTerminalComponent(conn config.SSHConnection) *TerminalComponent {
 	return &TerminalComponent{
 		connection: conn,
@@ -68,14 +68,14 @@ func NewTerminalComponent(conn config.SSHConnection) *TerminalComponent {
 	}
 }
 
-// Init initializes the component
+// Init waits for the first resize event before opening the SSH session.
 func (t *TerminalComponent) Init() tea.Cmd {
 	// Don't start session yet if we don't have dimensions
 	// Wait for WindowSizeMsg to arrive first
 	return nil
 }
 
-// Update handles component updates
+// Update applies shell events and routes input to the active terminal.
 func (t *TerminalComponent) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -104,7 +104,12 @@ func (t *TerminalComponent) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		t.vterm = NewVTerminal(t.width, t.contentHeight())
 		t.resizeTerminal()
-		t.connection = config.SSHConnection{Name: t.connection.Name, Host: t.connection.Host, Port: t.connection.Port, Username: t.connection.Username}
+		t.connection = config.SSHConnection{
+			Name:     t.connection.Name,
+			Host:     t.connection.Host,
+			Port:     t.connection.Port,
+			Username: t.connection.Username,
+		}
 		return t, t.listenForSSHOutput()
 
 	case SSHPassphraseRequiredMsg:
@@ -143,7 +148,9 @@ func (t *TerminalComponent) View() string {
 	if t.finished {
 		return ""
 	}
-	endpoint := theme.Label(fmt.Sprintf("%s@%s · %d", t.connection.Username, t.connection.Host, t.connection.Port))
+	endpoint := theme.Label(
+		fmt.Sprintf("%s@%s · %d", t.connection.Username, t.connection.Host, t.connection.Port),
+	)
 	if t.loading {
 		return theme.Card(t.width, t.height, "Connecting", endpoint)
 	}
@@ -153,7 +160,13 @@ func (t *TerminalComponent) View() string {
 				theme.Text(theme.Label(change.Endpoint()))+"\n\n"+
 					theme.Accent("r  Review host key")+"\n"+theme.Muted("Esc  Close pane"))
 		}
-		return theme.Card(t.width, t.height, "SSH   /   "+endpoint, terminalErrorStyle.Width(max(4, min(t.width-6, 64))).Render(theme.Label(t.error.Error())))
+		return theme.Card(
+			t.width,
+			t.height,
+			"SSH   /   "+endpoint,
+			terminalErrorStyle.Width(max(4, min(t.width-6, 64))).
+				Render(theme.Label(t.error.Error())),
+		)
 	}
 	state := theme.Ink(theme.P.Good).Render("● Connected ")
 	if t.sessionClosed {
@@ -169,7 +182,6 @@ func (t *TerminalComponent) View() string {
 	return theme.Paint(theme.Chrome(header)) + "\n" + content
 }
 
-// Utility: Calculate content height
 func (t *TerminalComponent) contentHeight() int {
 	// Terminal now receives the content area size directly from the main view
 	// We only need to subtract the terminal's header (1 line)
@@ -177,7 +189,6 @@ func (t *TerminalComponent) contentHeight() int {
 	return t.height - 1
 }
 
-// Utility: Resize terminal components dynamically
 func (t *TerminalComponent) resizeTerminal() {
 	contentHeight := t.contentHeight()
 	if t.vterm != nil {
@@ -188,7 +199,6 @@ func (t *TerminalComponent) resizeTerminal() {
 	}
 }
 
-// Utility: Handle session start
 func (t *TerminalComponent) startSession(conn config.SSHConnection, width, height int) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.cancelConnect = cancel
@@ -222,7 +232,6 @@ func (t *TerminalComponent) startSession(conn config.SSHConnection, width, heigh
 	}
 }
 
-// Utility: Continuously listen for SSH output
 func (t *TerminalComponent) listenForSSHOutput() tea.Cmd {
 	return func() tea.Msg {
 		buf := make([]byte, 32*1024)
@@ -237,7 +246,6 @@ func (t *TerminalComponent) listenForSSHOutput() tea.Cmd {
 	}
 }
 
-// Utility: Write data to virtual terminal
 func (t *TerminalComponent) writeToVTerminal(data []byte) {
 	t.vterm.Write(data)
 	if !t.vterm.IsScrolledBack() {
@@ -245,7 +253,6 @@ func (t *TerminalComponent) writeToVTerminal(data []byte) {
 	}
 }
 
-// Utility: Handle session errors
 func (t *TerminalComponent) handleSessionError(err error) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
@@ -256,7 +263,7 @@ func (t *TerminalComponent) handleSessionError(err error) {
 	}
 }
 
-// IsFinished returns whether the terminal session is finished
+// IsFinished returns whether the terminal session is finished.
 func (t *TerminalComponent) IsFinished() bool {
 	return t.finished
 }
@@ -269,24 +276,29 @@ func (t *TerminalComponent) HostKeyChange() *ssh.HostKeyChange {
 }
 
 // ResolveHostKey retires the reviewed failure. A retry gets a new pane generation.
-func (t *TerminalComponent) ResolveHostKey(change *ssh.HostKeyChange, retry bool) *TerminalComponent {
+func (t *TerminalComponent) ResolveHostKey(
+	change *ssh.HostKeyChange,
+	retry bool,
+) *TerminalComponent {
 	if change == nil || t.HostKeyChange() != change || t.finished {
 		return nil
 	}
 	if !retry {
-		t.error = errors.New("Host key updated. Press Esc to close this pane and reconnect from Hosts.")
+		t.error = errors.New(
+			"host key updated. Press Esc to close this pane and reconnect from Hosts",
+		)
 		return nil
 	}
 	t.Close()
 	return NewTerminalComponent(t.connection)
 }
 
-// IsSessionClosed returns whether the SSH session is closed
+// IsSessionClosed returns whether the SSH session is closed.
 func (t *TerminalComponent) IsSessionClosed() bool {
 	return t.sessionClosed || t.error != nil
 }
 
-// IsScrolledBack returns whether the terminal is scrolled back in history
+// IsScrolledBack returns whether the terminal is scrolled back in history.
 func (t *TerminalComponent) IsScrolledBack() bool {
 	if t.vterm != nil {
 		return t.vterm.IsScrolledBack()
@@ -294,7 +306,7 @@ func (t *TerminalComponent) IsScrolledBack() bool {
 	return false
 }
 
-// GetWidth returns the terminal width
+// GetWidth returns the terminal width.
 func (t *TerminalComponent) GetWidth() int {
 	return t.width
 }

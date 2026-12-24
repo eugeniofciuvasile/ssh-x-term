@@ -7,7 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func TestAlternatePrefixAndLiteralHostKey(t *testing.T) {

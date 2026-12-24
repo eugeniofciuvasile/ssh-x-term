@@ -7,8 +7,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type layoutMenu struct {
@@ -63,7 +63,10 @@ func (m *Model) resolveLayout(l config.Workspace) ([]*shellTab, error) {
 		for _, ref := range saved.Panes {
 			c, ok := profiles[ref]
 			if !ok {
-				return nil, fmt.Errorf("missing %s profile · load its source before restoring", ref.Source)
+				return nil, fmt.Errorf(
+					"missing %s profile · load its source before restoring",
+					ref.Source,
+				)
 			}
 			if c.Options != nil && len(c.Options.Blocked) > 0 {
 				return nil, fmt.Errorf("%s is blocked by SSH settings", c.Name)
@@ -167,7 +170,14 @@ func (m *Model) layoutKey(k tea.KeyMsg) tea.Cmd {
 func (m *Model) layoutView() string {
 	menu := m.layouts
 	if menu.input != nil {
-		return theme.Card(m.width, m.listHeight(), "Save current workspace", "\n"+menu.input.View()+"\n\n"+theme.Muted("Only profile IDs, splits and focus are saved."))
+		return theme.Card(
+			m.width,
+			m.listHeight(),
+			"Save current workspace",
+			"\n"+menu.input.View()+"\n\n"+theme.Muted(
+				"Only profile IDs, splits and focus are saved.",
+			),
+		)
 	}
 	w, h := m.width, m.listHeight()
 	rows := []string{theme.Muted("  Saved layouts · n saves the current tabs"), ""}
@@ -180,7 +190,19 @@ func (m *Model) layoutView() string {
 		for _, t := range l.Tabs {
 			n += len(t.Panes)
 		}
-		line := theme.Between(theme.Label(l.Name), theme.CountLabel(len(l.Tabs), "tab", "tabs")+"   "+theme.CountLabel(n, "shell", "shells")+"  ", w-5)
+		line := theme.Between(
+			theme.Label(l.Name),
+			theme.CountLabel(
+				len(l.Tabs),
+				"tab",
+				"tabs",
+			)+"   "+theme.CountLabel(
+				n,
+				"shell",
+				"shells",
+			)+"  ",
+			w-5,
+		)
 		if i == menu.index {
 			line = theme.Selection("› "+line, w-2)
 		} else {
@@ -192,10 +214,18 @@ func (m *Model) layoutView() string {
 		rows = append(rows, "  No saved workspaces yet.")
 	}
 	if menu.confirm == "delete" {
-		rows = append(rows, "", theme.Ink(theme.P.Error).Render("Delete this saved layout?  y / Esc"))
+		rows = append(
+			rows,
+			"",
+			theme.Ink(theme.P.Error).Render("Delete this saved layout?  y / Esc"),
+		)
 	}
 	if menu.confirm == "restore" {
-		rows = append(rows, "", theme.Accent(" Open fresh shells alongside existing tabs?  y / Esc"))
+		rows = append(
+			rows,
+			"",
+			theme.Accent(" Open fresh shells alongside existing tabs?  y / Esc"),
+		)
 		tabs, err := m.resolveLayout(items[menu.index])
 		if err != nil {
 			rows = append(rows, theme.Muted(" "+err.Error()))

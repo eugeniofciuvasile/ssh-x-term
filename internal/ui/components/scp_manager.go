@@ -7,12 +7,12 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// Panel represents either local or remote file panel
+// Panel represents either local or remote file panel.
 type Panel struct {
 	Path        string
 	Files       []ssh.FileInfo
@@ -46,9 +46,10 @@ type (
 	}
 )
 
-// InputMode represents the current input mode
+// InputMode represents the current input mode.
 type InputMode int
 
+// Input modes route keys to the file panes or a pending file operation.
 const (
 	ModeNormal InputMode = iota
 	ModeSearch
@@ -218,7 +219,7 @@ func (s *SCPManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // ConnectionError preserves the typed handshake error when opening Files fails.
 func (s *SCPManager) ConnectionError() error { return s.connectErr }
 
-// IsFinished returns whether the component is finished
+// IsFinished returns whether the component is finished.
 func (s *SCPManager) IsFinished() bool {
 	return s.finished
 }

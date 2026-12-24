@@ -3,8 +3,8 @@ package cli
 import (
 	"fmt"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
 // ConnectDirect opens an interactive native shell for the selected profile.

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Render returns the visible terminal content as a string
+// Render returns the visible terminal content as a string.
 func (vt *VTerminal) Render() string {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()
@@ -18,7 +18,9 @@ func (vt *VTerminal) Render() string {
 	endLine := vt.height
 
 	// Determine if we should show the cursor (only when not scrolled back)
-	showCursor := vt.scrollOffset == 0 && vt.cursorY >= 0 && vt.cursorY < vt.height && vt.cursorX >= 0 && vt.cursorX < vt.width
+	showCursor := vt.scrollOffset == 0 && vt.cursorY >= 0 && vt.cursorY < vt.height &&
+		vt.cursorX >= 0 &&
+		vt.cursorX < vt.width
 
 	// If scrolled back, show scrollback content
 	if vt.scrollOffset > 0 {
@@ -72,7 +74,13 @@ func (vt *VTerminal) Render() string {
 }
 
 // renderLine renders a single line with color attributes and selection highlighting
-func (vt *VTerminal) renderLine(buf *bytes.Buffer, line []cell, showCursor bool, cursorX int, lineY int) {
+func (vt *VTerminal) renderLine(
+	buf *bytes.Buffer,
+	line []cell,
+	showCursor bool,
+	cursorX int,
+	lineY int,
+) {
 	var currentAttrs cellAttrs
 	currentAttrs.fgColor = -1
 	currentAttrs.bgColor = -1
@@ -210,7 +218,8 @@ func (vt *VTerminal) renderLine(buf *bytes.Buffer, line []cell, showCursor bool,
 	}
 
 	// Reset attributes at end of line
-	if currentAttrs.fgColor != -1 || currentAttrs.bgColor != -1 || currentAttrs.bold || currentAttrs.reverse {
+	if currentAttrs.fgColor != -1 || currentAttrs.bgColor != -1 || currentAttrs.bold ||
+		currentAttrs.reverse {
 		buf.WriteString("\x1B[0m")
 	}
 }

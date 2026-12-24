@@ -3,8 +3,8 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 // A setup opened from Settings or Hosts is independent of the authentication
@@ -29,7 +29,11 @@ func (m *Model) configureVault(connect bool) {
 	m.connectAfterSetup = connect
 	m.bitwardenLoginForm = nil
 	m.bitwardenUnlockForm = nil
-	m.bitwardenForm = components.NewBitwardenConfigForm(account, profile.Account.External(), connect)
+	m.bitwardenForm = components.NewBitwardenConfigForm(
+		account,
+		profile.Account.External(),
+		connect,
+	)
 	m.bitwardenForm.SetSize(m.width, m.listHeight())
 	m.state = StateBitwardenConfig
 }

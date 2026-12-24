@@ -5,8 +5,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) getActiveComponent() tea.Model {
@@ -54,7 +54,13 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 		}
 		if m.bitwardenLoginForm.IsSubmitted() {
 			m.loading = true
-			return m.vaultRequest(loginBitwardenCmd(m.bitwardenManager, m.bitwardenLoginForm.Password(), m.bitwardenLoginForm.OTP()))
+			return m.vaultRequest(
+				loginBitwardenCmd(
+					m.bitwardenManager,
+					m.bitwardenLoginForm.Password(),
+					m.bitwardenLoginForm.OTP(),
+				),
+			)
 		}
 		return nil
 
@@ -67,7 +73,9 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 		}
 		if m.bitwardenUnlockForm.IsSubmitted() {
 			m.loading = true
-			return m.vaultRequest(unlockBitwardenCmd(m.bitwardenManager, m.bitwardenUnlockForm.Password()))
+			return m.vaultRequest(
+				unlockBitwardenCmd(m.bitwardenManager, m.bitwardenUnlockForm.Password()),
+			)
 		}
 		return nil
 
@@ -85,7 +93,9 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 			m.loading = true
 			m.bitwardenManager.SetSelectedCollection(collection)
 			m.storageBackend = m.bitwardenManager
-			return m.vaultRequest(loadBitwardenConnectionsByCollectionCmd(m.bitwardenManager, collection.ID))
+			return m.vaultRequest(
+				loadBitwardenConnectionsByCollectionCmd(m.bitwardenManager, collection.ID),
+			)
 		}
 
 	case StateConnectionList:
@@ -169,13 +179,12 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 				}
 				_, sizeCmd := m.scpManager.Update(sizeMsg)
 				return tea.Batch(initCmd, sizeCmd)
-			} else {
-				p := m.desk.focused()
-				p.term = components.NewTerminalComponent(updatedConn)
-				p.auth = nil
-				p.width, p.height = 0, 0
-				return m.showTab(m.desk.active)
 			}
+			p := m.desk.focused()
+			p.term = components.NewTerminalComponent(updatedConn)
+			p.auth = nil
+			p.width, p.height = 0, 0
+			return m.showTab(m.desk.active)
 		}
 	case StateTunnelGraph:
 		m.tunnelGraph = model.(*components.TunnelGraphView)
@@ -205,7 +214,10 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 			} else {
 				conn.Tunnels = append(conn.Tunnels, tun)
 			}
-			idx := slices.IndexFunc(conn.Tunnels, func(t config.TunnelConfig) bool { return t.ID == tun.ID })
+			idx := slices.IndexFunc(
+				conn.Tunnels,
+				func(t config.TunnelConfig) bool { return t.ID == tun.ID },
+			)
 			m.tunnelForm = nil
 			m.state = StateTunnelManager
 			return m.saveTunnels(conn, idx, "")

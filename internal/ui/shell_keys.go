@@ -11,7 +11,8 @@ func (m *Model) shellKey(k tea.KeyMsg) tea.Cmd {
 	if m.desk.managing() {
 		return m.tileKey(k)
 	}
-	if !k.Paste && k.Type != tea.KeyRunes && k.Type != tea.KeyCtrlCloseBracket && strings.EqualFold(k.String(), m.shellPrefixLabel()) {
+	if !k.Paste && k.Type != tea.KeyRunes && k.Type != tea.KeyCtrlCloseBracket &&
+		strings.EqualFold(k.String(), m.shellPrefixLabel()) {
 		if p.term.PrefixActive() {
 			p.term.ClearPrefix()
 			return p.send(k) // Double the alternate prefix to send it to the remote application.
@@ -27,7 +28,10 @@ func (m *Model) shellKey(k tea.KeyMsg) tea.Cmd {
 			if change := p.term.HostKeyChange(); change != nil {
 				m.reviewHostKey(change, p.term)
 			} else {
-				m.problem("SSH", "No host key update is available for this error. Open History for details.")
+				m.problem(
+					"SSH",
+					"No host key update is available for this error. Open History for details.",
+				)
 			}
 			return nil
 		}
@@ -42,7 +46,10 @@ func (m *Model) shellKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		// Adjacent keystrokes may arrive as a single rune event in tmux.
-		if text := string(k.Runes); k.Type == tea.KeyRunes && len(k.Runes) > 1 && strings.HasPrefix(text, m.keyLabel(shellKeys, ":")) {
+		if text := string(
+			k.Runes,
+		); k.Type == tea.KeyRunes && len(k.Runes) > 1 &&
+			strings.HasPrefix(text, m.keyLabel(shellKeys, ":")) {
 			m.desk.command = ":"
 			k.Runes = k.Runes[1:]
 			return m.commandKey(k)
@@ -200,7 +207,10 @@ func (m *Model) tileKey(k tea.KeyMsg) tea.Cmd {
 	case "H", "J", "K", "L":
 		return m.moveFocus(strings.ToLower(key), true)
 	case "left", "down", "up", "right":
-		return m.moveFocus(map[string]string{"left": "h", "down": "j", "up": "k", "right": "l"}[key], false)
+		return m.moveFocus(
+			map[string]string{"left": "h", "down": "j", "up": "k", "right": "l"}[key],
+			false,
+		)
 	case "x":
 		// Destructive actions require the explicit prefix or :close.
 		m.problem("Tiles", "Use :close to disconnect the focused pane")

@@ -131,7 +131,7 @@ func (m *SSHConfigManager) Load() error {
 
 func cloneConnection(c SSHConnection) SSHConnection {
 	c.Tunnels = slices.Clone(c.Tunnels)
-	c.CollectionIds = slices.Clone(c.CollectionIds)
+	c.CollectionIDs = slices.Clone(c.CollectionIDs)
 	return c
 }
 
@@ -180,7 +180,8 @@ func (m *SSHConfigManager) AddConnection(c SSHConnection) error {
 	if c.ID == "" {
 		c.ID = "sxt-" + rand.Text()
 	}
-	if _, used := m.state.Overrides[c.ID]; used || slices.ContainsFunc(m.connections, func(v SSHConnection) bool { return v.ID == c.ID }) {
+	if _, used := m.state.Overrides[c.ID]; used ||
+		slices.ContainsFunc(m.connections, func(v SSHConnection) bool { return v.ID == c.ID }) {
 		return fmt.Errorf("connection ID %q already exists", c.ID)
 	}
 	c.Imported, c.Options = false, nil
@@ -207,8 +208,11 @@ func (m *SSHConfigManager) EditConnection(c SSHConnection) error {
 		}
 		if old.Imported {
 			if old.Host != c.Host || old.HostPattern != c.HostPattern || old.Port != c.Port ||
-				old.Username != c.Username || old.UsePassword != c.UsePassword || old.KeyFile != c.KeyFile {
-				return errors.New("imported endpoint is read-only, edit the source or add a new local profile")
+				old.Username != c.Username || old.UsePassword != c.UsePassword ||
+				old.KeyFile != c.KeyFile {
+				return errors.New(
+					"imported endpoint is read-only, edit the source or add a new local profile",
+				)
 			}
 			o := overrides[c.ID]
 			o.Favorite = c.Favorite
@@ -293,7 +297,7 @@ func (m *SSHConfigManager) SaveOrder(ranked []SSHConnection) error {
 	return m.commit(next, overrides, SSHConnection{})
 }
 
-// DeleteConnection hides an imported profile or removes an SXT-owned profile and its keyring entries.
+// DeleteConnection hides an import or deletes a local profile and its keyring entries.
 func (m *SSHConfigManager) DeleteConnection(id string) error {
 	if err := m.ensureLoaded(); err != nil {
 		return err
@@ -312,7 +316,11 @@ func (m *SSHConfigManager) DeleteConnection(id string) error {
 		}
 		if !c.Imported {
 			for _, k := range []string{id, "sudo:" + id, "passphrase:" + id} {
-				if err := keyring.Delete(keyringService, k); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+				if err := keyring.Delete(
+					keyringService,
+					k,
+				); err != nil &&
+					!errors.Is(err, keyring.ErrNotFound) {
 					return fmt.Errorf("profile removed but keyring cleanup failed: %w", err)
 				}
 			}

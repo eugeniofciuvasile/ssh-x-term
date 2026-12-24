@@ -78,7 +78,12 @@ func (b *BitwardenManager) runBW(input []byte, env []string, args ...string) ([]
 		cmd.Env = slices.DeleteFunc(cmd.Env, func(entry string) bool {
 			name, _, _ := strings.Cut(entry, "=")
 			switch strings.ToUpper(name) {
-			case "BW_SESSION", "BW_CLIENTID", "BW_CLIENTSECRET", "BW_PASSWORD", "SXT_BW_PASSWORD", "BITWARDENCLI_APPDATA_DIR":
+			case "BW_SESSION",
+				"BW_CLIENTID",
+				"BW_CLIENTSECRET",
+				"BW_PASSWORD",
+				"SXT_BW_PASSWORD",
+				"BITWARDENCLI_APPDATA_DIR":
 				return true
 			}
 			return false
@@ -133,7 +138,11 @@ func (b *BitwardenManager) Login(password, otp string) error {
 }
 
 // Unlock creates an in-memory CLI session for an already signed-in account.
-func (b *BitwardenManager) Unlock(password string) error { return b.authenticate(password, "unlock") }
+func (b *BitwardenManager) Unlock(
+	password string,
+) error {
+	return b.authenticate(password, "unlock")
+}
 
 // SessionKey returns the current secret for authenticated CLI operations.
 func (b *BitwardenManager) SessionKey() (string, error) {
@@ -164,7 +173,8 @@ func (b *BitwardenManager) Status() (loggedIn, unlocked bool, err error) {
 		b.identity = BitwardenConfig{ServerURL: status.ServerURL, Email: status.UserEmail}
 	} else if status.Status == "locked" || status.Status == "unlocked" {
 		actual, err := BitwardenAccount(status.ServerURL, status.UserEmail)
-		if err != nil || actual.ServerURL != b.cfg.ServerURL || !strings.EqualFold(actual.Email, b.cfg.Email) {
+		if err != nil || actual.ServerURL != b.cfg.ServerURL ||
+			!strings.EqualFold(actual.Email, b.cfg.Email) {
 			return false, false, ErrVaultIdentity
 		}
 	}

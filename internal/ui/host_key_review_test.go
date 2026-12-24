@@ -17,8 +17,8 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func testServerKeys(t *testing.T) (ssh.Signer, ssh.Signer) {
@@ -77,7 +77,12 @@ func TestReviewNewAlgorithmForHashedHost(t *testing.T) {
 	}
 	m.Update(runeKey("r"))
 	view := m.View()
-	for _, label := range []string{"Add and retry", ed.PublicKey().Type(), ec.PublicKey().Type(), "keep the saved key"} {
+	for _, label := range []string{
+		"Add and retry",
+		ed.PublicKey().Type(),
+		ec.PublicKey().Type(),
+		"keep the saved key",
+	} {
 		if !strings.Contains(view, label) {
 			t.Fatalf("missing %s in %s", label, view)
 		}
@@ -128,7 +133,9 @@ func rotatedEndpoint(t *testing.T) (config.SSHConnection, string, []byte, []byte
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := []byte(knownhosts.Line([]string{net.JoinHostPort(c.Host, strconv.Itoa(c.Port))}, key) + "\n")
+	old := []byte(
+		knownhosts.Line([]string{net.JoinHostPort(c.Host, strconv.Itoa(c.Port))}, key) + "\n",
+	)
 	if err := os.WriteFile(path, old, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +154,8 @@ func TestReviewAndRetryChangedHostKey(t *testing.T) {
 		t.Fatal(m.View())
 	}
 	m.Update(runeKey("r"))
-	if !strings.Contains(m.View(), change.Saved()) || !strings.Contains(m.View(), change.Presented()) {
+	if !strings.Contains(m.View(), change.Saved()) ||
+		!strings.Contains(m.View(), change.Presented()) {
 		t.Fatal(m.View())
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -219,7 +227,8 @@ func TestReviewFileHostKeyFromInbox(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Paste: true, Runes: []rune(r.change.Presented())})
 	_, save := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m.Update(runCommand(t, save))
-	if m.alerts.open || m.state != StateConnectionList || m.scpManager != nil || len(m.desk.tabs) != 0 {
+	if m.alerts.open || m.state != StateConnectionList || m.scpManager != nil ||
+		len(m.desk.tabs) != 0 {
 		t.Fatal("inbox opened a connection")
 	}
 	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, trusted) {

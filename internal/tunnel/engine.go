@@ -14,24 +14,25 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	sshclient "github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	sshclient "github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
-// TunnelStatus represents current operational state
-type TunnelStatus string
+// Status represents current operational state.
+type Status string
 
+// Tunnel states track a listener from startup through shutdown or failure.
 const (
-	StatusStarting TunnelStatus = "starting"
-	StatusStopped  TunnelStatus = "stopped"
-	StatusActive   TunnelStatus = "active"
-	StatusError    TunnelStatus = "error"
+	StatusStarting Status = "starting"
+	StatusStopped  Status = "stopped"
+	StatusActive   Status = "active"
+	StatusError    Status = "error"
 )
 
-// RuntimeInfo contains real-time status and traffic statistics of a tunnel
+// RuntimeInfo contains real-time status and traffic statistics of a tunnel.
 type RuntimeInfo struct {
 	Config      config.TunnelConfig
-	Status      TunnelStatus
+	Status      Status
 	ActiveConns int64
 	BytesIn     int64
 	BytesOut    int64
@@ -39,15 +40,16 @@ type RuntimeInfo struct {
 	LastError   string
 }
 
-// DataDirection indicates the direction of traffic flow
+// DataDirection indicates the direction of traffic flow.
 type DataDirection string
 
+// Traffic directions are relative to the machine running SXT.
 const (
 	DirLocalToRemote DataDirection = "LOCAL -> REMOTE"
 	DirRemoteToLocal DataDirection = "REMOTE -> LOCAL"
 )
 
-// TrafficPacket stores a captured live packet sample for inspection
+// TrafficPacket stores a captured live packet sample for inspection.
 type TrafficPacket struct {
 	Timestamp time.Time
 	Direction DataDirection
@@ -58,7 +60,7 @@ type TrafficPacket struct {
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
 	config      config.TunnelConfig
-	status      TunnelStatus
+	status      Status
 	sshClient   *sshclient.Client
 	listener    net.Listener
 	cancel      context.CancelFunc
@@ -73,7 +75,7 @@ type activeTunnel struct {
 	mu          sync.RWMutex
 }
 
-// Engine manages the lifecycle of all SSH tunnels
+// Engine manages the lifecycle of all SSH tunnels.
 type Engine struct {
 	tunnels map[string]*activeTunnel
 	mu      sync.RWMutex
@@ -82,7 +84,7 @@ type Engine struct {
 var globalEngine *Engine
 var once sync.Once
 
-// GetEngine returns the singleton tunnel engine
+// GetEngine returns the singleton tunnel engine.
 func GetEngine() *Engine {
 	once.Do(func() {
 		globalEngine = &Engine{
@@ -92,7 +94,7 @@ func GetEngine() *Engine {
 	return globalEngine
 }
 
-// StartTunnel starts forwarding for the given tunnel config
+// StartTunnel starts forwarding for the given tunnel config.
 func (e *Engine) StartTunnel(connConfig config.SSHConnection, tun config.TunnelConfig) error {
 	// Reserve the ID before any network work. The UI can keep reading
 	// snapshots while authentication and listener setup are in progress.
@@ -123,7 +125,8 @@ func (e *Engine) StartTunnel(connConfig config.SSHConnection, tun config.TunnelC
 		bind = "127.0.0.1"
 	}
 	addr := net.JoinHostPort(bind, strconv.Itoa(tun.BindPort))
-	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote && tun.Type != config.TunnelTypeDynamic {
+	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote &&
+		tun.Type != config.TunnelTypeDynamic {
 		return fail(errors.New("unknown tunnel type"))
 	}
 	if tun.Type != config.TunnelTypeRemote {
@@ -185,7 +188,7 @@ func (e *Engine) StartTunnel(connConfig config.SSHConnection, tun config.TunnelC
 	return nil
 }
 
-// StopTunnel terminates an active tunnel
+// StopTunnel terminates an active tunnel.
 func (e *Engine) StopTunnel(tunnelID string) error {
 	e.mu.Lock()
 	at := e.tunnels[tunnelID]
@@ -211,8 +214,11 @@ func (at *activeTunnel) stop() {
 	}
 }
 
-// ToggleTunnel toggles a tunnel on/off
-func (e *Engine) ToggleTunnel(connConfig config.SSHConnection, tun config.TunnelConfig) (bool, error) {
+// ToggleTunnel toggles a tunnel on/off.
+func (e *Engine) ToggleTunnel(
+	connConfig config.SSHConnection,
+	tun config.TunnelConfig,
+) (bool, error) {
 	info := e.GetRuntimeInfo(tun.ID)
 	if info.Status == StatusActive || info.Status == StatusStarting {
 		err := e.StopTunnel(tun.ID)
@@ -222,7 +228,7 @@ func (e *Engine) ToggleTunnel(connConfig config.SSHConnection, tun config.Tunnel
 	return err == nil, err
 }
 
-// GetRuntimeInfo retrieves status and metrics for a given tunnel
+// GetRuntimeInfo retrieves status and metrics for a given tunnel.
 func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
@@ -248,7 +254,7 @@ func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 	}
 }
 
-// ListAllRuntimes returns runtime info for all tracked tunnels
+// ListAllRuntimes returns runtime info for all tracked tunnels.
 func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
@@ -270,7 +276,7 @@ func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 	return res
 }
 
-// StopAll terminates all active tunnels
+// StopAll terminates all active tunnels.
 func (e *Engine) StopAll() {
 	e.mu.Lock()
 	running := e.tunnels
@@ -350,7 +356,12 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 
 			localConn, err := net.Dial("tcp", targetAddr)
 			if err != nil {
-				log.Printf("[Remote Tunnel %s] Local dial to %s failed: %v", at.config.Name, targetAddr, err)
+				log.Printf(
+					"[Remote Tunnel %s] Local dial to %s failed: %v",
+					at.config.Name,
+					targetAddr,
+					err,
+				)
 				return
 			}
 			defer localConn.Close()
@@ -394,7 +405,13 @@ func (e *Engine) runDynamicForward(ctx context.Context, at *activeTunnel) {
 }
 
 // copyStream transfers data from src to dst, increments counter, and records samples
-func (e *Engine) copyStream(src io.Reader, dst io.Writer, counter *int64, dir DataDirection, at *activeTunnel) {
+func (e *Engine) copyStream(
+	src io.Reader,
+	dst io.Writer,
+	counter *int64,
+	dir DataDirection,
+	at *activeTunnel,
+) {
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := src.Read(buf)

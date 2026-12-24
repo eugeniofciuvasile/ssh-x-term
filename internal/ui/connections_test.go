@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func TestLayoutAndFilteredPin(t *testing.T) {
@@ -21,7 +21,9 @@ func TestLayoutAndFilteredPin(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, name := range []string{"a", "b", "c", "d", "東京東京東京東京東京東京"} {
-		if err := storage.AddConnection(config.SSHConnection{ID: name, Name: name, Host: fmt.Sprintf("srv-%d", i)}); err != nil {
+		if err := storage.AddConnection(
+			config.SSHConnection{ID: name, Name: name, Host: fmt.Sprintf("srv-%d", i)},
+		); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,13 +45,17 @@ func TestLayoutAndFilteredPin(t *testing.T) {
 	if err := storage.Load(); err != nil {
 		t.Fatal(err)
 	}
-	if got := config.SortedConnections(storage.ListConnections()); got[1].ID != "c" || got[2].ID != "b" {
+	if got := config.SortedConnections(
+		storage.ListConnections(),
+	); got[1].ID != "c" ||
+		got[2].ID != "b" {
 		t.Fatal("order did not survive reload")
 	}
 	cl.List().SetFilterText("srv-2")
 	cl.Reset()
 	m.Update(cl.TogglePinned()())
-	if c := cl.HighlightedConnection(); c == nil || !c.Pinned || c.ID != "c" || len(cl.List().VisibleItems()) != 1 {
+	if c := cl.HighlightedConnection(); c == nil || !c.Pinned || c.ID != "c" ||
+		len(cl.List().VisibleItems()) != 1 {
 		t.Fatal("lost filtered selection")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -62,7 +68,14 @@ func TestNativeUserOverride(t *testing.T) {
 	m := NewModel()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{
-		{ID: "test", Name: "My server", HostPattern: "app", Username: "ops", Imported: true, Options: &config.SSHOptions{}},
+		{
+			ID:          "test",
+			Name:        "My server",
+			HostPattern: "app",
+			Username:    "ops",
+			Imported:    true,
+			Options:     &config.SSHOptions{},
+		},
 	}})
 	typeText := func(text string) {
 		for _, r := range text {
@@ -70,7 +83,8 @@ func TestNativeUserOverride(t *testing.T) {
 		}
 	}
 	typeText("ureader")
-	if m.aliasUser == nil || m.aliasUser.Value() != "reader" || !strings.Contains(m.View(), "Connect once to app") {
+	if m.aliasUser == nil || m.aliasUser.Value() != "reader" ||
+		!strings.Contains(m.View(), "Connect once to app") {
 		t.Fatal("user input was consumed by shortcuts")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -91,10 +105,15 @@ func TestLaunchAndVaultCancel(t *testing.T) {
 	m := NewModel()
 	cmd := m.Init()
 	m.Update(tea.WindowSizeMsg{Width: 92, Height: 24})
-	if cmd == nil || m.state != StateConnectionList || m.sshConfigManager == nil || m.bitwardenManager != nil {
+	if cmd == nil || m.state != StateConnectionList || m.sshConfigManager == nil ||
+		m.bitwardenManager != nil {
 		t.Fatal("expected local-only startup")
 	}
-	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{{Name: "Example", ID: "local"}}})
+	m.Update(
+		LoadConnectionsFinishedMsg{
+			Connections: []config.SSHConnection{{Name: "Example", ID: "local"}},
+		},
+	)
 	original := m.connectionList
 	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("b")})
 	if cmd == nil || m.bitwardenManager == nil {
@@ -105,7 +124,9 @@ func TestLaunchAndVaultCancel(t *testing.T) {
 		t.Fatal("expected unlock form")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.state != StateConnectionList || m.connectionList != original || m.storageBackend != m.sshConfigManager || m.bitwardenManager != nil {
+	if m.state != StateConnectionList || m.connectionList != original ||
+		m.storageBackend != m.sshConfigManager ||
+		m.bitwardenManager != nil {
 		t.Fatal("cancel lost local list")
 	}
 }
@@ -113,7 +134,11 @@ func TestLaunchAndVaultCancel(t *testing.T) {
 func TestActionMenuSearch(t *testing.T) {
 	m := NewModel()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{{Name: "Example", ID: "local"}}})
+	m.Update(
+		LoadConnectionsFinishedMsg{
+			Connections: []config.SSHConnection{{Name: "Example", ID: "local"}},
+		},
+	)
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
 	for _, r := range "tunnel" {
 		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})

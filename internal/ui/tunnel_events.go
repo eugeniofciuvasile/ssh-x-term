@@ -7,9 +7,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {

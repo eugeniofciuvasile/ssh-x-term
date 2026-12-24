@@ -6,7 +6,7 @@ import (
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // PasswordEntry pairs a sensitive value with a label for the credential picker.
@@ -89,7 +89,10 @@ func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, func() tea.Msg { return ClipboardErrorMsg{} }
 				}
 				m.copied = true
-				return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return resetCopiedMsg{} })
+				return m, tea.Tick(
+					2*time.Second,
+					func(time.Time) tea.Msg { return resetCopiedMsg{} },
+				)
 			}
 		case "esc", "enter", "q":
 			m.canceled = true

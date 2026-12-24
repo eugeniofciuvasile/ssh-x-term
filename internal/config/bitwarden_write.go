@@ -27,7 +27,10 @@ func (b *BitwardenManager) AddConnection(c SSHConnection) error {
 }
 
 // AddConnectionInCollectionAndOrganization creates an SSH login with explicit ownership.
-func (b *BitwardenManager) AddConnectionInCollectionAndOrganization(c SSHConnection, org, collection string) error {
+func (b *BitwardenManager) AddConnectionInCollectionAndOrganization(
+	c SSHConnection,
+	org, collection string,
+) error {
 	if (org == "") != (collection == "") {
 		return errors.New("incomplete vault scope")
 	}

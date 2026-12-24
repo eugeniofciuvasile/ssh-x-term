@@ -9,10 +9,10 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-// BubbleTeaSession represents an SSH session that works within Bubble Tea
+// BubbleTeaSession represents an SSH session that works within Bubble Tea.
 type BubbleTeaSession struct {
 	client  *Client
 	session *ssh.Session
@@ -27,18 +27,30 @@ type BubbleTeaSession struct {
 	height  int
 }
 
-// NewBubbleTeaSession creates a new SSH session for use within Bubble Tea
-func NewBubbleTeaSession(connConfig config.SSHConnection, width, height int) (*BubbleTeaSession, error) {
+// NewBubbleTeaSession creates a new SSH session for use within Bubble Tea.
+func NewBubbleTeaSession(
+	connConfig config.SSHConnection,
+	width, height int,
+) (*BubbleTeaSession, error) {
 	return newSession(context.Background(), connConfig, width, height, false)
 }
 
 // OpenShellContext starts an embedded shell, releasing the transport if ctx
 // is canceled while opening the channel, requesting a PTY or starting a shell.
-func OpenShellContext(ctx context.Context, c config.SSHConnection, width, height int) (*BubbleTeaSession, error) {
+func OpenShellContext(
+	ctx context.Context,
+	c config.SSHConnection,
+	width, height int,
+) (*BubbleTeaSession, error) {
 	return newSession(ctx, c, width, height, true)
 }
 
-func newSession(ctx context.Context, connConfig config.SSHConnection, width, height int, start bool) (*BubbleTeaSession, error) {
+func newSession(
+	ctx context.Context,
+	connConfig config.SSHConnection,
+	width, height int,
+	start bool,
+) (*BubbleTeaSession, error) {
 	client, err := NewClientContext(ctx, connConfig)
 	if err != nil {
 		return nil, err
@@ -122,7 +134,7 @@ func newSession(ctx context.Context, connConfig config.SSHConnection, width, hei
 	return s, nil
 }
 
-// Start starts the SSH shell
+// Start starts the SSH shell.
 func (s *BubbleTeaSession) Start() error {
 	if err := s.session.Shell(); err != nil {
 		log.Printf("Failed to start shell: %v", err)
@@ -131,7 +143,7 @@ func (s *BubbleTeaSession) Start() error {
 	return nil
 }
 
-// Write sends data to the SSH session stdin
+// Write sends data to the SSH session stdin.
 func (s *BubbleTeaSession) Write(data []byte) (int, error) {
 	s.mutex.Lock()
 	exiting := s.exiting
@@ -144,17 +156,17 @@ func (s *BubbleTeaSession) Write(data []byte) (int, error) {
 	return s.stdin.Write(data)
 }
 
-// Read reads data from the SSH session stdout
+// Read reads data from the SSH session stdout.
 func (s *BubbleTeaSession) Read(p []byte) (int, error) {
 	return s.stdout.Read(p)
 }
 
-// ReadStderr reads data from the SSH session stderr
+// ReadStderr reads data from the SSH session stderr.
 func (s *BubbleTeaSession) ReadStderr(p []byte) (int, error) {
 	return s.stderr.Read(p)
 }
 
-// Resize sends a window change signal to the SSH session
+// Resize sends a window change signal to the SSH session.
 func (s *BubbleTeaSession) Resize(width, height int) error {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
@@ -169,12 +181,12 @@ func (s *BubbleTeaSession) Resize(width, height int) error {
 	return s.session.WindowChange(height, width)
 }
 
-// Wait waits for the session to complete
+// Wait waits for the session to complete.
 func (s *BubbleTeaSession) Wait() error {
 	return s.session.Wait()
 }
 
-// Close closes the SSH session
+// Close closes the SSH session.
 func (s *BubbleTeaSession) Close() error {
 	s.mutex.Lock()
 	if s.exiting {
@@ -199,7 +211,7 @@ func (s *BubbleTeaSession) Close() error {
 	return clientErr
 }
 
-// IsTerminated returns whether the session has been terminated
+// IsTerminated returns whether the session has been terminated.
 func (s *BubbleTeaSession) IsTerminated() bool {
 	select {
 	case <-s.done:

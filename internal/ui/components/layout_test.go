@@ -11,10 +11,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func checkFrame(t *testing.T, view string, w, h int) {
@@ -30,13 +30,25 @@ func checkFrame(t *testing.T, view string, w, h int) {
 }
 
 func fileFixture() *SCPManager {
-	s := NewSCPManager(config.SSHConnection{Name: "App", Username: "test", Host: "app.example", Port: 22})
+	s := NewSCPManager(
+		config.SSHConnection{Name: "App", Username: "test", Host: "app.example", Port: 22},
+	)
 	s.loading = false
 	s.status = "Connected"
 	for _, p := range []*Panel{&s.localPanel, &s.remotePanel} {
 		p.Path = "/home/review/project/very-long-name/subdirectory"
 		for i := range 50 {
-			p.Files = append(p.Files, ssh.FileInfo{Name: fmt.Sprintf("item%02d-東京 configuration.yaml", i), IsDir: i < 2, Perm: "-rw-r--r--", Owner: "1000", Group: "1000", Size: 162321})
+			p.Files = append(
+				p.Files,
+				ssh.FileInfo{
+					Name:  fmt.Sprintf("item%02d-東京 configuration.yaml", i),
+					IsDir: i < 2,
+					Perm:  "-rw-r--r--",
+					Owner: "1000",
+					Group: "1000",
+					Size:  162321,
+				},
+			)
 		}
 	}
 	return s
@@ -92,8 +104,28 @@ func TestTopologyAnimationAndSizing(t *testing.T) {
 	before := theme.Motion
 	defer func() { theme.Motion = before }()
 	theme.Motion = true
-	for _, kind := range []config.TunnelType{config.TunnelTypeLocal, config.TunnelTypeRemote, config.TunnelTypeDynamic} {
-		c := config.SSHConnection{Name: "Edge", Username: "admin", Host: "gateway.example", Port: 22, Tunnels: []config.TunnelConfig{{ID: "test", Name: "Metrics", Type: kind, BindHost: "127.0.0.1", BindPort: 9000, TargetHost: "example.internal", TargetPort: 9090}}}
+	for _, kind := range []config.TunnelType{
+		config.TunnelTypeLocal,
+		config.TunnelTypeRemote,
+		config.TunnelTypeDynamic,
+	} {
+		c := config.SSHConnection{
+			Name:     "Edge",
+			Username: "admin",
+			Host:     "gateway.example",
+			Port:     22,
+			Tunnels: []config.TunnelConfig{
+				{
+					ID:         "test",
+					Name:       "Metrics",
+					Type:       kind,
+					BindHost:   "127.0.0.1",
+					BindPort:   9000,
+					TargetHost: "example.internal",
+					TargetPort: 9090,
+				},
+			},
+		}
 		g := NewTunnelGraphView(c, 0)
 		for _, w := range []int{42, 75, 80, 98, 116, 192} {
 			g.SetSize(w, 22)
@@ -114,7 +146,12 @@ func TestTopologyAnimationAndSizing(t *testing.T) {
 }
 
 func TestHostSearchAndFavoriteView(t *testing.T) {
-	cl := NewConnectionList([]config.SSHConnection{{ID: "1", Name: "Alpha"}, {ID: "2", Name: "Production", Favorite: true}})
+	cl := NewConnectionList(
+		[]config.SSHConnection{
+			{ID: "1", Name: "Alpha"},
+			{ID: "2", Name: "Production", Favorite: true},
+		},
+	)
 	for _, r := range "/prod" {
 		cl.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}

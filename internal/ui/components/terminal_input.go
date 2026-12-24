@@ -4,7 +4,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// Utility: Handle key input
 func (t *TerminalComponent) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if (t.sessionClosed || t.error != nil) && msg.Type == tea.KeyEsc {
 		t.finish()
@@ -86,7 +85,6 @@ func (t *TerminalComponent) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return t, nil
 }
 
-// Utility: Forward keys to SSH session
 func (t *TerminalComponent) forwardKeyToSession(key string) {
 	var data []byte
 	switch key {
@@ -233,7 +231,6 @@ func (t *TerminalComponent) forwardKeyToSession(key string) {
 	}
 }
 
-// Utility: Handle mouse events
 func (t *TerminalComponent) handleMouse(msg tea.MouseMsg) {
 	if t.vterm == nil {
 		return
@@ -273,9 +270,7 @@ func (t *TerminalComponent) handleMouse(msg tea.MouseMsg) {
 			// Finalize selection and copy to clipboard
 			t.vterm.UpdateSelection(msg.X, adjustedY)
 			if t.vterm.HasSelection() {
-				if err := t.vterm.CopySelection(); err == nil {
-					// Successfully copied to clipboard
-				}
+				_ = t.vterm.CopySelection()
 			}
 		}
 	}

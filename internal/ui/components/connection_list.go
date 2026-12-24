@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // DeleteConnectionMsg identifies the profile whose removal was confirmed.
@@ -44,7 +44,9 @@ type connectionItem struct {
 
 // FilterValue returns the searchable label for this list item.
 func (i connectionItem) FilterValue() string {
-	return i.connection.Name + " " + i.connection.HostPattern + " " + i.connection.Host + " " + i.connection.Username + " " + strings.Join(i.tags, " ")
+	c := i.connection
+	fields := []string{c.Name, c.HostPattern, c.Host, c.Username}
+	return strings.Join(append(fields, i.tags...), " ")
 }
 
 // ConnectionList coordinates the host table, search scopes and host-specific dialogs.
@@ -281,7 +283,10 @@ func (cl *ConnectionList) ShowPassword(conn config.SSHConnection) {
 		entries = append(entries, PasswordEntry{Label: label, Password: conn.Password})
 	}
 	if conn.SudoPassword != "" {
-		entries = append(entries, PasswordEntry{Label: "Sudo Password", Password: conn.SudoPassword})
+		entries = append(
+			entries,
+			PasswordEntry{Label: "Sudo Password", Password: conn.SudoPassword},
+		)
 	}
 
 	if len(entries) == 0 {

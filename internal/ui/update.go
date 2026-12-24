@@ -4,11 +4,11 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// Update handles updates to the UI model
+// Update handles updates to the UI model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	wasBusy := m.busy()
 	previous := m.alerts.sequence
@@ -42,7 +42,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.alerts.popup != nil && m.alerts.popup.id > previous {
 		cmd = tea.Batch(cmd, m.popupTimer())
 	}
-	if m.state == StateSSHTerminal && !m.desk.managing() && !m.alerts.open && m.layouts == nil && !m.queue.visible && m.desk.focused().auth != nil {
+	if m.state == StateSSHTerminal && !m.desk.managing() && !m.alerts.open && m.layouts == nil &&
+		!m.queue.visible &&
+		m.desk.focused().auth != nil {
 		cmd = tea.Batch(cmd, m.showTab(m.desk.active))
 	}
 	if !wasBusy && m.busy() && !m.loading && theme.Motion {
@@ -52,7 +54,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) busy() bool {
-	return m.loading || (m.state == StateSSHTerminal && m.desk.focused() != nil && m.desk.focused().term.Busy()) || (m.state == StateSCPFileManager && m.scpManager != nil && m.scpManager.Busy())
+	return m.loading ||
+		(m.state == StateSSHTerminal && m.desk.focused() != nil && m.desk.focused().term.Busy()) ||
+		(m.state == StateSCPFileManager && m.scpManager != nil && m.scpManager.Busy())
 }
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -107,10 +111,22 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case BitwardenStatusMsg, BitwardenLoadOrganizationsMsg, BitwardenLoadCollectionsMsg, BitwardenLoadConnectionsByCollectionMsg, BitwardenLoginResultMsg, BitwardenUnlockResultMsg:
+	case BitwardenStatusMsg,
+		BitwardenLoadOrganizationsMsg,
+		BitwardenLoadCollectionsMsg,
+		BitwardenLoadConnectionsByCollectionMsg,
+		BitwardenLoginResultMsg,
+		BitwardenUnlockResultMsg:
 		return m.vaultEvent(msg)
 
-	case SaveConnectionResultMsg, DeleteConnectionResultMsg, components.DeleteConnectionMsg, components.RenameConnectionMsg, components.TogglePinnedMsg, components.MoveConnectionUpMsg, components.MoveConnectionDownMsg, LoadConnectionsFinishedMsg:
+	case SaveConnectionResultMsg,
+		DeleteConnectionResultMsg,
+		components.DeleteConnectionMsg,
+		components.RenameConnectionMsg,
+		components.TogglePinnedMsg,
+		components.MoveConnectionUpMsg,
+		components.MoveConnectionDownMsg,
+		LoadConnectionsFinishedMsg:
 		return m.hostEvent(msg)
 
 	case components.SSHPassphraseRequiredMsg:
@@ -120,7 +136,13 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.askCredential(msg.Connection, "")
 		return m, nil
 
-	case tunnelSaved, components.TunnelAddRequestMsg, components.TunnelEditRequestMsg, components.TunnelDeleteRequestMsg, components.TunnelToggleMsg, components.TunnelChange, components.TunnelOpenGraphMsg:
+	case tunnelSaved,
+		components.TunnelAddRequestMsg,
+		components.TunnelEditRequestMsg,
+		components.TunnelDeleteRequestMsg,
+		components.TunnelToggleMsg,
+		components.TunnelChange,
+		components.TunnelOpenGraphMsg:
 		return m.tunnelEvent(msg)
 
 	case tea.WindowSizeMsg:

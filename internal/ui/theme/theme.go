@@ -149,6 +149,10 @@ func Card(w, h int, title, body string) string {
 	inner := min(64, w-6)
 	content := Accent(Clip(title, inner)) + "\n" + Rule(inner) + "\n" + body
 	lines := min(h-2, lipgloss.Height(content))
-	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(P.Line).Padding(0, 1).Render(Frame(content, inner, lines))
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(P.Line).
+		Padding(0, 1).
+		Render(Frame(content, inner, lines))
 	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, box)
 }

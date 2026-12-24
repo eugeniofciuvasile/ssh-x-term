@@ -35,7 +35,13 @@ type HostPins struct {
 
 // HostPinAlgorithms lists ordinary host public key formats supported for pinning.
 func HostPinAlgorithms() []string {
-	return []string{ssh.KeyAlgoED25519, ssh.KeyAlgoECDSA256, ssh.KeyAlgoECDSA384, ssh.KeyAlgoECDSA521, ssh.KeyAlgoRSA}
+	return []string{
+		ssh.KeyAlgoED25519,
+		ssh.KeyAlgoECDSA256,
+		ssh.KeyAlgoECDSA384,
+		ssh.KeyAlgoECDSA521,
+		ssh.KeyAlgoRSA,
+	}
 }
 
 func (p HostPin) validate() error {
@@ -49,8 +55,9 @@ func (p HostPin) validate() error {
 func ValidateHostFingerprint(value string) error {
 	encoded, ok := strings.CutPrefix(value, "SHA256:")
 	digest, err := base64.RawStdEncoding.Strict().DecodeString(encoded)
-	if !ok || err != nil || len(digest) != sha256.Size || encoded != base64.RawStdEncoding.EncodeToString(digest) {
-		return errors.New("enter the complete SHA256 fingerprint, including SHA256:")
+	if !ok || err != nil || len(digest) != sha256.Size ||
+		encoded != base64.RawStdEncoding.EncodeToString(digest) {
+		return errors.New("enter the complete fingerprint with its SHA256: prefix")
 	}
 	return nil
 }
@@ -104,10 +111,16 @@ func (s *HostPins) Get(c SSHConnection) (HostPin, error) {
 	}
 	target := c.HostPinTarget()
 	if target.Endpoint != p.Endpoint || target.Alias != p.Alias {
-		return p, errors.New("destination changed since fingerprint approval. Review Host key verification with H on Hosts")
+		return p, errors.New(
+			"destination changed since fingerprint approval. Review Host key " +
+				"verification with H on Hosts",
+		)
 	}
 	if c.Options != nil && len(c.Options.KnownHosts) > 0 {
-		return p, errors.New("custom UserKnownHostsFile requires standard verification. Clear the profile fingerprint with H on Hosts")
+		return p, errors.New(
+			"custom UserKnownHostsFile requires standard verification. Clear " +
+				"the profile fingerprint with H on Hosts",
+		)
 	}
 	return p, nil
 }

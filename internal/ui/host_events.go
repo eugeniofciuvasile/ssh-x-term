@@ -6,8 +6,8 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) hostEvent(event tea.Msg) (tea.Model, tea.Cmd) {
@@ -56,10 +56,16 @@ func (m *Model) hostEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		msg.Connection.Name = msg.NewName
 		m.loading = true
-		return m, tea.Batch(saveConnectionCmd(m.storageBackend, nil, nil, nil, msg.Connection, true), m.spinner.Tick)
+		return m, tea.Batch(
+			saveConnectionCmd(m.storageBackend, nil, nil, nil, msg.Connection, true),
+			m.spinner.Tick,
+		)
 
 	case components.TogglePinnedMsg:
-		if err := m.storageBackend.SetPinned(msg.Connection.ID, !msg.Connection.Pinned); err != nil {
+		if err := m.storageBackend.SetPinned(
+			msg.Connection.ID,
+			!msg.Connection.Pinned,
+		); err != nil {
 			m.problem("Hosts", err.Error())
 		} else {
 			m.connectionList.SetConnections(m.storageBackend.ListConnections())
@@ -82,7 +88,8 @@ func (m *Model) hostEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.storageProblem("Load hosts", msg.Err)
 			return m, nil
 		}
-		if m.state == StateConnectionList && m.connectionList != nil && !(m.inVault() && m.connectionList == m.localList) {
+		if m.state == StateConnectionList && m.connectionList != nil &&
+			!(m.inVault() && m.connectionList == m.localList) {
 			m.connectionList.SetConnections(msg.Connections)
 		} else {
 			m.connectionList = components.NewConnectionList(nil)
@@ -102,7 +109,10 @@ func (m *Model) hostEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) moveConnection(id string, delta int) {
 	if m.connectionList.TagFilter != "" || (m.tags != nil && m.tags.Order != config.ManualOrder) {
-		m.problem("Hosts", "Clear the tag filter and switch to Manual sorting before reordering hosts.")
+		m.problem(
+			"Hosts",
+			"Clear the tag filter and switch to Manual sorting before reordering hosts.",
+		)
 		return
 	}
 	if m.connectionList.Scoped() || m.connectionList.List().FilterState() != list.Unfiltered {

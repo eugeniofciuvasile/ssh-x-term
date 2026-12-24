@@ -49,13 +49,16 @@ Host * !relay
 		t.Fatal(err)
 	}
 	o := c.Options
-	if len(o.Blocked) > 0 || !c.OneTime || c.Username != "reader" || c.Host != "app.internal" || c.Port != 2222 || o.ServerAliveInterval != 30 {
+	if len(o.Blocked) > 0 || !c.OneTime || c.Username != "reader" || c.Host != "app.internal" ||
+		c.Port != 2222 ||
+		o.ServerAliveInterval != 30 {
 		t.Fatalf("%+v %+v", c, o)
 	}
 	if !slices.Equal(o.IdentityFiles, []string{"~/.ssh/reader primary", "~/.ssh/app-2222"}) {
 		t.Fatal(o.IdentityFiles)
 	}
-	if len(o.Jumps) != 2 || o.Jumps[0].Port != 22 || o.Jumps[1].Port != 2022 || o.Jumps[1].Username != "service" {
+	if len(o.Jumps) != 2 || o.Jumps[0].Port != 22 || o.Jumps[1].Port != 2022 ||
+		o.Jumps[1].Username != "service" {
 		t.Fatal(o.Jumps)
 	}
 	if len(c.Tunnels) != 3 || c.Tunnels[1].BindHost != "::1" || c.Tunnels[2].AutoStart {
@@ -121,7 +124,9 @@ Host one two
 		t.Fatal(err)
 	}
 	got := m.ListConnections()
-	if len(got) != 3 || got[0].ID != "old-42" || got[0].Host != "app.example.invalid" || got[1].Name != "one" || got[2].Name != "two" {
+	if len(got) != 3 || got[0].ID != "old-42" || got[0].Host != "app.example.invalid" ||
+		got[1].Name != "one" ||
+		got[2].Name != "two" {
 		t.Fatalf("bad host discovery %+v", got)
 	}
 	c, err := m.Resolve(got[0].HostPattern, "reader")
@@ -146,7 +151,11 @@ Host *
   CertificateFile ~/.ssh/%n-%p-cert.pub
 `)
 	c, err := m.Resolve("app", "ops")
-	if err != nil || len(c.Options.Blocked) != 0 || !slices.Equal(c.Options.CertificateFiles, []string{"~/.ssh/ops key-cert.pub", "~/.ssh/app-22-cert.pub"}) {
+	if err != nil || len(c.Options.Blocked) != 0 ||
+		!slices.Equal(
+			c.Options.CertificateFiles,
+			[]string{"~/.ssh/ops key-cert.pub", "~/.ssh/app-22-cert.pub"},
+		) {
 		t.Fatalf("resolution failed: %v %+v", err, c.Options)
 	}
 }

@@ -1,17 +1,19 @@
 package components
 
 import (
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// View renders the form
+// View renders the form.
 func (m *ConnectionForm) View() string {
 	title := "New SSH connection"
 	if m.editing {
 		title = "Edit connection"
 	}
 	w := min(64, m.width-6)
-	field := func(i int, label string) string { return formField(w, label, m.inputs[i], m.focusIndex == i) }
+	field := func(i int, label string) string {
+		return formField(w, label, m.inputs[i], m.focusIndex == i)
+	}
 	rows := []string{field(0, "Name"), field(1, "Host"), field(2, "Port"), field(3, "Username"), ""}
 	mode := theme.Chip("Password") + "  " + theme.Muted("Key file")
 	if !m.usePassword {

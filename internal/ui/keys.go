@@ -48,7 +48,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	if msg.Type == tea.KeyCtrlR {
 		switch m.state {
-		case StateBitwardenUnlock, StateBitwardenLogin, StateOrganizationSelect, StateCollectionSelect:
+		case StateBitwardenUnlock,
+			StateBitwardenLogin,
+			StateOrganizationSelect,
+			StateCollectionSelect:
 			m.configureVault(true)
 			return m, nil
 		}

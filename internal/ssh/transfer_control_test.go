@@ -23,13 +23,15 @@ func TestPausedCopyResumesOrCancels(t *testing.T) {
 		done := make(chan error, 1)
 		go func() {
 			first := true
-			done <- copyTransfer(ctx, dst, strings.NewReader(data), int64(len(data)), func(n int64) {
+			report := func(n int64) {
 				if first {
 					control.SetPaused(true)
 					first = false
 				}
 				progress <- int(n)
-			}, &control)
+			}
+			src := strings.NewReader(data)
+			done <- copyTransfer(ctx, dst, src, int64(len(data)), report, &control)
 		}()
 		var count int
 		select {

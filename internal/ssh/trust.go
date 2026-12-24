@@ -12,7 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // Each endpoint, including every jump, uses a single trust snapshot for
@@ -76,18 +76,39 @@ func (v *hostTrust) verify(endpoint string, remote net.Addr, key ssh.PublicKey) 
 			return err
 		}
 		if key.Type() != v.pin.Algorithm || ssh.FingerprintSHA256(key) != v.pin.Fingerprint {
-			return fmt.Errorf("profile host fingerprint mismatch for %s. Received %s %s. Verify independently and review with H on Hosts", endpoint, key.Type(), ssh.FingerprintSHA256(key))
+			return fmt.Errorf(
+				"profile host fingerprint mismatch for %s. Received %s %s. Verify "+
+					"independently and review with H on Hosts",
+				endpoint,
+				key.Type(),
+				ssh.FingerprintSHA256(key),
+			)
 		}
 		return nil
 	}
 	if errors.As(err, &unknown) {
 		if len(unknown.Want) == 0 {
-			return fmt.Errorf("unknown SSH host %s (%s %s). Verify independently and provision the trusted key in %s: %w", host, key.Type(), ssh.FingerprintSHA256(key), strings.Join(v.paths, ", "), err)
+			return fmt.Errorf(
+				"unknown SSH host %s (%s %s). Verify independently and provision "+
+					"the trusted key in %s: %w",
+				host,
+				key.Type(),
+				ssh.FingerprintSHA256(key),
+				strings.Join(v.paths, ", "),
+				err,
+			)
 		}
 		if change := reviewableChange(endpoint, host, v.paths, unknown, key); change != nil {
 			return change
 		}
-		return fmt.Errorf("SSH host key changed for %s (%s %s). Verify with the administrator and update the trust source manually: %w", host, key.Type(), ssh.FingerprintSHA256(key), err)
+		return fmt.Errorf(
+			"SSH host key changed for %s (%s %s). Verify with the "+
+				"administrator and update the trust source manually: %w",
+			host,
+			key.Type(),
+			ssh.FingerprintSHA256(key),
+			err,
+		)
 	}
 	return err
 }

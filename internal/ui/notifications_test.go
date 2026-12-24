@@ -47,7 +47,8 @@ func TestAlertBoundsAndRedaction(t *testing.T) {
 	m := NewModel()
 	m.problem("Test", "\x1b[31mfailed\x1b[0m\npassword: test-secret\nBW_SESSION=example-key")
 	text := m.alerts.popup.text
-	if strings.Contains(text, "test-secret") || strings.Contains(text, "example-key") || strings.Contains(text, "\x1b") {
+	if strings.Contains(text, "test-secret") || strings.Contains(text, "example-key") ||
+		strings.Contains(text, "\x1b") {
 		t.Fatal("unexpected message content")
 	}
 	m.problem("Hosts", strings.Repeat("東京☁️ long text ", 90))
@@ -68,7 +69,8 @@ func TestAlertBoundsAndRedaction(t *testing.T) {
 	for i := range 70 {
 		m.success("Files", fmt.Sprint(i))
 	}
-	if m.alerts.popup != nil || len(m.alerts.items) != historyLimit || m.alerts.items[0].text != "69" {
+	if m.alerts.popup != nil || len(m.alerts.items) != historyLimit ||
+		m.alerts.items[0].text != "69" {
 		t.Fatal("invalid history retention")
 	}
 }
@@ -126,7 +128,9 @@ func TestPopupMotionKeepsCommandsClear(t *testing.T) {
 }
 
 func TestNoticeWrapsAtWords(t *testing.T) {
-	n := notification{text: "Edit the source file to change the destination, or rename its display label in SXT."}
+	n := notification{
+		text: "Edit the source file to change the destination, or rename its display label in SXT.",
+	}
 	if got := n.lines(popupWidth - 4); len(got) < 2 || !strings.HasPrefix(got[1], "destination,") {
 		t.Fatalf("unexpected word wrap %q", got)
 	}

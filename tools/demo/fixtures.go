@@ -14,7 +14,11 @@ import (
 // to an operating system shell, even when running the fixture interactively.
 func console(ch io.ReadWriter, user string) {
 	r := bufio.NewReader(ch)
-	fmt.Fprintf(ch, "\r\n  \033[1;36m%s\033[0m  /  demo cluster    \033[32mconnected\033[0m\r\n\r\n", user)
+	fmt.Fprintf(
+		ch,
+		"\r\n  \033[1;36m%s\033[0m  /  demo cluster    \033[32mconnected\033[0m\r\n\r\n",
+		user,
+	)
 	for {
 		fmt.Fprintf(ch, "  \033[1;32m%s\033[0m \033[34m~/services\033[0m  $ ", user)
 		var cmd []byte

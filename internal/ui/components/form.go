@@ -9,11 +9,11 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/pkg/sshutil"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/pkg/sshutil"
 )
 
-// ConnectionForm represents a form for creating/editing connections
+// ConnectionForm represents a form for creating/editing connections.
 type ConnectionForm struct {
 	inputs       []textinput.Model
 	focusIndex   int
@@ -44,7 +44,7 @@ func (k keyItem) Description() string { return "" }
 // FilterValue returns the searchable label for this list item.
 func (k keyItem) FilterValue() string { return string(k) }
 
-// NewConnectionForm creates a new connection form
+// NewConnectionForm creates a new connection form.
 func NewConnectionForm(conn *config.SSHConnection) *ConnectionForm {
 	var inputs []textinput.Model
 	var initialConn config.SSHConnection
@@ -137,12 +137,12 @@ func NewConnectionForm(conn *config.SSHConnection) *ConnectionForm {
 	}
 }
 
-// Init initializes the form
+// Init initializes the form.
 func (m *ConnectionForm) Init() tea.Cmd {
 	return textinput.Blink
 }
 
-// Update handles updates to the form
+// Update handles updates to the form.
 func (m *ConnectionForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
@@ -210,7 +210,8 @@ func (m *ConnectionForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 
 				// Manual entry trigger: if user types /, ~, or ., close dropdown immediately
-				if strings.Contains(cur, "/") || strings.HasPrefix(cur, "~") || strings.HasPrefix(cur, ".") {
+				if strings.Contains(cur, "/") || strings.HasPrefix(cur, "~") ||
+					strings.HasPrefix(cur, ".") {
 					m.dropdownOpen = false
 					return m, tea.Batch(cmds...)
 				}
@@ -361,17 +362,11 @@ func (m *ConnectionForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Handle character input for standard fields
-	// (Key field handled separately in dropdown block if open, but we update it here if closed or fallback)
+	// The key picker consumes printable input before ordinary text fields.
 	if m.focusIndex < len(m.inputs) {
-		// Avoid double update for index 4 if we already handled it in dropdown block
-		if kmsg, ok := msg.(tea.KeyMsg); ok && m.focusIndex == 4 && m.dropdownOpen && isPrintableKey(kmsg) {
-			// already handled
-		} else {
-			newInput, cmd := m.inputs[m.focusIndex].Update(msg)
-			m.inputs[m.focusIndex] = newInput
-			cmds = append(cmds, cmd)
-		}
+		newInput, cmd := m.inputs[m.focusIndex].Update(msg)
+		m.inputs[m.focusIndex] = newInput
+		cmds = append(cmds, cmd)
 	}
 
 	return m, tea.Batch(cmds...)
@@ -383,17 +378,17 @@ func (m *ConnectionForm) SetSize(width, height int) {
 	m.height = height
 }
 
-// IsCanceled returns whether the form was canceled
+// IsCanceled returns whether the form was canceled.
 func (m *ConnectionForm) IsCanceled() bool {
 	return m.canceled
 }
 
-// IsSubmitted returns whether the form was submitted
+// IsSubmitted returns whether the form was submitted.
 func (m *ConnectionForm) IsSubmitted() bool {
 	return m.submitted
 }
 
-// Connection returns the connection from the form
+// Connection returns the connection from the form.
 func (m *ConnectionForm) Connection() config.SSHConnection {
 	return m.connection
 }
@@ -420,7 +415,8 @@ func (m *ConnectionForm) validateForm() (bool, string) {
 	}
 
 	// If using key authentication, key path must not be empty
-	if !m.usePassword && len(m.connection.PrivateKey) == 0 && strings.TrimSpace(m.inputs[4].Value()) == "" {
+	if !m.usePassword && len(m.connection.PrivateKey) == 0 &&
+		strings.TrimSpace(m.inputs[4].Value()) == "" {
 		return false, "SSH key path is required for key authentication"
 	}
 

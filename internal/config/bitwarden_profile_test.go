@@ -17,7 +17,17 @@ func TestBitwardenProfileSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, server := range []string{"http://example.test", "https://example.test:0", "https://example.test:65536", "https://example.test:", "https://user:pass@example.test", "https://example.test?q=test", "https://example.test/#secret", "file:///tmp/x", "--help"} {
+	for _, server := range []string{
+		"http://example.test",
+		"https://example.test:0",
+		"https://example.test:65536",
+		"https://example.test:",
+		"https://user:pass@example.test",
+		"https://example.test?q=test",
+		"https://example.test/#secret",
+		"file:///tmp/x",
+		"--help",
+	} {
 		if _, err := BitwardenAccount(server, "user@example.test"); err == nil {
 			t.Errorf("accepted %q", server)
 		}
@@ -76,10 +86,12 @@ case "$1" in
      test -z "${BW_SESSION-}"
      test -z "${BW_CLIENTSECRET-}"
      test -d "$BITWARDENCLI_APPDATA_DIR"
-     echo '{"status":"locked","serverUrl":"https://vault.example.test","userEmail":"one@example.test"}'
+     echo '{"status":"locked","serverUrl":"https://vault.example.test",
+      "userEmail":"one@example.test"}'
    fi ;;
  unlock) test "$SXT_BW_PASSWORD" = "test-only"; echo fixture-session ;;
- list) test "$BW_SESSION" = fixture-session; echo '[{"type":1,"id":"same","login":{"uris":[{"uri":"ssh://test.example"}]}}]' ;;
+ list) test "$BW_SESSION" = fixture-session
+     echo '[{"type":1,"id":"same","login":{"uris":[{"uri":"ssh://test.example"}]}}]' ;;
  *) exit 4 ;;
 esac
 `

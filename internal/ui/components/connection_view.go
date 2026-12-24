@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func (cl *ConnectionList) searchKey() string {
@@ -21,7 +21,11 @@ func (cl *ConnectionList) searchKey() string {
 
 func (cl *ConnectionList) scopeTabs() []string {
 	w := cl.width
-	tabs := []string{fmt.Sprintf("All %d", len(cl.Connections)), fmt.Sprintf("★ Favorites %d", cl.favorites), fmt.Sprintf("↑ Pinned %d", cl.pinned)}
+	tabs := []string{
+		fmt.Sprintf("All %d", len(cl.Connections)),
+		fmt.Sprintf("★ Favorites %d", cl.favorites),
+		fmt.Sprintf("↑ Pinned %d", cl.pinned),
+	}
 	if w < 78 {
 		tabs = []string{"All", "★ Stars", "↑ Pins"}
 	}
@@ -57,7 +61,10 @@ func (cl *ConnectionList) tableBounds() (int, int, int, int, int) {
 
 	size := max(1, tableH-3)
 	index := cl.list.Index()
-	start := min(max(0, len(cl.list.VisibleItems())-size), max(0, min(index, max(cl.first, index-size+1))))
+	start := min(
+		max(0, len(cl.list.VisibleItems())-size),
+		max(0, min(index, max(cl.first, index-size+1))),
+	)
 	return side, summaryH, tableH, size, start
 }
 
@@ -65,7 +72,11 @@ func (cl *ConnectionList) tableBounds() (int, int, int, int, int) {
 func (cl *ConnectionList) View() string { return cl.WithActivity(nil) }
 
 // WithActivity reserves space for the session summary only when both cards fit.
-func (cl *ConnectionList) WithActivity(activity []string) string { return cl.RenderHosts(activity, -1) }
+func (cl *ConnectionList) WithActivity(
+	activity []string,
+) string {
+	return cl.RenderHosts(activity, -1)
+}
 
 // RenderHosts draws the list, preserving keyboard focus while the pointer hovers.
 func (cl *ConnectionList) RenderHosts(activity []string, hover int) string {
@@ -85,7 +96,11 @@ func (cl *ConnectionList) RenderHosts(activity []string, hover int) string {
 		if cl.list.FilterState() == list.Filtering {
 			search += "▏"
 		}
-		toolbar = theme.Between(" "+theme.Accent("Search  ")+theme.Text(search), theme.Muted(fmt.Sprintf("%d results  ", len(visible))), w)
+		toolbar = theme.Between(
+			" "+theme.Accent("Search  ")+theme.Text(search),
+			theme.Muted(fmt.Sprintf("%d results  ", len(visible))),
+			w,
+		)
 	}
 	side, summaryH, tableH, size, start := cl.tableBounds()
 	tableWidth := hostTableWidth(w, side)
@@ -105,7 +120,11 @@ func (cl *ConnectionList) RenderHosts(activity []string, hover int) string {
 		if cl.TagFilter != "" {
 			hint = "No matches in this tag. Esc clears the filter."
 		} else if cl.list.FilterValue() == "" {
-			hint = []string{"No hosts yet. Press a to add one or b for Bitwarden.", "Star a host with * in All.", "Pin a host with f in All."}[cl.scope]
+			hint = []string{
+				"No hosts yet. Press a to add one or b for Bitwarden.",
+				"Star a host with * in All.",
+				"Pin a host with f in All.",
+			}[cl.scope]
 		}
 		rows = append(rows, "", "  "+theme.Muted(hint))
 	}
@@ -114,12 +133,29 @@ func (cl *ConnectionList) RenderHosts(activity []string, hover int) string {
 	if cl.TagFilter != "" {
 		title += " · " + cl.tagLabel([]string{cl.TagFilter}) + " · Esc clears"
 	}
-	table := theme.Panel(tableWidth, tableH, title, fmt.Sprintf("%d / %d", pos, len(visible)), strings.Join(rows, "\n"), true)
+	table := theme.Panel(
+		tableWidth,
+		tableH,
+		title,
+		fmt.Sprintf("%d / %d", pos, len(visible)),
+		strings.Join(rows, "\n"),
+		true,
+	)
 	if side > 0 {
 		right := cl.details(side, tableH)
 		if len(activity) > 0 && tableH >= 23 {
 			activityH := min(tableH-16, len(activity)+2)
-			right = cl.details(side, tableH-activityH) + "\n" + theme.Panel(side, activityH, "Workspace", "", strings.Join(activity, "\n"), false)
+			right = cl.details(
+				side,
+				tableH-activityH,
+			) + "\n" + theme.Panel(
+				side,
+				activityH,
+				"Workspace",
+				"",
+				strings.Join(activity, "\n"),
+				false,
+			)
 		}
 		return toolbar + "\n" + lipgloss.JoinHorizontal(lipgloss.Top, table, " ", right)
 	}
@@ -156,7 +192,8 @@ func (cl *ConnectionList) details(w, h int) string {
 		} else {
 			field := func(label, v string) {
 				lines = append(lines, "", "  "+theme.Muted(label))
-				for _, part := range strings.Split(ansi.Wrap(theme.Label(v), max(1, w-5), ""), "\n") {
+				wrapped := ansi.Wrap(theme.Label(v), max(1, w-5), "")
+				for _, part := range strings.Split(wrapped, "\n") {
 					lines = append(lines, "  "+theme.Text(part))
 				}
 			}

@@ -4,7 +4,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // BitwardenUnlockForm collects the master password for a locked vault.
@@ -39,7 +39,7 @@ func (f *BitwardenUnlockForm) Init() tea.Cmd {
 	return textinput.Blink
 }
 
-// Key Point 2: Handle Resize Events
+// Update handles resizing, cancellation and password submission.
 func (f *BitwardenUnlockForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if f.submitted || f.canceled {
 		return f, nil
@@ -69,7 +69,15 @@ func (f *BitwardenUnlockForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // View shows the selected server and account alongside the unlock prompt.
 func (f *BitwardenUnlockForm) View() string {
-	return vaultCredentialCard(f.width, f.height, f.Account, "Unlock Bitwarden", "Password", f.passwordInput, f.errorMsg)
+	return vaultCredentialCard(
+		f.width,
+		f.height,
+		f.Account,
+		"Unlock Bitwarden",
+		"Password",
+		f.passwordInput,
+		f.errorMsg,
+	)
 }
 
 // SetSize updates the available cell dimensions after a terminal resize.

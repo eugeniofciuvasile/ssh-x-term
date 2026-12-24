@@ -5,9 +5,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) handleConnectionList(model tea.Model) tea.Cmd {
@@ -36,13 +36,14 @@ func (m *Model) handleSelectedConnection(conn *config.SSHConnection) tea.Cmd {
 		}
 	}
 	m.connectionList.Reset()
-	if m.desk.picker == "" && !conn.OneTime && m.settings.NewWindow && m.storageBackend == m.sshConfigManager {
-		if err := launchWindow(*conn); err == nil {
+	if m.desk.picker == "" && !conn.OneTime && m.settings.NewWindow &&
+		m.storageBackend == m.sshConfigManager {
+		err := launchWindow(*conn)
+		if err == nil {
 			m.success("SSH", "Opened a new window")
 			return tea.Batch(cmds...)
-		} else {
-			m.problem("SSH", "Window unavailable · using an in-app tab ("+err.Error()+")")
 		}
+		m.problem("SSH", "Window unavailable · using an in-app tab ("+err.Error()+")")
 	}
 	return tea.Batch(append(cmds, m.addShell(connection))...)
 }

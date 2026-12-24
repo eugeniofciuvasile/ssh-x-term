@@ -13,13 +13,24 @@ import (
 
 // Transfer copies a file or directory and reports incremental bytes staged.
 // The context cancels at I/O boundaries. Existing destinations are refused.
-func (s *SFTPClient) Transfer(ctx context.Context, upload bool, local, remote string, progress func(int64)) error {
+func (s *SFTPClient) Transfer(
+	ctx context.Context,
+	upload bool,
+	local, remote string,
+	progress func(int64),
+) error {
 	return s.TransferWithControl(ctx, upload, local, remote, progress, nil)
 }
 
 // TransferWithControl shares a pause control across the entire directory
 // tree. It checks for cancellation before publishing each staged file.
-func (s *SFTPClient) TransferWithControl(ctx context.Context, upload bool, local, remote string, progress func(int64), control *TransferControl) error {
+func (s *SFTPClient) TransferWithControl(
+	ctx context.Context,
+	upload bool,
+	local, remote string,
+	progress func(int64),
+	control *TransferControl,
+) error {
 	if err := control.checkpoint(ctx); err != nil {
 		return err
 	}
@@ -65,10 +76,18 @@ func (s *SFTPClient) TransferWithControl(ctx context.Context, upload bool, local
 			}
 		}
 		for _, name := range names {
-			if !filepath.IsLocal(name) || filepath.Base(name) != name || path.Base(name) != name || name == "." {
+			if !filepath.IsLocal(name) || filepath.Base(name) != name || path.Base(name) != name ||
+				name == "." {
 				return errors.New("invalid entry in directory transfer")
 			}
-			if err := s.TransferWithControl(ctx, upload, filepath.Join(local, name), path.Join(remote, name), progress, control); err != nil {
+			if err := s.TransferWithControl(
+				ctx,
+				upload,
+				filepath.Join(local, name),
+				path.Join(remote, name),
+				progress,
+				control,
+			); err != nil {
 				return err
 			}
 		}
@@ -134,7 +153,14 @@ func (s *SFTPClient) TransferWithControl(ctx context.Context, upload bool, local
 	return os.Link(dst.Name(), local)
 }
 
-func copyTransfer(ctx context.Context, dst io.WriteCloser, src io.Reader, size int64, progress func(int64), control *TransferControl) (err error) {
+func copyTransfer(
+	ctx context.Context,
+	dst io.WriteCloser,
+	src io.Reader,
+	size int64,
+	progress func(int64),
+	control *TransferControl,
+) (err error) {
 	defer func() { err = errors.Join(err, dst.Close()) }()
 	buf := make([]byte, 64*1024)
 	var copied int64

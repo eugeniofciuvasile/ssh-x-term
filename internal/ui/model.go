@@ -5,14 +5,15 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// AppState represents the active screen or modal view in the application
+// AppState represents the active screen or modal view in the application.
 type AppState int
 
+// Workspace states identify the screen that owns input and asynchronous replies.
 const (
 	StateConnectionList AppState = iota
 	StateBitwardenConfig
@@ -29,8 +30,9 @@ const (
 	StateAddTunnel
 	StateEditTunnel
 	StateTunnelGraph
+)
 
-	// Layout constants for full-screen UI
+const (
 	headerHeight  = 1 // Header line at top
 	footerHeight  = 1 // Footer line at bottom
 	minListHeight = 5
@@ -38,7 +40,7 @@ const (
 	defaultHeight = 20
 )
 
-// Model is the main Bubble Tea model coordinating all views, forms, and states
+// Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
 	vaultProfile      *config.BitwardenProfile
 	connectAfterSetup bool
@@ -85,7 +87,7 @@ type Model struct {
 	loading                   bool
 }
 
-// NewModel creates and initializes the root application model
+// NewModel creates and initializes the root application model.
 func NewModel() *Model {
 	s := spinner.New()
 	s.Style = theme.Ink(theme.P.Accent)

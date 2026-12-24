@@ -5,9 +5,9 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -37,15 +37,17 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		*m.aliasUser, cmd = m.aliasUser.Update(msg)
 		return m, cmd
 	}
-	// If delete confirmation, password modal or rename modal is showing, pass ALL keys to connectionList
-	if m.connectionList.IsShowingDeleteConfirm() || m.connectionList.IsShowingPasswordModal() || m.connectionList.IsShowingRenameModal() {
+	// The list owns input while a host dialog is open.
+	if m.connectionList.IsShowingDeleteConfirm() || m.connectionList.IsShowingPasswordModal() ||
+		m.connectionList.IsShowingRenameModal() {
 		model, cmd := m.connectionList.Update(msg)
 		m.connectionList = model.(*components.ConnectionList)
 		return m, cmd
 	}
 
 	listModel := m.connectionList.List()
-	if listModel.FilterState() == list.Filtering || (listModel.FilterState() == list.FilterApplied && msg.String() == "esc") {
+	if listModel.FilterState() == list.Filtering ||
+		(listModel.FilterState() == list.FilterApplied && msg.String() == "esc") {
 		model, cmd := m.connectionList.Update(msg)
 		return m, m.handleComponentResult(model, cmd)
 	}
@@ -157,7 +159,11 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "e":
 		if selectedItem := m.connectionList.HighlightedConnection(); selectedItem != nil {
 			if selectedItem.Imported {
-				m.problem("Read-only profile", "Edit the source file to change the destination, or rename its display label in SXT.")
+				m.problem(
+					"Read-only profile",
+					"Edit the source file to change the destination, or rename its "+
+						"display label in SXT.",
+				)
 				return m, nil
 			}
 			m.connectionForm = components.NewConnectionForm(selectedItem)

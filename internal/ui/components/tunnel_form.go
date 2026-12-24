@@ -11,12 +11,12 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// TunnelForm is a form for adding or editing a tunnel configuration
+// TunnelForm is a form for adding or editing a tunnel configuration.
 type TunnelForm struct {
 	Connection   config.SSHConnection
 	editing      bool
@@ -33,7 +33,7 @@ type TunnelForm struct {
 	height       int
 }
 
-// NewTunnelForm initializes a new tunnel form
+// NewTunnelForm initializes a new tunnel form.
 func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *TunnelForm {
 	editing := existing != nil
 	var tun config.TunnelConfig
@@ -101,24 +101,24 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 	return tf
 }
 
-// Init initializes the form inputs and cursor blinking
+// Init initializes the form inputs and cursor blinking.
 func (tf *TunnelForm) Init() tea.Cmd {
 	return textinput.Blink
 }
 
-// SetSize updates the form display dimensions
+// SetSize updates the form display dimensions.
 func (tf *TunnelForm) SetSize(width, height int) {
 	tf.width = width
 	tf.height = height
 }
 
-// IsSubmitted reports whether the form was submitted by the user
+// IsSubmitted reports whether the form was submitted by the user.
 func (tf *TunnelForm) IsSubmitted() bool { return tf.submitted }
 
-// IsCanceled reports whether the form was dismissed by the user
+// IsCanceled reports whether the form was dismissed by the user.
 func (tf *TunnelForm) IsCanceled() bool { return tf.canceled }
 
-// Tunnel returns the configured TunnelConfig constructed from form inputs
+// Tunnel returns the configured TunnelConfig constructed from form inputs.
 func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 	bindPort, _ := strconv.Atoi(tf.inputs[2].Value())
 	targetPort, _ := strconv.Atoi(tf.inputs[4].Value())
@@ -154,12 +154,16 @@ func (tf *TunnelForm) updatePortStatus() {
 	portStr := tf.inputs[2].Value()
 	port, err := strconv.Atoi(portStr)
 	if err != nil || port <= 0 || port > 65535 {
-		tf.portStatus = lipgloss.NewStyle().Foreground(colorSubText).Render("Enter a valid port (1-65535)")
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(colorSubText).
+			Render("Enter a valid port (1-65535)")
 		return
 	}
 
 	if tf.tunnelType == config.TunnelTypeRemote {
-		tf.portStatus = lipgloss.NewStyle().Foreground(colorSubText).Render("Remote bind checked on activation")
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(colorSubText).
+			Render("Remote bind checked on activation")
 		return
 	}
 
@@ -169,18 +173,26 @@ func (tf *TunnelForm) updatePortStatus() {
 	}
 
 	if !canProbeLocalBindHost(host) {
-		tf.portStatus = lipgloss.NewStyle().Foreground(colorSubText).Render("Finish host to check port")
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(colorSubText).
+			Render("Finish host to check port")
 		return
 	}
 
 	res := tunnel.CheckLocalPort(host, port)
 	if res.Available {
-		tf.portStatus = lipgloss.NewStyle().Foreground(theme.P.Good).Render(fmt.Sprintf("✓ Port %d is available", port))
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(theme.P.Good).
+			Render(fmt.Sprintf("✓ Port %d is available", port))
 	} else if isPortInUseError(res.Error) {
 		next := tunnel.FindNextAvailablePort(host, port+1)
-		tf.portStatus = lipgloss.NewStyle().Foreground(colorError).Render(fmt.Sprintf("⚠ Port %d is in use! Next free: %d", port, next))
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(colorError).
+			Render(fmt.Sprintf("⚠ Port %d is in use! Next free: %d", port, next))
 	} else {
-		tf.portStatus = lipgloss.NewStyle().Foreground(colorError).Render("Cannot bind to this host")
+		tf.portStatus = lipgloss.NewStyle().
+			Foreground(colorError).
+			Render("Cannot bind to this host")
 	}
 }
 
@@ -198,7 +210,7 @@ func isPortInUseError(err error) bool {
 	return err != nil && strings.Contains(strings.ToLower(err.Error()), "address already in use")
 }
 
-// Update handles user key input, cycling options, and form submission
+// Update handles user key input, cycling options, and form submission.
 func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -239,7 +251,8 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				step = -1
 			}
 			tf.focusIndex = (tf.focusIndex + step + len(tf.inputs) + 1) % (len(tf.inputs) + 1)
-			if tf.tunnelType == config.TunnelTypeDynamic && (tf.focusIndex == 3 || tf.focusIndex == 4) {
+			if tf.tunnelType == config.TunnelTypeDynamic &&
+				(tf.focusIndex == 3 || tf.focusIndex == 4) {
 				tf.focusIndex += 2 * step
 			}
 			tf.updateFocus()
@@ -306,15 +319,29 @@ func (tf *TunnelForm) validate() error {
 	return nil
 }
 
-// View renders the centered card containing the interactive tunnel form
+// View renders the centered card containing the interactive tunnel form.
 func (tf *TunnelForm) View() string {
 	w := min(64, tf.width-6)
 	title := "New tunnel"
 	if tf.editing {
 		title = "Edit tunnel"
 	}
-	field := func(i int, label string) string { return formField(w, label, tf.inputs[i], tf.focusIndex == i) }
-	rows := []string{field(0, "Name"), "", theme.Chip(strings.ToUpper(string(tf.tunnelType))) + "  " + theme.Muted("Ctrl+T  Change type"), "", field(1, "Bind host"), field(2, "Bind port"), "  " + tf.portStatus}
+	field := func(i int, label string) string {
+		return formField(w, label, tf.inputs[i], tf.focusIndex == i)
+	}
+	rows := []string{
+		field(0, "Name"),
+		"",
+		theme.Chip(
+			strings.ToUpper(string(tf.tunnelType)),
+		) + "  " + theme.Muted(
+			"Ctrl+T  Change type",
+		),
+		"",
+		field(1, "Bind host"),
+		field(2, "Bind port"),
+		"  " + tf.portStatus,
+	}
 	if tf.tunnelType != config.TunnelTypeDynamic {
 		rows = append(rows, field(3, "Target host"), field(4, "Target port"))
 	}
@@ -328,5 +355,11 @@ func (tf *TunnelForm) View() string {
 		button = focusedButton
 	}
 	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"), "", button)
-	return formCard(tf.width, tf.height, title+"   /   "+theme.Label(tf.Connection.Name), rows, tf.errorMessage)
+	return formCard(
+		tf.width,
+		tf.height,
+		title+"   /   "+theme.Label(tf.Connection.Name),
+		rows,
+		tf.errorMessage,
+	)
 }

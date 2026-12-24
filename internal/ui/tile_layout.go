@@ -6,7 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func (t *shellTab) setLayout(layout string) {
@@ -64,12 +64,14 @@ func (t *shellTab) neighbor(direction string, w, h int) int {
 		var overlap int
 		switch direction {
 		case "h", "l":
-			if direction == "h" && r.x+r.w != current.x || direction == "l" && r.x != current.x+current.w {
+			if direction == "h" && r.x+r.w != current.x ||
+				direction == "l" && r.x != current.x+current.w {
 				continue
 			}
 			overlap = min(current.y+current.h, r.y+r.h) - max(current.y, r.y)
 		case "j", "k":
-			if direction == "k" && r.y+r.h != current.y || direction == "j" && r.y != current.y+current.h {
+			if direction == "k" && r.y+r.h != current.y ||
+				direction == "j" && r.y != current.y+current.h {
 				continue
 			}
 			overlap = min(current.x+current.w, r.x+r.w) - max(current.x, r.x)

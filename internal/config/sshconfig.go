@@ -127,7 +127,11 @@ type directive struct {
 }
 
 func parseRules(path string) (*sshRules, error) {
-	r := &sshRules{dir: filepath.Dir(path), metadata: make(map[string]SSHConnection), authSet: make(map[string]bool)}
+	r := &sshRules{
+		dir:      filepath.Dir(path),
+		metadata: make(map[string]SSHConnection),
+		authSet:  make(map[string]bool),
+	}
 	if u, err := user.Current(); err == nil {
 		r.localUser = u.Username
 	}
@@ -226,7 +230,8 @@ func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
 			continue
 		case "include":
 			for _, pattern := range args {
-				if strings.ContainsAny(pattern, "%$") || (strings.HasPrefix(pattern, "~") && !strings.HasPrefix(pattern, "~/")) {
+				if strings.ContainsAny(pattern, "%$") ||
+					(strings.HasPrefix(pattern, "~") && !strings.HasPrefix(pattern, "~/")) {
 					d.key = "dynamic-include"
 					continue
 				}

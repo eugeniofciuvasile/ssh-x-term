@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func tileFixture(t *testing.T, n int) *Model {
@@ -47,7 +47,14 @@ func TestTileCoverage(t *testing.T) {
 		tab := m.desk.current()
 		for _, layout := range []string{pickColumns, pickRows, pickGrid} {
 			tab.setLayout(layout)
-			for _, size := range [][2]int{{32, 9}, {60, 26}, {80, 24}, {111, 37}, {169, 49}, {360, 28}} {
+			for _, size := range [][2]int{
+				{32, 9},
+				{60, 26},
+				{80, 24},
+				{111, 37},
+				{169, 49},
+				{360, 28},
+			} {
 				w, h := size[0], size[1]
 				m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 				bounds := tab.geometry(w, h-2)
@@ -133,7 +140,8 @@ func TestPaneTransactionsAndTabNumbers(t *testing.T) {
 	}
 	exCommand(m, "replace")
 	m.addShell(config.SSHConnection{ID: "fresh", Name: "Replacement"})
-	if m.desk.focused().id != 4 || m.desk.tabs[1].panes[0] != original || original.term.IsFinished() {
+	if m.desk.focused().id != 4 || m.desk.tabs[1].panes[0] != original ||
+		original.term.IsFinished() {
 		t.Fatal("replacement lost original")
 	}
 	prefixAction(m, "2")
@@ -188,7 +196,12 @@ func TestPaneListAndPendingAuthentication(t *testing.T) {
 	m.addShell(config.SSHConnection{Name: "next"})
 	prefixAction(m, "p")
 	m.Update(runeKey("k"))
-	m.Update(shellEvent{p.term, components.SSHPasswordRequiredMsg{Connection: config.SSHConnection{Name: "pending"}}})
+	m.Update(
+		shellEvent{
+			p.term,
+			components.SSHPasswordRequiredMsg{Connection: config.SSHConnection{Name: "pending"}},
+		},
+	)
 	if m.state != StateSSHTerminal || m.desk.list == nil {
 		t.Fatal("stole focus from list")
 	}
@@ -223,7 +236,10 @@ func TestNinePaneWorkspace(t *testing.T) {
 	if err := layout.Validate(); err != nil || !layout.Tabs[0].Grid {
 		t.Fatal(layout, err)
 	}
-	layout.Tabs[0].Panes = append(layout.Tabs[0].Panes, config.ProfileRef{ID: "10", Source: "local"})
+	layout.Tabs[0].Panes = append(
+		layout.Tabs[0].Panes,
+		config.ProfileRef{ID: "10", Source: "local"},
+	)
 	if layout.Validate() == nil {
 		t.Fatal("invalid layout accepted")
 	}
@@ -272,7 +288,13 @@ func TestGridWorkspaceRestoreAllocatesFreshIDs(t *testing.T) {
 		if i > 0 {
 			m.splitPicker(pickColumns)
 		}
-		c := config.SSHConnection{ID: fmt.Sprintf("grid%d", i), Name: "Grid", Username: "test", Host: "unused.invalid", Port: 22}
+		c := config.SSHConnection{
+			ID:       fmt.Sprintf("grid%d", i),
+			Name:     "Grid",
+			Username: "test",
+			Host:     "unused.invalid",
+			Port:     22,
+		}
 		if err := m.sshConfigManager.AddConnection(c); err != nil {
 			t.Fatal(err)
 		}

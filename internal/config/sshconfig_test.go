@@ -178,7 +178,7 @@ func TestSSHConfigWriting(t *testing.T) {
 		t.Errorf("Expected name 'Write Test', got '%s'", connections[0].Name)
 	}
 
-	// Verify sudo password was retrieved (via GetConnection as ListConnections doesn't include it for security in some managers, but SSHConfigManager.Load parses it from config if it was there? No, it's in keyring)
+	// Only GetConnection retrieves the saved sudo password.
 	fullConn, ok := scm2.GetConnection("test-write-1")
 	if !ok {
 		t.Fatal("Failed to get full connection")
@@ -322,7 +322,8 @@ Host relay
 		t.Fatal(err)
 	}
 	visible := m.ListConnections()
-	if len(visible) != 3 || !visible[1].Pinned || visible[1].ID != app.ID || visible[1].Name != app.Name {
+	if len(visible) != 3 || !visible[1].Pinned || visible[1].ID != app.ID ||
+		visible[1].Name != app.Name {
 		t.Fatalf("reloaded: %+v", visible)
 	}
 	assertFile(t, m.ConfigPath, src)
@@ -340,7 +341,13 @@ func TestLocalSecretsAndStaleWrites(t *testing.T) {
 	if err := other.Load(); err != nil {
 		t.Fatal(err)
 	}
-	c := SSHConnection{ID: "one", Name: "first", Password: "test-passphrase", SudoPassword: "test-sudo", Tunnels: []TunnelConfig{{Name: "t"}}}
+	c := SSHConnection{
+		ID:           "one",
+		Name:         "first",
+		Password:     "test-passphrase",
+		SudoPassword: "test-sudo",
+		Tunnels:      []TunnelConfig{{Name: "t"}},
+	}
 	if err := m.AddConnection(c); err != nil {
 		t.Fatal(err)
 	}
@@ -464,13 +471,16 @@ func TestSSHTunnelsConfig(t *testing.T) {
 		t.Fatalf("Expected 3 tunnels, got %d", len(loaded.Tunnels))
 	}
 
-	if loaded.Tunnels[0].Name != "Postgres Tunnel" || loaded.Tunnels[0].Type != TunnelTypeLocal || loaded.Tunnels[0].BindPort != 5432 {
+	if loaded.Tunnels[0].Name != "Postgres Tunnel" || loaded.Tunnels[0].Type != TunnelTypeLocal ||
+		loaded.Tunnels[0].BindPort != 5432 {
 		t.Errorf("Unexpected tunnel 0: %+v", loaded.Tunnels[0])
 	}
-	if loaded.Tunnels[1].Name != "SOCKS5 Proxy" || loaded.Tunnels[1].Type != TunnelTypeDynamic || loaded.Tunnels[1].BindPort != 1080 {
+	if loaded.Tunnels[1].Name != "SOCKS5 Proxy" || loaded.Tunnels[1].Type != TunnelTypeDynamic ||
+		loaded.Tunnels[1].BindPort != 1080 {
 		t.Errorf("Unexpected tunnel 1: %+v", loaded.Tunnels[1])
 	}
-	if loaded.Tunnels[2].Name != "Remote Webhook" || loaded.Tunnels[2].Type != TunnelTypeRemote || loaded.Tunnels[2].TargetPort != 3000 {
+	if loaded.Tunnels[2].Name != "Remote Webhook" || loaded.Tunnels[2].Type != TunnelTypeRemote ||
+		loaded.Tunnels[2].TargetPort != 3000 {
 		t.Errorf("Unexpected tunnel 2: %+v", loaded.Tunnels[2])
 	}
 }
@@ -480,8 +490,13 @@ func TestLegacySourcesStayReadOnly(t *testing.T) {
 	isolatedHome(t, home)
 	m, _ := NewSSHConfigManager()
 	legacy := filepath.Join(filepath.Dir(m.statePath), "ssh-x-term.json")
-	const data = `{"connections":[{"id":"old","name":"legacy","host":"old.example","port":22,"use_password":true}]}`
-	for path, body := range map[string]string{legacy: data, m.ConfigPath: "#sxt:id=tagged\nHost=work\n User admin\n HostName primary.example\n"} {
+	const data = `{"connections":[
+ {"id":"old","name":"legacy","host":"old.example","port":22,"use_password":true}
+]}`
+	for path, body := range map[string]string{
+		legacy:       data,
+		m.ConfigPath: "#sxt:id=tagged\nHost=work\n User admin\n HostName primary.example\n",
+	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -516,7 +531,11 @@ func TestRefuseDamagedState(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(m.statePath), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, data := range []string{"", `{"version":42}`, `{"version":1,"profiles":[{"id":"same"},{"id":"same"}]}`} {
+	for _, data := range []string{
+		"",
+		`{"version":42}`,
+		`{"version":1,"profiles":[{"id":"same"},{"id":"same"}]}`,
+	} {
 		if err := os.WriteFile(m.statePath, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}

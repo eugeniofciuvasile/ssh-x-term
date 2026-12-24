@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // BitwardenConfigForm edits the local server and email without collecting credentials.
@@ -25,7 +25,10 @@ type BitwardenConfigForm struct {
 }
 
 // NewBitwardenConfigForm displays a saved selection or the current CLI identity.
-func NewBitwardenConfigForm(profile config.BitwardenConfig, external, connect bool) *BitwardenConfigForm {
+func NewBitwardenConfigForm(
+	profile config.BitwardenConfig,
+	external, connect bool,
+) *BitwardenConfigForm {
 	f := &BitwardenConfigForm{connect: connect, external: external}
 	for i := range f.inputs {
 		f.inputs[i] = textinput.New()
@@ -131,15 +134,29 @@ func (f *BitwardenConfigForm) rows() []string {
 	if f.connect {
 		status = "Set up a separate SXT profile"
 	}
-	rows := []string{theme.Muted(status), "", formField(w, "Server", f.inputs[0], f.focus == 0), formField(w, "Email", f.inputs[1], f.focus == 1), "", button(2, label)}
+	rows := []string{
+		theme.Muted(status),
+		"",
+		formField(w, "Server", f.inputs[0], f.focus == 0),
+		formField(w, "Email", f.inputs[1], f.focus == 1),
+		"",
+		button(2, label),
+	}
 	if !f.connect {
 		rows = append(rows, button(3, "Use existing CLI"))
 	}
 	rows = append(rows, "")
 	if f.warning != "" {
-		rows = append(rows, theme.Ink(theme.P.Error).Render(ansi.Wrap(theme.Label(f.warning), w, "")))
+		rows = append(
+			rows,
+			theme.Ink(theme.P.Error).Render(ansi.Wrap(theme.Label(f.warning), w, "")),
+		)
 	} else {
-		rows = append(rows, theme.Muted(ansi.Wrap("Blank server uses US · EU https://vault.bitwarden.eu", w, "")), theme.Muted(ansi.Wrap("Saves separately. Other CLI sessions stay signed in.", w, "")))
+		rows = append(
+			rows,
+			theme.Muted(ansi.Wrap("Blank server uses US · EU https://vault.bitwarden.eu", w, "")),
+			theme.Muted(ansi.Wrap("Saves separately. Other CLI sessions stay signed in.", w, "")),
+		)
 	}
 	return rows
 }
@@ -196,9 +213,27 @@ func (f *BitwardenConfigForm) Action() string {
 }
 
 // Keep the identity visible while typing a password or second factor.
-func vaultCredentialCard(w, h int, account config.BitwardenConfig, title, label string, input textinput.Model, warning string) string {
+func vaultCredentialCard(
+	w, h int,
+	account config.BitwardenConfig,
+	title, label string,
+	input textinput.Model,
+	warning string,
+) string {
 	width := max(1, min(64, w-6))
 	server := ansi.Wrap(theme.Label(account.ServerURL), width, "")
 	email := ansi.Wrap(theme.Label(account.Email), width, "")
-	return formCard(w, h, title, []string{theme.Muted(server), theme.Text(email), "", formField(width, label, input, true), ""}, warning)
+	return formCard(
+		w,
+		h,
+		title,
+		[]string{
+			theme.Muted(server),
+			theme.Text(email),
+			"",
+			formField(width, label, input, true),
+			"",
+		},
+		warning,
+	)
 }

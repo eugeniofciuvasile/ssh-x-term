@@ -10,21 +10,25 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func TestFailedFileConnectionReturnsToHosts(t *testing.T) {
 	m := inputFixture(t)
 	m.state = StateSCPFileManager
 	m.scpManager = components.NewSCPManager(config.SSHConnection{})
-	msg := components.FileOpenResult{Owner: m.scpManager, Result: components.SCPConnectionMsg{Err: errors.New("offline")}}
+	msg := components.FileOpenResult{
+		Owner:  m.scpManager,
+		Result: components.SCPConnectionMsg{Err: errors.New("offline")},
+	}
 	m.Update(msg)
 	if m.state != StateConnectionList || m.scpManager != nil || !msg.Owner.IsFinished() {
 		t.Fatal("left disconnected file actions available")
 	}
 	m.Update(msg)
-	if len(m.alerts.items) != 1 || !m.alerts.items[0].failed || m.alerts.items[0].text != "Failed to connect: offline" {
+	if len(m.alerts.items) != 1 || !m.alerts.items[0].failed ||
+		m.alerts.items[0].text != "Failed to connect: offline" {
 		t.Fatalf("expected a single connection failure, got %+v", m.alerts.items)
 	}
 }
@@ -41,7 +45,14 @@ func TestCancelDuringHandshake(t *testing.T) {
 			}
 			defer l.Close()
 			l.SetDeadline(time.Now().Add(3 * time.Second))
-			c := config.SSHConnection{ID: "test", Name: "fixture", Host: "127.0.0.1", Port: l.Addr().(*net.TCPAddr).Port, Username: "test", UsePassword: true}
+			c := config.SSHConnection{
+				ID:          "test",
+				Name:        "fixture",
+				Host:        "127.0.0.1",
+				Port:        l.Addr().(*net.TCPAddr).Port,
+				Username:    "test",
+				UsePassword: true,
+			}
 			m := NewModel()
 			defer m.Close()
 			var cmd tea.Cmd

@@ -17,7 +17,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // The second SSH server runs inside the first channel. It has no listening
@@ -47,7 +47,12 @@ func TestNativeSFTPViaJump(t *testing.T) {
 	endpoint, _ := key()
 	login, priv := key()
 	ca, _ := key()
-	cert := &ssh.Certificate{Key: login.PublicKey(), CertType: ssh.UserCert, ValidPrincipals: []string{"ops"}, ValidBefore: ssh.CertTimeInfinity}
+	cert := &ssh.Certificate{
+		Key:             login.PublicKey(),
+		CertType:        ssh.UserCert,
+		ValidPrincipals: []string{"ops"},
+		ValidBefore:     ssh.CertTimeInfinity,
+	}
 	if err := cert.SignCert(rand.Reader, ca); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +73,18 @@ func TestNativeSFTPViaJump(t *testing.T) {
 	}
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
-	write("trusted", []byte(knownhosts.Line([]string{listener.Addr().String()}, gateway.PublicKey())+"\n"+knownhosts.Line([]string{"app-trust"}, endpoint.PublicKey())+"\n"))
+	write(
+		"trusted",
+		[]byte(
+			knownhosts.Line(
+				[]string{listener.Addr().String()},
+				gateway.PublicKey(),
+			)+"\n"+knownhosts.Line(
+				[]string{"app-trust"},
+				endpoint.PublicKey(),
+			)+"\n",
+		),
+	)
 	write("config", []byte(fmt.Sprintf(`Host app
   HostName app.invalid
   HostKeyAlias app-trust
@@ -87,15 +103,25 @@ Host *
   IdentityFile ~/.ssh/missing
   IdentityFile ~/.ssh/second
 `, port)))
-	server := func(conn net.Conn, signer ssh.Signer, user string) (ssh.Channel, <-chan *ssh.Request, string, error) {
-		cfg := &ssh.ServerConfig{PublicKeyCallback: func(meta ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
-			if meta.User() != user || !bytes.Equal(k.Marshal(), login.PublicKey().Marshal()) {
-				return nil, fmt.Errorf("unexpected login")
-			}
-			return nil, nil
-		}}
+	server := func(
+		conn net.Conn, signer ssh.Signer, user string,
+	) (ssh.Channel, <-chan *ssh.Request, string, error) {
+		cfg := &ssh.ServerConfig{
+			PublicKeyCallback: func(
+				meta ssh.ConnMetadata, k ssh.PublicKey,
+			) (*ssh.Permissions, error) {
+				if meta.User() != user || !bytes.Equal(k.Marshal(), login.PublicKey().Marshal()) {
+					return nil, fmt.Errorf("unexpected login")
+				}
+				return nil, nil
+			},
+		}
 		if user == "ops" {
-			checker := &ssh.CertChecker{IsUserAuthority: func(k ssh.PublicKey) bool { return bytes.Equal(k.Marshal(), ca.PublicKey().Marshal()) }}
+			checker := &ssh.CertChecker{
+				IsUserAuthority: func(k ssh.PublicKey) bool {
+					return bytes.Equal(k.Marshal(), ca.PublicKey().Marshal())
+				},
+			}
 			cfg.PublicKeyCallback = checker.Authenticate
 		}
 		cfg.AddHostKey(signer)

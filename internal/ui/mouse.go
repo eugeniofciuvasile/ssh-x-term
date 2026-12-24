@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type pointerState struct {
@@ -160,7 +160,8 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			if contains(", Settings") {
 				return m.dispatch(",")
 			}
-			if contains(m.keyLabel(hostKeys, "b")+" Bitwarden") || contains(m.keyLabel(hostKeys, "b")+" Local") {
+			if contains(m.keyLabel(hostKeys, "b")+" Bitwarden") ||
+				contains(m.keyLabel(hostKeys, "b")+" Local") {
 				return m.dispatch("b")
 			}
 			if contains(theme.P.Name) {
@@ -230,7 +231,8 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	switch m.state {
 	case StateConnectionList:
 		cl := m.connectionList
-		if m.aliasUser != nil || cl.IsShowingDeleteConfirm() || cl.IsShowingPasswordModal() || cl.IsShowingRenameModal() {
+		if m.aliasUser != nil || cl.IsShowingDeleteConfirm() || cl.IsShowingPasswordModal() ||
+			cl.IsShowingRenameModal() {
 			return nil
 		}
 		if delta != 0 {

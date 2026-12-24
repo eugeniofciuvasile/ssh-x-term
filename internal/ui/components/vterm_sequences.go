@@ -13,7 +13,8 @@ func (vt *VTerminal) isEscapeComplete() bool {
 		}
 		// OSC terminated by ST (ESC \)
 		if len(vt.escapeSeq) >= 2 {
-			if vt.escapeSeq[len(vt.escapeSeq)-2] == 0x1B && vt.escapeSeq[len(vt.escapeSeq)-1] == '\\' {
+			if vt.escapeSeq[len(vt.escapeSeq)-2] == 0x1B &&
+				vt.escapeSeq[len(vt.escapeSeq)-1] == '\\' {
 				return true
 			}
 		}

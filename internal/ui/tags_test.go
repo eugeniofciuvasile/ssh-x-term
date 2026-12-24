@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func TestTagsToolbarAndEditor(t *testing.T) {
@@ -144,7 +144,8 @@ func TestTagSaveActions(t *testing.T) {
 	press("Second")
 	press("enter")
 	press("enter")
-	if m.tagMenu != nil || cl.TagFilter != "Staging" || !slices.Equal(m.tags.For(host), []string{"Staging", "Second"}) {
+	if m.tagMenu != nil || cl.TagFilter != "Staging" ||
+		!slices.Equal(m.tags.For(host), []string{"Staging", "Second"}) {
 		t.Fatal("Enter should save and preserve the original filter")
 	}
 	press("#")
@@ -168,7 +169,8 @@ func TestTagSaveErrorKeepsFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Update(runeKey("f"))
-	if m.tagMenu == nil || m.tagMenu.warning == "" || m.tagMenu.filter != "" || m.connectionList.TagFilter != "" {
+	if m.tagMenu == nil || m.tagMenu.warning == "" || m.tagMenu.filter != "" ||
+		m.connectionList.TagFilter != "" {
 		t.Fatal("failed save changed the filter or lost draft")
 	}
 }

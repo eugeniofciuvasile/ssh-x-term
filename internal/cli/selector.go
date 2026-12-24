@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // SelectorModel tracks the cursor and filter for the compact launcher.
@@ -146,7 +146,15 @@ func (m *SelectorModel) View() string {
 	w := max(1, m.width-1)
 	n := len(m.filteredIndices)
 	start := max(0, m.cursor-min(10, max(1, m.height-6))+1)
-	rows := []string{theme.Between(theme.Chip("SXT")+"  "+theme.Accent("Quick connect"), theme.Muted(fmt.Sprintf("%d hosts ", n)), w), theme.Clip(" "+theme.Muted("Search  ")+theme.Text(theme.Label(m.filter)+"▏"), w), theme.Rule(w)}
+	rows := []string{
+		theme.Between(
+			theme.Chip("SXT")+"  "+theme.Accent("Quick connect"),
+			theme.Muted(fmt.Sprintf("%d hosts ", n)),
+			w,
+		),
+		theme.Clip(" "+theme.Muted("Search  ")+theme.Text(theme.Label(m.filter)+"▏"), w),
+		theme.Rule(w),
+	}
 	for i := start; i < min(start+min(10, max(1, m.height-6)), n); i++ {
 		c := m.connections[m.filteredIndices[i]]
 		name := theme.Label(c.Name)

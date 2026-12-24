@@ -11,14 +11,15 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // GraphViewMode selects topology, hexadecimal inspection or text inspection.
 type GraphViewMode int
 
+// View modes select the route diagram or a packet inspection format.
 const (
 	ViewModeTopology GraphViewMode = iota
 	ViewModeHexDump
@@ -29,7 +30,7 @@ type graphTick struct{ owner *TunnelGraphView }
 
 type resetGraphCopiedMsg struct{}
 
-// TunnelGraphView provides an interactive visual topology diagram and live packet inspector
+// TunnelGraphView provides an interactive visual topology diagram and live packet inspector.
 type TunnelGraphView struct {
 	Connection  config.SSHConnection
 	Tunnels     []config.TunnelConfig
@@ -47,7 +48,7 @@ type TunnelGraphView struct {
 	copied      bool
 }
 
-// NewTunnelGraphView creates a new interactive topology and packet inspector view
+// NewTunnelGraphView creates a new interactive topology and packet inspector view.
 func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraphView {
 	if selectedIdx < 0 || selectedIdx >= len(conn.Tunnels) {
 		selectedIdx = 0
@@ -65,7 +66,7 @@ func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraph
 	}
 }
 
-// Init starts the live statistics polling ticker
+// Init starts the live statistics polling ticker.
 func (tg *TunnelGraphView) Init() tea.Cmd {
 	period := time.Second
 	if theme.Motion && !tg.paused {
@@ -74,7 +75,7 @@ func (tg *TunnelGraphView) Init() tea.Cmd {
 	return tea.Tick(period, func(time.Time) tea.Msg { return graphTick{tg} })
 }
 
-// Update processes key events, live packet updates, and view mode switching
+// Update processes key events, live packet updates, and view mode switching.
 func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case resetGraphCopiedMsg:
@@ -147,7 +148,14 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						if p.Direction == tunnel.DirRemoteToLocal {
 							dirIcon = "◄──"
 						}
-						fmt.Fprintf(&sb, "%s [%s] %s (%d bytes)\n", dirIcon, timeStr, p.Direction, p.Length)
+						fmt.Fprintf(
+							&sb,
+							"%s [%s] %s (%d bytes)\n",
+							dirIcon,
+							timeStr,
+							p.Direction,
+							p.Length,
+						)
 						if tg.mode == ViewModeASCII {
 							sb.WriteString(formatASCIIStream(p.Data))
 						} else {
@@ -238,7 +246,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return tg, nil
 }
 
-// SetSize updates dimensions and scales the viewport for the active view mode
+// SetSize updates dimensions and scales the viewport for the active view mode.
 func (tg *TunnelGraphView) SetSize(width, height int) {
 	tg.width = width
 	tg.height = height
@@ -247,12 +255,12 @@ func (tg *TunnelGraphView) SetSize(width, height int) {
 	tg.viewport.Height = max(1, height-4)
 }
 
-// IsFinished reports whether the user exited the graph view
+// IsFinished reports whether the user exited the graph view.
 func (tg *TunnelGraphView) IsFinished() bool {
 	return tg.finished
 }
 
-// SelectedIndex returns the currently focused tunnel index
+// SelectedIndex returns the currently focused tunnel index.
 func (tg *TunnelGraphView) SelectedIndex() int {
 	return tg.selectedIdx
 }
@@ -260,8 +268,10 @@ func (tg *TunnelGraphView) SelectedIndex() int {
 func (tg *TunnelGraphView) updateViewportContent(pkts []tunnel.TrafficPacket) {
 	if len(pkts) == 0 {
 		tg.viewport.SetContent(lipgloss.NewStyle().Foreground(colorSubText).Render(
-			"\n  Waiting for traffic on this tunnel...\n  Connect your client (e.g. VNC, DB, HTTP) to stream raw packets live.\n",
-		))
+			"\n  Waiting for traffic on this tunnel...\n  Connect your client " +
+				"(e.g. VNC, DB, HTTP) to stream raw packets live.\n",
+		),
+		)
 		return
 	}
 
@@ -331,7 +341,7 @@ func formatASCIIStream(data []byte) string {
 		if b == '\n' {
 			sb.WriteString("\n  ")
 		} else if b == '\r' {
-			// skip CR
+			continue
 		} else if b >= 32 && b <= 126 {
 			sb.WriteByte(b)
 		} else {

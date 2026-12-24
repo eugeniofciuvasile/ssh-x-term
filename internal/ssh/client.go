@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // Client owns the final transport and any private jump connections used to reach it.
@@ -49,7 +49,13 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 			if errors.As(err, &change) {
 				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, change)
 			}
-			return nil, fmt.Errorf("jump %s (%s@%s): %v", hop.HostPattern, hop.Username, hop.Host, err)
+			return nil, fmt.Errorf(
+				"jump %s (%s@%s): %v",
+				hop.HostPattern,
+				hop.Username,
+				hop.Host,
+				err,
+			)
 		}
 		if client.conn != nil {
 			client.jumps = append(client.jumps, client.conn)
@@ -68,13 +74,22 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 	return client, nil
 }
 
-func dialEndpoint(ctx context.Context, c config.SSHConnection, parent *ssh.Client) (*ssh.Client, error) {
+func dialEndpoint(
+	ctx context.Context,
+	c config.SSHConnection,
+	parent *ssh.Client,
+) (*ssh.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	o := c.Options
 	if o == nil {
-		o = &config.SSHOptions{Network: "tcp", ConnectTimeout: 10, PublicKeyAuth: !c.UsePassword, PasswordAuth: c.UsePassword}
+		o = &config.SSHOptions{
+			Network:        "tcp",
+			ConnectTimeout: 10,
+			PublicKeyAuth:  !c.UsePassword,
+			PasswordAuth:   c.UsePassword,
+		}
 		if c.KeyFile != "" {
 			o.IdentityFiles = []string{c.KeyFile}
 		}
@@ -101,8 +116,16 @@ func dialEndpoint(ctx context.Context, c config.SSHConnection, parent *ssh.Clien
 	if len(auth) == 0 {
 		return nil, errors.New("no supported SSH authentication methods enabled")
 	}
-	addr := net.JoinHostPort(strings.TrimSuffix(strings.TrimPrefix(c.Host, "["), "]"), strconv.Itoa(c.Port))
-	cfg := &ssh.ClientConfig{User: c.Username, HostKeyCallback: trust.verify, HostKeyAlgorithms: trust.algorithms(addr), Auth: auth}
+	addr := net.JoinHostPort(
+		strings.TrimSuffix(strings.TrimPrefix(c.Host, "["), "]"),
+		strconv.Itoa(c.Port),
+	)
+	cfg := &ssh.ClientConfig{
+		User:              c.Username,
+		HostKeyCallback:   trust.verify,
+		HostKeyAlgorithms: trust.algorithms(addr),
+		Auth:              auth,
+	}
 	if o.ConnectTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(o.ConnectTimeout)*time.Second)
@@ -130,7 +153,11 @@ func dialEndpoint(ctx context.Context, c config.SSHConnection, parent *ssh.Clien
 	}
 	client := ssh.NewClient(conn, chans, reqs)
 	if o.ServerAliveInterval > 0 {
-		go keepAlive(client, time.Duration(o.ServerAliveInterval)*time.Second, o.ServerAliveCountMax)
+		go keepAlive(
+			client,
+			time.Duration(o.ServerAliveInterval)*time.Second,
+			o.ServerAliveCountMax,
+		)
 	}
 	return client, nil
 }

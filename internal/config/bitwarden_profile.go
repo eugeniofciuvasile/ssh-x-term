@@ -36,22 +36,28 @@ func BitwardenAccount(server, email string) (BitwardenConfig, error) {
 		server = BitwardenCloud
 	}
 	u, err := url.Parse(server)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(server, "?#\\") {
-		return BitwardenConfig{}, errors.New("Enter an HTTPS server URL without credentials, query or fragment.")
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		u.RawQuery != "" ||
+		u.ForceQuery ||
+		u.Fragment != "" ||
+		strings.ContainsAny(server, "?#\\") {
+		return BitwardenConfig{}, errors.New(
+			"enter an HTTPS server URL without credentials, query or fragment",
+		)
 	}
 	if port := u.Port(); port != "" {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
-			return BitwardenConfig{}, errors.New("Enter a server port between 1 and 65535.")
+			return BitwardenConfig{}, errors.New("enter a server port between 1 and 65535")
 		}
 	} else if strings.HasSuffix(u.Host, ":") {
-		return BitwardenConfig{}, errors.New("Enter a server port after the colon.")
+		return BitwardenConfig{}, errors.New("enter a server port after the colon")
 	}
 	u.Host = strings.ToLower(u.Host)
 	email = strings.TrimSpace(email)
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email || strings.HasPrefix(email, "-") {
-		return BitwardenConfig{}, errors.New("Enter a valid account email.")
+		return BitwardenConfig{}, errors.New("enter a valid account email")
 	}
 	return BitwardenConfig{ServerURL: strings.TrimRight(u.String(), "/"), Email: email}, nil
 }
@@ -81,7 +87,7 @@ func LoadBitwardenProfile() (*BitwardenProfile, error) {
 		return p, nil
 	}
 	if err := json.Unmarshal(data, p); err != nil || p.Version != 1 {
-		return nil, errors.New("Invalid bitwarden.json. Check the file before reconnecting.")
+		return nil, errors.New("invalid bitwarden.json. Check the file before reconnecting")
 	}
 	if !p.Account.External() {
 		p.Account, err = BitwardenAccount(p.Account.ServerURL, p.Account.Email)

@@ -27,7 +27,15 @@ type Settings struct {
 
 // DefaultSettings returns the initial preferences for a new installation.
 func DefaultSettings() Settings {
-	return Settings{Version: 1, Mouse: true, Popups: "all", PopupSeconds: 5, Theme: "Lagoon", Startup: "local", Glyphs: "safe"}
+	return Settings{
+		Version:      1,
+		Mouse:        true,
+		Popups:       "all",
+		PopupSeconds: 5,
+		Theme:        "Lagoon",
+		Startup:      "local",
+		Glyphs:       "safe",
+	}
 }
 
 // LoadSettings reads user preferences, filling absent fields from version-compatible defaults.
@@ -57,8 +65,10 @@ func LoadSettings() (Settings, error) {
 }
 
 func (s Settings) valid() bool {
-	return s.PopupSeconds >= 1 && s.PopupSeconds <= 60 && (s.Popups == "all" || s.Popups == "errors" || s.Popups == "history") &&
-		s.Version == 1 && s.Theme != "" && (s.Startup == "local" || s.Startup == "bitwarden") &&
+	return s.PopupSeconds >= 1 && s.PopupSeconds <= 60 &&
+		(s.Popups == "all" || s.Popups == "errors" || s.Popups == "history") &&
+		s.Version == 1 && s.Theme != "" &&
+		(s.Startup == "local" || s.Startup == "bitwarden") &&
 		(s.Glyphs == "safe" || s.Glyphs == "plain" || s.Glyphs == "unicode")
 }
 

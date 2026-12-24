@@ -7,9 +7,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type routeNode struct {
@@ -25,7 +25,11 @@ func (tg *TunnelGraphView) View() string {
 	}
 	t := tg.Tunnels[tg.selectedIdx]
 	rt := tg.engine.GetRuntimeInfo(t.ID)
-	nav := theme.Between(theme.Chip(strings.ToUpper(string(t.Type)))+"  "+theme.Text(theme.Label(t.Name)), theme.Muted(fmt.Sprintf("‹  %d / %d  › ", tg.selectedIdx+1, len(tg.Tunnels))), w)
+	nav := theme.Between(
+		theme.Chip(strings.ToUpper(string(t.Type)))+"  "+theme.Text(theme.Label(t.Name)),
+		theme.Muted(fmt.Sprintf("‹  %d / %d  › ", tg.selectedIdx+1, len(tg.Tunnels))),
+		w,
+	)
 	if tg.mode != ViewModeTopology {
 		mode := "Hex + ASCII"
 		if tg.mode == ViewModeASCII {
@@ -37,11 +41,29 @@ func (tg *TunnelGraphView) View() string {
 		if tg.copied {
 			mode += "    Copied"
 		}
-		return theme.Frame(strings.Join([]string{nav, theme.Rule(w), theme.Accent(" Capture on    " + mode), "", tg.viewport.View()}, "\n"), w, h)
+		return theme.Frame(
+			strings.Join(
+				[]string{
+					nav,
+					theme.Rule(w),
+					theme.Accent(" Capture on    " + mode),
+					"",
+					tg.viewport.View(),
+				},
+				"\n",
+			),
+			w,
+			h,
+		)
 	}
 	nodes := []routeNode{
 		{"Local listener", address(t.BindHost, t.BindPort), "This machine", theme.P.Accent},
-		{"SSH gateway", address(tg.Connection.Host, tg.Connection.Port), tg.Connection.Username, theme.P.Link},
+		{
+			"SSH gateway",
+			address(tg.Connection.Host, tg.Connection.Port),
+			tg.Connection.Username,
+			theme.P.Link,
+		},
 		{"Remote target", address(t.TargetHost, t.TargetPort), "Service", theme.P.Gold},
 	}
 	links := []string{"SSH", "TCP"}
@@ -54,7 +76,8 @@ func (tg *TunnelGraphView) View() string {
 		explain = "Connections on the SSH server travel back to a service on this computer."
 	case config.TunnelTypeDynamic:
 		nodes[0].name = "SOCKS5 proxy"
-		nodes[2].name, nodes[2].endpoint, nodes[2].detail = "Destination", "Chosen by client", "Per request"
+		nodes[2].name = "Destination"
+		nodes[2].endpoint, nodes[2].detail = "Chosen by client", "Per request"
 		explain = "Each SOCKS5 client chooses a destination through the SSH gateway."
 	}
 	preview := "Route preview · no listener"
@@ -66,7 +89,11 @@ func (tg *TunnelGraphView) View() string {
 	if tg.paused {
 		preview += "   ·   Frozen"
 	}
-	lines := []string{nav, theme.Rule(w), theme.Between(" "+tunnelStatus(rt), theme.Muted(preview+" "), w)}
+	lines := []string{
+		nav,
+		theme.Rule(w),
+		theme.Between(" "+tunnelStatus(rt), theme.Muted(preview+" "), w),
+	}
 	if h >= 17 {
 		lines = append(lines, "")
 	}
@@ -88,20 +115,36 @@ func (tg *TunnelGraphView) View() string {
 	lines = append(lines, theme.Rule(w))
 	if w >= 63 {
 		var labels, values string
-		for i, stat := range []string{fmt.Sprint(rt.ActiveConns), formatBytes(rt.BytesIn), formatBytes(rt.BytesOut), uptime} {
+		for i, stat := range []string{
+			fmt.Sprint(rt.ActiveConns),
+			formatBytes(rt.BytesIn),
+			formatBytes(rt.BytesOut),
+			uptime,
+		} {
 			size := w / 4
 			if i == 3 {
 				size = w - 3*size
 			}
-			labels += theme.Muted(theme.Fit("  "+[]string{"CLIENTS", "FORWARD →", "REPLY ←", "UPTIME"}[i], size))
+			labels += theme.Muted(
+				theme.Fit("  "+[]string{"CLIENTS", "FORWARD →", "REPLY ←", "UPTIME"}[i], size),
+			)
 			values += theme.Accent(theme.Fit("  "+stat, size))
 		}
 		lines = append(lines, labels, values)
 	} else {
-		lines = append(lines, theme.Text(fmt.Sprintf(" %d clients    %s", rt.ActiveConns, uptime)), theme.Accent(" ↑ "+formatBytes(rt.BytesOut)+"    ↓ "+formatBytes(rt.BytesIn)))
+		lines = append(
+			lines,
+			theme.Text(fmt.Sprintf(" %d clients    %s", rt.ActiveConns, uptime)),
+			theme.Accent(" ↑ "+formatBytes(rt.BytesOut)+"    ↓ "+formatBytes(rt.BytesIn)),
+		)
 	}
 	if rt.Status == tunnel.StatusActive && h-len(lines) >= 4 && w >= 42 {
-		lines = append(lines, "", tg.traffic.chart(w, "Forward →", 0), tg.traffic.chart(w, "Reply   ←", 1))
+		lines = append(
+			lines,
+			"",
+			tg.traffic.chart(w, "Forward →", 0),
+			tg.traffic.chart(w, "Reply   ←", 1),
+		)
 	}
 	if rt.LastError != "" {
 		lines = append(lines, errorStyle.Render(" ! "+theme.Label(rt.LastError)))
@@ -127,7 +170,9 @@ func (tg *TunnelGraphView) drawRoute(nodes []routeNode, links []string, w, h int
 			if i > 0 && h >= 13 {
 				lines = append(lines, theme.Muted(" │  "+links[i-1]+" ↓"))
 			}
-			label := theme.Ink(n.color).Bold(true).Render(" " + prefix + " " + theme.Fit(n.name, 17))
+			label := theme.Ink(n.color).
+				Bold(true).
+				Render(" " + prefix + " " + theme.Fit(n.name, 17))
 			lines = append(lines, label+theme.Text(theme.Label(n.endpoint)))
 		}
 		return strings.Join(lines, "\n")
@@ -159,17 +204,37 @@ func (tg *TunnelGraphView) drawRoute(nodes []routeNode, links []string, w, h int
 			if h >= 19 {
 				offset += "\n"
 			}
-			parts = append(parts, offset+theme.Muted(center(links[i-1], linkW))+"\n"+theme.Ink(theme.P.Accent).Render(string(track)))
+			parts = append(
+				parts,
+				offset+theme.Muted(
+					center(links[i-1], linkW),
+				)+"\n"+theme.Ink(theme.P.Accent).
+					Render(string(track)),
+			)
 		}
 		ink := theme.Ink(n.color)
 		inner := nodeW - 2
-		rows := []string{ink.Bold(true).Render(center(n.name, inner)), theme.Text(center(n.endpoint, inner)), theme.Muted(center(n.detail, inner))}
+		rows := []string{
+			ink.Bold(true).Render(center(n.name, inner)),
+			theme.Text(center(n.endpoint, inner)),
+			theme.Muted(center(n.detail, inner)),
+		}
 		if h >= 19 {
 			rows = append([]string{""}, append(rows, "")...)
 		}
-		parts = append(parts, lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(n.color).Render(strings.Join(rows, "\n")))
+		parts = append(
+			parts,
+			lipgloss.NewStyle().
+				Border(lipgloss.RoundedBorder()).
+				BorderForeground(n.color).
+				Render(strings.Join(rows, "\n")),
+		)
 	}
-	return lipgloss.PlaceHorizontal(w, lipgloss.Center, lipgloss.JoinHorizontal(lipgloss.Top, parts...))
+	return lipgloss.PlaceHorizontal(
+		w,
+		lipgloss.Center,
+		lipgloss.JoinHorizontal(lipgloss.Top, parts...),
+	)
 }
 
 // Keep recent byte rates only while the graph is visible.
@@ -221,5 +286,11 @@ func (s trafficSeries) chart(w int, label string, index int) string {
 	if index == 1 {
 		color = theme.P.Link
 	}
-	return "  " + theme.Muted(label) + "  " + theme.Ink(color).Render(theme.Right(chart.String(), width)) + "  " + theme.Text(value)
+	return "  " + theme.Muted(
+		label,
+	) + "  " + theme.Ink(color).
+		Render(theme.Right(chart.String(), width)) +
+		"  " + theme.Text(
+		value,
+	)
 }

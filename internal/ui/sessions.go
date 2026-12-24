@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 // The component pointer is a unique generation, including after authentication
@@ -82,7 +82,11 @@ func newPane(c config.SSHConnection, source string) *pane {
 	if c.OneTime {
 		source = "once"
 	}
-	return &pane{term: components.NewTerminalComponent(c), name: c.Name, ref: config.ProfileRef{Source: source, ID: c.WorkspaceID()}}
+	return &pane{
+		term: components.NewTerminalComponent(c),
+		name: c.Name,
+		ref:  config.ProfileRef{Source: source, ID: c.WorkspaceID()},
+	}
 }
 
 func (p *pane) send(msg tea.Msg) tea.Cmd {
@@ -202,7 +206,10 @@ func (m *Model) onShell(event shellEvent) tea.Cmd {
 		}
 		return nil
 	}
-	foreground := !m.desk.managing() && m.state == StateSSHTerminal && p == m.desk.focused() && m.layouts == nil && !m.queue.visible && !m.alerts.open
+	foreground := !m.desk.managing() && m.state == StateSSHTerminal && p == m.desk.focused() &&
+		m.layouts == nil &&
+		!m.queue.visible &&
+		!m.alerts.open
 	switch result := event.msg.(type) {
 	case components.SSHSessionMsg:
 		if result.Error != nil {
@@ -240,8 +247,12 @@ func (m *Model) splitPicker(direction string) {
 	if tab == nil {
 		return
 	}
-	if (direction == pickColumns || direction == pickRows) && len(tab.panes) >= config.MaxWorkspacePanes {
-		m.problem("Shell", fmt.Sprintf("This tab has %d panes. Open a new tab instead.", config.MaxWorkspacePanes))
+	if (direction == pickColumns || direction == pickRows) &&
+		len(tab.panes) >= config.MaxWorkspacePanes {
+		m.problem(
+			"Shell",
+			fmt.Sprintf("This tab has %d panes. Open a new tab instead.", config.MaxWorkspacePanes),
+		)
 		return
 	}
 	m.desk.exitMode()

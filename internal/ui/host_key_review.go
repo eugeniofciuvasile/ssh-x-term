@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // A review owns the original mismatch, even when other tabs report errors.
@@ -62,7 +62,10 @@ func (r *keyReview) body(w int) string {
 	}
 	add("Host   "+c.Endpoint(), theme.Text)
 	add("Record   "+c.Record(), theme.Text)
-	add(fmt.Sprintf("~/.ssh/known_hosts   ·   line %d   ·   Backup before update", c.Line()), theme.Muted)
+	add(
+		fmt.Sprintf("~/.ssh/known_hosts   ·   line %d   ·   Backup before update", c.Line()),
+		theme.Muted,
+	)
 	add("Saved fingerprint   ·   "+c.SavedAlgorithm(), theme.Muted)
 	add(c.Saved(), theme.Text)
 	add("Presented fingerprint   ·   "+c.Algorithm(), theme.Muted)
@@ -72,8 +75,15 @@ func (r *keyReview) body(w int) string {
 	} else {
 		add("Replace the saved key with the new key.", theme.Text)
 	}
-	add("A changed key can mean interception. Verify the full fingerprint with your administrator or server console.", func(v string) string { return theme.Ink(theme.P.Gold).Render(v) })
-	add("After verification, type its last 8 characters or paste the full SHA256 fingerprint.", theme.Text)
+	add(
+		"A changed key can mean interception. Verify the full fingerprint "+
+			"with your administrator or server console.",
+		func(v string) string { return theme.Ink(theme.P.Gold).Render(v) },
+	)
+	add(
+		"After verification, type its last 8 characters or paste the full SHA256 fingerprint.",
+		theme.Text,
+	)
 	switch {
 	case r.saving:
 		add("Saving verified key…", theme.Accent)
@@ -91,7 +101,16 @@ func (r *keyReview) fits(w, h int) bool {
 
 func (r *keyReview) view(w, h int) string {
 	if !r.fits(w, h) {
-		return theme.Card(w, h, "Host key changed", ansi.Wrap("Enlarge the terminal to review both fingerprints. Esc cancels.", max(1, w-6), ""))
+		return theme.Card(
+			w,
+			h,
+			"Host key changed",
+			ansi.Wrap(
+				"Enlarge the terminal to review both fingerprints. Esc cancels.",
+				max(1, w-6),
+				"",
+			),
+		)
 	}
 	return theme.Panel(w, h, "Host key changed", r.action(), r.body(w), true)
 }
@@ -124,11 +143,12 @@ func (m *Model) reviewKey(k tea.KeyMsg) tea.Cmd {
 		if k.Paste {
 			s = strings.TrimSpace(s)
 			if s != fp {
-				r.input, r.warning = "", "Pasted fingerprint does not match. Check the trusted source."
+				r.input = ""
+				r.warning = "Pasted fingerprint does not match. Check the trusted source."
 				return nil
 			}
 			r.input = fp
-		} else if len(r.input)+len(s) <= len(fp) && strings.IndexFunc(s, func(ch rune) bool { return ch < 33 || ch > 126 }) < 0 {
+		} else if len(r.input)+len(s) <= len(fp) && printableFingerprintText(s) {
 			r.input += s
 		}
 	case tea.KeyEnter:
@@ -162,7 +182,10 @@ func (m *Model) finishKeyReview(result keyReviewResult) tea.Cmd {
 			n.items[i].change = nil
 		}
 	}
-	m.success("Host key", "Updated "+r.change.Record()+" · Backup ~/.ssh/"+filepath.Base(result.backup))
+	m.success(
+		"Host key",
+		"Updated "+r.change.Record()+" · Backup ~/.ssh/"+filepath.Base(result.backup),
+	)
 	for _, tab := range m.desk.tabs {
 		for _, p := range tab.panes {
 			retry := r.owner == p.term && m.state == StateSSHTerminal && p == m.desk.focused()
@@ -173,4 +196,9 @@ func (m *Model) finishKeyReview(result keyReviewResult) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// printableFingerprintText excludes control characters from the review fields.
+func printableFingerprintText(value string) bool {
+	return strings.IndexFunc(value, func(r rune) bool { return r < 33 || r > 126 }) < 0
 }

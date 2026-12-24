@@ -51,19 +51,37 @@ func (c *HostKeyChange) Presented() string { return ssh.FingerprintSHA256(c.pres
 func (c *HostKeyChange) Line() int { return c.old.Line }
 
 func (c *HostKeyChange) Error() string {
-	return fmt.Sprintf("SSH host key changed for %s (%s). Saved %s %s on line %d. Presented %s %s. Verify independently before updating ~/.ssh/known_hosts.", c.endpoint, c.Record(), c.SavedAlgorithm(), c.Saved(), c.Line(), c.Algorithm(), c.Presented())
+	return fmt.Sprintf(
+		"SSH host key changed for %s (%s). Saved %s %s on line %d. "+
+			"Presented %s %s. Verify independently before updating ~/.ssh/known_hosts.",
+		c.endpoint,
+		c.Record(),
+		c.SavedAlgorithm(),
+		c.Saved(),
+		c.Line(),
+		c.Algorithm(),
+		c.Presented(),
+	)
 }
 
 // Unwrap preserves the verification failure for callers using errors.As.
 func (c *HostKeyChange) Unwrap() error { return c.cause }
 
-var errHostFileChanged = errors.New("known_hosts changed or is no longer safe to edit. Reconnect to review the current record")
+var errHostFileChanged = errors.New(
+	"known_hosts changed or is no longer safe to edit. Reconnect to review the current record",
+)
 
 // Only offer an update for an unambiguous record in the personal file.
 // A new algorithm requires exactly one existing record to identify the host.
-func reviewableChange(endpoint, lookup string, paths []string, mismatch *knownhosts.KeyError, key ssh.PublicKey) *HostKeyChange {
+func reviewableChange(
+	endpoint, lookup string,
+	paths []string,
+	mismatch *knownhosts.KeyError,
+	key ssh.PublicKey,
+) *HostKeyChange {
 	home, err := os.UserHomeDir()
-	if err != nil || len(paths) != 1 || expandHome(paths[0]) != filepath.Join(home, ".ssh", "known_hosts") {
+	if err != nil || len(paths) != 1 ||
+		expandHome(paths[0]) != filepath.Join(home, ".ssh", "known_hosts") {
 		return nil
 	}
 	if _, cert := key.(*ssh.Certificate); cert {
@@ -88,7 +106,13 @@ func reviewableChange(endpoint, lookup string, paths []string, mismatch *knownho
 	if _, cert := old.Key.(*ssh.Certificate); cert {
 		return nil
 	}
-	c := &HostKeyChange{endpoint: endpoint, lookup: lookup, old: old, presented: key, cause: mismatch}
+	c := &HostKeyChange{
+		endpoint:  endpoint,
+		lookup:    lookup,
+		old:       old,
+		presented: key,
+		cause:     mismatch,
+	}
 	data, err := readHostFile(old.Filename)
 	if err != nil {
 		return nil
@@ -106,7 +130,8 @@ func readHostFile(path string) ([]byte, error) {
 		return nil, errHostFileChanged
 	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o222 != 0o200) {
+	if err != nil || !info.Mode().IsRegular() ||
+		(runtime.GOOS != "windows" && info.Mode().Perm()&0o222 != 0o200) {
 		return nil, errHostFileChanged
 	}
 	return os.ReadFile(path)
@@ -128,11 +153,13 @@ func (c *HostKeyChange) record(data []byte) (int, string, error) {
 	}
 	line, _, _ := bytes.Cut(data[offset:], []byte("\n"))
 	fields := bytes.Fields(line)
-	if len(fields) < 3 || string(fields[1]) != c.SavedAlgorithm() || !bytes.Equal(fields[2], encodedKey(c.old.Key)) {
+	if len(fields) < 3 || string(fields[1]) != c.SavedAlgorithm() ||
+		!bytes.Equal(fields[2], encodedKey(c.old.Key)) {
 		return 0, "", errHostFileChanged
 	}
 	name := string(fields[0])
-	if strings.ContainsAny(name, ",*?!@") || (name != c.Record() && !strings.HasPrefix(name, "|1|")) {
+	if strings.ContainsAny(name, ",*?!@") ||
+		(name != c.Record() && !strings.HasPrefix(name, "|1|")) {
 		return 0, "", errHostFileChanged
 	}
 	for _, field := range fields[:2] {
@@ -190,7 +217,8 @@ func (c *HostKeyChange) Save() (string, error) {
 		return "", errHostFileChanged
 	}
 	current := reviewableChange(c.endpoint, c.lookup, []string{path}, mismatch, c.presented)
-	if current == nil || current.snapshot != c.snapshot || current.Line() != c.Line() || current.Saved() != c.Saved() {
+	if current == nil || current.snapshot != c.snapshot || current.Line() != c.Line() ||
+		current.Saved() != c.Saved() {
 		return "", errHostFileChanged
 	}
 	next := c.updatedFile(data, pos, name)
@@ -200,7 +228,8 @@ func (c *HostKeyChange) Save() (string, error) {
 	}
 	defer os.Remove(temp)
 	verify, err = knownhosts.New(temp)
-	if err != nil || verify(c.lookup, addr, c.presented) != nil || (verify(c.lookup, addr, c.old.Key) == nil) != c.AddsAlgorithm() {
+	if err != nil || verify(c.lookup, addr, c.presented) != nil ||
+		(verify(c.lookup, addr, c.old.Key) == nil) != c.AddsAlgorithm() {
 		return "", errors.New("cannot verify the updated host keys")
 	}
 	backup, err := stageHostFile(path+".sxt-backup-*", data)

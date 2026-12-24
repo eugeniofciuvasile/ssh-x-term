@@ -1,4 +1,4 @@
-module github.com/eugeniofciuvasile/ssh-x-term
+module github.com/eugeniofciuvasile/ssh-x-term/v3
 
 go 1.25.0
 

@@ -6,11 +6,9 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
-
-// === Async command creators ===
 
 func (m *Model) loadPersonalVaultConnections() tea.Cmd {
 	m.loading = true
@@ -38,7 +36,7 @@ func loadConnectionsCmd(backend config.Storage) tea.Cmd {
 					log.Printf("LoadConnectionsFinishedMsg: no selected collection in Bitwarden")
 					return LoadConnectionsFinishedMsg{Err: fmt.Errorf("no selected collection")}
 				}
-				err = b.LoadConnectionsByCollectionId(coll.ID)
+				err = b.LoadConnectionsByCollectionID(coll.ID)
 			}
 			if err != nil {
 				log.Printf("LoadConnectionsFinishedMsg: error loading bitwarden: %v", err)
@@ -78,7 +76,7 @@ func loadBitwardenOrganizationsCmd(bw *config.BitwardenManager) tea.Cmd {
 
 func loadBitwardenCollectionsCmd(bw *config.BitwardenManager, orgID string) tea.Cmd {
 	return func() tea.Msg {
-		if err := bw.LoadCollectionsByOrganizationId(orgID); err != nil {
+		if err := bw.LoadCollectionsByOrganizationID(orgID); err != nil {
 			log.Printf("BitwardenLoadCollectionsMsg: error loading collections: %v", err)
 			return BitwardenLoadCollectionsMsg{Err: err}
 		}
@@ -86,10 +84,16 @@ func loadBitwardenCollectionsCmd(bw *config.BitwardenManager, orgID string) tea.
 	}
 }
 
-func loadBitwardenConnectionsByCollectionCmd(bw *config.BitwardenManager, collectionID string) tea.Cmd {
+func loadBitwardenConnectionsByCollectionCmd(
+	bw *config.BitwardenManager,
+	collectionID string,
+) tea.Cmd {
 	return func() tea.Msg {
-		if err := bw.LoadConnectionsByCollectionId(collectionID); err != nil {
-			log.Printf("BitwardenLoadConnectionsByCollectionMsg: error loading connections: %v", err)
+		if err := bw.LoadConnectionsByCollectionID(collectionID); err != nil {
+			log.Printf(
+				"BitwardenLoadConnectionsByCollectionMsg: error loading connections: %v",
+				err,
+			)
 			return BitwardenLoadConnectionsByCollectionMsg{Err: err}
 		}
 		return BitwardenLoadConnectionsByCollectionMsg{Connections: bw.ListConnections()}
@@ -128,8 +132,10 @@ func saveConnectionCmd(
 		var err error
 		if isEdit {
 			err = backend.EditConnection(conn)
-		} else if bitwardenManager != nil && backend == bitwardenManager && !bitwardenManager.IsPersonalVault() {
-			col, org := bitwardenCollectionList.SelectedCollection(), bitwardenOrganizationList.SelectedOrganization()
+		} else if bitwardenManager != nil && backend == bitwardenManager &&
+			!bitwardenManager.IsPersonalVault() {
+			col := bitwardenCollectionList.SelectedCollection()
+			org := bitwardenOrganizationList.SelectedOrganization()
 			if col == nil || org == nil {
 				return SaveConnectionResultMsg{Err: fmt.Errorf("select a vault collection first")}
 			}

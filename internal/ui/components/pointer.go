@@ -10,7 +10,8 @@ import (
 func (cl *ConnectionList) HostAt(x, y int) int {
 	side, _, _, size, start := cl.tableBounds()
 	i := start + y - 3
-	if x < 1 || x >= hostTableWidth(cl.width, side)-1 || y < 3 || y >= size+3 || i >= len(cl.list.VisibleItems()) {
+	if x < 1 || x >= hostTableWidth(cl.width, side)-1 || y < 3 || y >= size+3 ||
+		i >= len(cl.list.VisibleItems()) {
 		return -1
 	}
 	return i

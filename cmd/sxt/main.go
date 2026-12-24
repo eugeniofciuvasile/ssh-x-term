@@ -1,335 +1,150 @@
 // Command sxt manages SSH sessions, file transfers and tunnels in the terminal.
+//
+// Start sxt without arguments to open the workspace, use -l for a compact
+// selector, or pass [user@]alias to connect directly. Use -G with an alias to
+// inspect the native SSH settings without contacting a server.
 package main
 
 import (
 	"flag"
 	"fmt"
-	"log"
 	"os"
-	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/cli"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui"
 )
 
+// Version and BuildDate are supplied by the release build. A versioned
+// go install records its module version in the executable's build info.
 var (
-	// Version is set during build time
-	Version = "dev"
-	// BuildDate is set during build time
-	BuildDate = "unknown"
+	Version   string
+	BuildDate string
 )
+
+func versionString() string {
+	version := Version
+	if version == "" {
+		version = "v3.0.0-dev"
+		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" &&
+			info.Main.Version != "(devel)" {
+			version = info.Main.Version
+		}
+	}
+	if BuildDate != "" {
+		return fmt.Sprintf("ssh-x-term version %s (built on %s)", version, BuildDate)
+	}
+	return "ssh-x-term version " + version
+}
 
 func main() {
-	// Parse command-line flags
-	listFlag := flag.Bool("l", false, "List and select from saved SSH connections")
-	initFlag := flag.Bool("i", false, "Check local profiles without migrating SSH config")
-	connectFlag := flag.String("c", "", "Connect directly to a saved connection by ID")
-	destination := flag.String("ssh", "", "Resolve and connect to an alias in Go")
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "sxt:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	list := flag.Bool("l", false, "Choose a saved connection")
+	check := flag.Bool("i", false, "Count local profiles without migrating SSH config")
+	id := flag.String("c", "", "Connect to a saved profile by ID")
+	destination := flag.String("ssh", "", "Connect to an SSH alias")
 	configFile := flag.String("F", "", "Read an alternate SSH config for a destination")
 	inspect := flag.Bool("G", false, "Print native settings without connecting")
-	asUser := flag.String("as", "", "One-time SSH username")
-	versionFlag := flag.Bool("v", false, "Show version information")
-	helpFlag := flag.Bool("h", false, "Show help")
+	asUser := flag.String("as", "", "Use a one-time SSH username")
+	version := flag.Bool("v", false, "Show version information")
+	help := flag.Bool("h", false, "Show help")
+	flag.BoolVar(version, "version", false, "Show version information")
+	flag.BoolVar(help, "help", false, "Show help")
 	flag.Parse()
 
-	// Handle -v flag for version
-	if *versionFlag {
-		fmt.Printf("ssh-x-term version %s (built on %s)\n", Version, BuildDate)
-		os.Exit(0)
-	}
-
-	// Handle -h flag for help
-	if *helpFlag {
+	switch {
+	case *version:
+		fmt.Println(versionString())
+		return nil
+	case *help:
 		printHelp()
-		os.Exit(0)
+		return nil
 	}
 
-	if *configFile != "" || *inspect || *destination != "" || flag.NArg() != 0 || *asUser != "" {
-		alias, username := *destination, *asUser
-		if alias == "" && flag.NArg() == 1 {
-			alias = flag.Arg(0)
-			if u, host, ok := strings.Cut(alias, "@"); ok {
-				if username != "" || u == "" {
-					fmt.Fprintln(os.Stderr, "Select a single SSH username")
-					os.Exit(2)
-				}
-				username, alias = u, host
+	alias, username := *destination, *asUser
+	if alias == "" && flag.NArg() == 1 {
+		alias = flag.Arg(0)
+		if u, host, ok := strings.Cut(alias, "@"); ok {
+			if username != "" || u == "" {
+				usageError()
 			}
-		} else if flag.NArg() != 0 {
-			printHelp()
-			os.Exit(2)
+			username, alias = u, host
 		}
-		if *initFlag || *listFlag || *connectFlag != "" || alias == "" {
-			printHelp()
-			os.Exit(2)
-		}
-		if err := runAlias(alias, username, *configFile, *inspect); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
+	} else if flag.NArg() != 0 {
+		usageError()
 	}
-	if *initFlag {
-		runInitialization()
-		return
+	requestAlias := alias != "" || *configFile != "" || *inspect || username != "" ||
+		flag.NArg() != 0
+	modes := 0
+	for _, selected := range []bool{*check, *list, *id != "", requestAlias} {
+		if selected {
+			modes++
+		}
 	}
-
-	logfilePath := os.Getenv("SSH_X_TERM_LOG")
-	if logfilePath == "" {
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			log.Fatalf("Unable to get user home directory: %v", err)
-		}
-		configDir := filepath.Join(homeDir, ".config", "ssh-x-term")
-		if err := os.MkdirAll(configDir, 0700); err != nil {
-			log.Fatalf("Unable to create config directory: %v", err)
-		}
-		logfilePath = filepath.Join(configDir, "sxt.log")
+	if modes > 1 || (requestAlias && alias == "") {
+		usageError()
+	}
+	if requestAlias {
+		return runAlias(alias, username, *configFile, *inspect)
+	}
+	if *check {
+		return runInitialization()
 	}
 
-	logCloser, err := tea.LogToFile(logfilePath, "")
+	logFile, err := openLog()
 	if err != nil {
-		log.Fatalf("Unable to set Bubble Tea log file: %v", err)
+		return err
 	}
-	defer func() {
-		if logCloser != nil {
-			logCloser.Close()
-		}
-	}()
-
-	if *connectFlag != "" {
-		runDirectConnect(*connectFlag)
-		return
-	}
-	if *listFlag {
-		runQuickConnect()
-		return
-	}
-
-	runApp()
-}
-
-func runApp() {
-	// Create UI model
-	model := ui.NewModel()
-	defer model.Close()
-
-	// Initialize the Bubble Tea program
-	p := tea.NewProgram(
-		model,
-		tea.WithAltScreen(),
-	)
-
-	// Run the program
-	if _, err := p.Run(); err != nil {
-		log.Printf("Error running program: %v\n", err)
-		os.Exit(1)
+	defer logFile.Close()
+	switch {
+	case *id != "":
+		return runDirectConnect(*id)
+	case *list:
+		return runQuickConnect()
+	default:
+		model := ui.NewModel()
+		defer model.Close()
+		_, err := tea.NewProgram(model, tea.WithAltScreen()).Run()
+		return err
 	}
 }
 
-func runQuickConnect() {
-	// Load SSH config directly
-	sshConfigManager, err := config.NewSSHConfigManager()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading SSH config: %v\n", err)
-		os.Exit(1)
-	}
-
-	if err := sshConfigManager.Load(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading connections: %v\n", err)
-		os.Exit(1)
-	}
-
-	connections := sshConfigManager.ListConnections()
-	if len(connections) == 0 {
-		fmt.Println("No saved connections found.")
-		os.Exit(0)
-	}
-
-	// Show connection selector
-	selector := cli.NewSelector(connections)
-	p := tea.NewProgram(selector)
-
-	finalModel, err := p.Run()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error running selector: %v\n", err)
-		os.Exit(1)
-	}
-
-	// Get the selected connection
-	selectorModel := finalModel.(*cli.SelectorModel)
-	choice := selectorModel.Choice()
-
-	if choice == nil {
-		// User canceled
-		fmt.Println("Connection canceled.")
-		os.Exit(0)
-	}
-
-	// Connect with the same client as the full UI
-	fmt.Printf("Connecting to %s...\n", choice.Name)
-	if err := cli.ConnectDirect(*choice); err != nil {
-		fmt.Fprintf(os.Stderr, "Connection failed: %v\n", err)
-		os.Exit(1)
-	}
-}
-
-func runInitialization() {
-	sshConfigManager, err := config.NewSSHConfigManager()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error initializing SSH config: %v\n", err)
-		os.Exit(1)
-	}
-
-	if err := sshConfigManager.Load(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading SSH config: %v\n", err)
-		os.Exit(1)
-	}
-
-	fmt.Println()
-	fmt.Println("✓ Read local profiles. No migration performed.")
-	fmt.Println()
-
-	connections := sshConfigManager.ListConnections()
-	if len(connections) > 0 {
-		fmt.Printf("✓ Found %d connection(s)\n", len(connections))
-	} else {
-		fmt.Println("No connections found. Use 'sxt' to add connections via the full TUI.")
-	}
-
-	fmt.Println()
-	fmt.Println("You can now use:")
-	fmt.Println("  • sxt         - Launch full TUI")
-	fmt.Println("  • sxt -l      - Quick connect mode")
-	fmt.Println("  • sxt -c <id> - Direct connect by ID")
-	fmt.Println("  • sxt -v 	 	 - Show version")
-}
-
-func runDirectConnect(connectionID string) {
-	// Load SSH config
-	sshConfigManager, err := config.NewSSHConfigManager()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading SSH config: %v\n", err)
-		os.Exit(1)
-	}
-
-	if err := sshConfigManager.Load(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading connections: %v\n", err)
-		os.Exit(1)
-	}
-
-	// Authentication is resolved lazily after host verification.
-	var conn config.SSHConnection
-	found := false
-	for _, c := range sshConfigManager.ListConnections() {
-		if c.ID == connectionID {
-			conn, found = c, true
-			break
-		}
-	}
-	if !found {
-		fmt.Fprintf(os.Stderr, "Error: Connection with ID '%s' not found.\n", connectionID)
-		fmt.Fprintln(os.Stderr, "\nAvailable connections:")
-
-		connections := sshConfigManager.ListConnections()
-		if len(connections) == 0 {
-			fmt.Fprintln(os.Stderr, "  (none)")
-		} else {
-			for _, c := range connections {
-				fmt.Fprintf(os.Stderr, "  • %s (%s) - %s@%s:%d\n", c.Name, c.ID, c.Username, c.Host, c.Port)
-			}
-		}
-		os.Exit(1)
-	}
-
-	// Connect (cli.ConnectDirect uses ssh.ConnectInteractive)
-	fmt.Printf("Connecting to %s...\n", conn.Name)
-	if err := cli.ConnectDirect(conn); err != nil {
-		fmt.Fprintf(os.Stderr, "Connection failed: %v\n", err)
-		os.Exit(1)
-	}
+func usageError() {
+	printHelp()
+	os.Exit(2)
 }
 
 func printHelp() {
-	fmt.Println("ssh-x-term - TUI to handle multiple SSH connections simultaneously")
-	fmt.Println()
-	fmt.Println("Usage:")
-	fmt.Printf("  %s [flags] [[user@]alias]\n", os.Args[0])
-	fmt.Println()
-	fmt.Println("Flags:")
-	fmt.Println("  -h           Show this help message")
-	fmt.Println("  -F <path>    Read an alternate configuration for an alias")
-	fmt.Println("  -G <alias>   Review resolved SSH settings offline")
-	fmt.Println("  -ssh <alias> Connect in Go, optionally -as <user>")
-	fmt.Println("  -v           Show version information")
-	fmt.Println("  -i           Check local profiles without migrating SSH config")
-	fmt.Println("  -l           List and select from saved SSH connections")
-	fmt.Println("  -c <id>      Connect directly to a saved connection by ID")
-	fmt.Println()
-	fmt.Println("Examples:")
-	fmt.Println("  sxt              Start the interactive TUI")
-	fmt.Println("  sxt -v           Show version")
-	fmt.Println("  sxt -h           Show this help")
-	fmt.Println("  sxt -i           Check local profiles (read-only)")
-	fmt.Println("  sxt -l           Quick connect mode")
-	fmt.Println("  sxt ops@server   Connect as ops for this session")
-	fmt.Println("  sxt -c myserver  Connect to 'myserver'")
-	fmt.Println()
-	fmt.Println("For more information, visit: https://github.com/eugeniofciuvasile/ssh-x-term")
-}
+	fmt.Print(`SSH-X-Term   SSH sessions, SFTP and tunnels
 
-func runAlias(alias, user, file string, inspect bool) error {
-	m, err := config.NewSSHConfigManager()
-	if err != nil {
-		return err
-	}
-	if file != "" {
-		if _, err := os.Stat(file); err != nil {
-			return err
-		}
-		m.ConfigPath = file
-	}
-	c, err := m.Resolve(alias, user)
-	if err != nil {
-		return err
-	}
-	if inspect {
-		o := c.Options
-		fmt.Printf("host %s\nhostname %s\nuser %s\nport %d\n", c.HostPattern, c.Host, c.Username, c.Port)
-		for _, hop := range o.Jumps {
-			fmt.Printf("via %s (%s@%s port %d)\n", hop.HostPattern, hop.Username, hop.Host, hop.Port)
-		}
-		for _, key := range o.IdentityFiles {
-			fmt.Println("identityfile", key)
-		}
-		for _, cert := range o.CertificateFiles {
-			fmt.Println("certificatefile", cert)
-		}
-		fmt.Printf("identitiesonly %t\npubkeyauthentication %t\npasswordauthentication %t\nbatchmode %t\n", o.IdentitiesOnly, o.PublicKeyAuth, o.PasswordAuth, o.BatchMode)
-		if len(o.Preferred) > 0 {
-			fmt.Println("preferredauthentications", strings.Join(o.Preferred, ","))
-		}
-		if o.HostKeyAlias != "" {
-			fmt.Println("hostkeyalias", o.HostKeyAlias)
-		}
-		for _, path := range o.KnownHosts {
-			fmt.Println("userknownhostsfile", path)
-		}
-		fmt.Printf("connecttimeout %d\nserveraliveinterval %d\nserveralivecountmax %d\n", o.ConnectTimeout, o.ServerAliveInterval, o.ServerAliveCountMax)
-		for _, t := range c.Tunnels {
-			fmt.Printf("tunnel %s %s:%d %s:%d\n", t.Type, t.BindHost, t.BindPort, t.TargetHost, t.TargetPort)
-		}
-		for _, key := range o.Ignored {
-			fmt.Println("ignored", key)
-		}
-		if len(o.Blocked) > 0 {
-			return fmt.Errorf("blocked: %s", strings.Join(o.Blocked, ", "))
-		}
-		return nil
-	}
-	return cli.ConnectDirect(c)
+Usage
+  sxt [flags] [[user@]alias]
+
+Options
+  -h, --help    Show this help
+  -v, --version Show the installed version
+  -i            Count profiles without migrating SSH config
+  -l            Choose a saved connection
+  -c ID         Connect to a local profile by ID
+  -F PATH       Read an alternate configuration for an alias
+  -G            Inspect resolved SSH settings offline
+  -ssh ALIAS    Connect to a destination
+  -as USER      Override the username for one connection
+
+Examples
+  sxt                     Open the workspace
+  sxt -G app              Review the native settings for app
+  sxt ops@app             Connect as ops for this session
+  sxt -as ops -ssh app    Specify the user and alias separately
+
+https://github.com/eugeniofciuvasile/ssh-x-term
+`)
 }

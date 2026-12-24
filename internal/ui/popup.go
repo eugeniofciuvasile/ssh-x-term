@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // Every frame carries its owner. An old timer can never move or dismiss a
@@ -80,7 +80,10 @@ func (item notification) badge() string {
 	if item.failed {
 		label, color = "Error", theme.P.Error
 	}
-	return theme.Ink(theme.P.OnAccent).Background(color).Bold(true).Render(" " + item.icon() + "  " + label + " ")
+	return theme.Ink(theme.P.OnAccent).
+		Background(color).
+		Bold(true).
+		Render(" " + item.icon() + "  " + label + " ")
 }
 
 // popupRect keeps rendering and mouse targets aligned above the panel border and footer.
@@ -101,7 +104,8 @@ func (m *Model) popupRect() rect {
 
 func (item notification) previewLines(width int) []string {
 	if item.change != nil {
-		item.text = "Host key changed · " + item.change.Endpoint() + " · Press r in History to review."
+		item.text = "Host key changed · " + item.change.Endpoint() +
+			" · Press r in History to review."
 	}
 	return item.lines(width)
 }
@@ -145,7 +149,10 @@ func (m *Model) popupCard(r rect) string {
 	}
 	buttons, _ := theme.HintBar(r.w-2, []string{history, "History", copyKey, "Copy"}, hover, -1)
 	rows = append(rows, buttons)
-	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(ink).Render(theme.Frame(strings.Join(rows, "\n"), r.w-2, r.h-2))
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(ink).
+		Render(theme.Frame(strings.Join(rows, "\n"), r.w-2, r.h-2))
 	return theme.Paint(theme.Chrome(box))
 }
 

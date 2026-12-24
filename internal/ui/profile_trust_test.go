@@ -11,9 +11,9 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	transport "github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	transport "github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func TestProfileTrustFromHosts(t *testing.T) {

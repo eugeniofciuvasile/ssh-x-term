@@ -4,20 +4,34 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 var screenNames = map[AppState]string{
-	StateConnectionList: "Hosts", StateAddConnection: "Hosts  /  New", StateEditConnection: "Hosts  /  Edit",
-	StateSSHTerminal: "Shell", StateSCPFileManager: "Files  /  SFTP", StateSSHPassphrase: "Authentication",
-	StateTunnelManager: "Tunnels", StateAddTunnel: "Tunnels  /  New", StateEditTunnel: "Tunnels  /  Edit", StateTunnelGraph: "Tunnels  /  Topology",
-	StateBitwardenConfig: "Bitwarden  /  Setup", StateBitwardenLogin: "Bitwarden  /  Sign in", StateBitwardenUnlock: "Bitwarden  /  Unlock",
-	StateOrganizationSelect: "Bitwarden  /  Organizations", StateCollectionSelect: "Bitwarden  /  Collections",
+	StateConnectionList:     "Hosts",
+	StateAddConnection:      "Hosts  /  New",
+	StateEditConnection:     "Hosts  /  Edit",
+	StateSSHTerminal:        "Shell",
+	StateSCPFileManager:     "Files  /  SFTP",
+	StateSSHPassphrase:      "Authentication",
+	StateTunnelManager:      "Tunnels",
+	StateAddTunnel:          "Tunnels  /  New",
+	StateEditTunnel:         "Tunnels  /  Edit",
+	StateTunnelGraph:        "Tunnels  /  Topology",
+	StateBitwardenConfig:    "Bitwarden  /  Setup",
+	StateBitwardenLogin:     "Bitwarden  /  Sign in",
+	StateBitwardenUnlock:    "Bitwarden  /  Unlock",
+	StateOrganizationSelect: "Bitwarden  /  Organizations",
+	StateCollectionSelect:   "Bitwarden  /  Collections",
 }
 
 func (m *Model) header() string {
 	if m.alerts.open {
-		return theme.Between(theme.Chip("SXT")+"  "+theme.Accent("Notifications"), theme.Muted("Session history  "), m.width)
+		return theme.Between(
+			theme.Chip("SXT")+"  "+theme.Accent("Notifications"),
+			theme.Muted("Session history  "),
+			m.width,
+		)
 	}
 	if m.state == StateSSHTerminal && m.layouts == nil && !m.queue.visible {
 		return theme.Paint(m.tabBar())
@@ -57,7 +71,10 @@ func (m *Model) header() string {
 		case pickTab:
 			title, detail = "New tab", "Select host"
 		case pickReplace:
-			title, detail = fmt.Sprintf("Replace #%d", m.desk.focused().id), "Select host · Current session moves to its own tab"
+			title, detail = fmt.Sprintf(
+				"Replace #%d",
+				m.desk.focused().id,
+			), "Select host · Current session moves to its own tab"
 		}
 		left = theme.Chip(title) + "  " + theme.Accent(detail)
 	} else if len(m.desk.tabs) > 0 {
@@ -74,7 +91,11 @@ func (m *Model) header() string {
 		right = ""
 	}
 	if m.width >= 48 {
-		right = theme.Accent("F8") + theme.Muted(fmt.Sprintf(" Inbox %d   ", len(m.alerts.items))) + right
+		right = theme.Accent(
+			"F8",
+		) + theme.Muted(
+			fmt.Sprintf(" Inbox %d   ", len(m.alerts.items)),
+		) + right
 	}
 	return theme.Between(left, right, m.width)
 }
@@ -98,7 +119,12 @@ func (m *Model) View() string {
 	case m.preferences != nil:
 		body = m.settingsView()
 	case m.confirmQuit:
-		body = theme.Card(w, h-2, "Quit SXT?", "Close "+theme.CountLabel(len(m.desk.tabs), "tab", "tabs")+"?   y  Quit    Esc  Stay")
+		body = theme.Card(
+			w,
+			h-2,
+			"Quit SXT?",
+			"Close "+theme.CountLabel(len(m.desk.tabs), "tab", "tabs")+"?   y  Quit    Esc  Stay",
+		)
 	case m.layouts != nil:
 		body = m.layoutView()
 	case m.queue.visible:
@@ -112,7 +138,12 @@ func (m *Model) View() string {
 		if strings.Contains(label, " ") && m.connectionList.HighlightedConnection() != nil {
 			label = m.connectionList.HighlightedConnection().Name
 		}
-		body = theme.Card(w, h-2, "Connect once to "+theme.Label(label), "\n"+m.aliasUser.View()+"\n\n"+theme.Muted("Saved login stays unchanged."))
+		body = theme.Card(
+			w,
+			h-2,
+			"Connect once to "+theme.Label(label),
+			"\n"+m.aliasUser.View()+"\n\n"+theme.Muted("Saved login stays unchanged."),
+		)
 	case m.loading:
 		label := "Loading hosts…"
 		if m.bitwardenManager != nil {
@@ -146,7 +177,9 @@ func (m *Model) View() string {
 		parts = append(parts, theme.Paint(theme.Chrome(theme.Fit(footer, w))))
 		return m.withPopup(strings.Join(parts, "\n"))
 	}
-	return m.withPopup(theme.Paint(theme.Chrome(strings.Join(append(parts, theme.Fit(footer, w)), "\n"))))
+	return m.withPopup(
+		theme.Paint(theme.Chrome(strings.Join(append(parts, theme.Fit(footer, w)), "\n"))),
+	)
 }
 
 func (m *Model) activityLines() []string {
@@ -167,7 +200,11 @@ func (m *Model) activityLines() []string {
 		}
 	}
 	if len(m.queue.jobs) > 0 {
-		rows = append(rows, "", theme.Accent(" Q")+fmt.Sprintf(" Transfers · %d pending", m.queue.active()))
+		rows = append(
+			rows,
+			"",
+			theme.Accent(" Q")+fmt.Sprintf(" Transfers · %d pending", m.queue.active()),
+		)
 		for i := len(m.queue.jobs) - 1; i >= max(0, len(m.queue.jobs)-3); i-- {
 			j := m.queue.jobs[i]
 			rows = append(rows, "  "+theme.Muted(j.status)+"  "+theme.Label(j.job.Name))

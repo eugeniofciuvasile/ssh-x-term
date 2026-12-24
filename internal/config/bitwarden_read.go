@@ -49,8 +49,8 @@ func (b *BitwardenManager) ListOrganizations() []Organization {
 	return slices.Clone(b.organizations)
 }
 
-// LoadCollectionsByOrganizationId refreshes collections in the selected organization.
-func (b *BitwardenManager) LoadCollectionsByOrganizationId(id string) error {
+// LoadCollectionsByOrganizationID refreshes collections in the selected organization.
+func (b *BitwardenManager) LoadCollectionsByOrganizationID(id string) error {
 	if err := b.Sync(); err != nil {
 		return err
 	}
@@ -78,8 +78,8 @@ func (b *BitwardenManager) ListCollections() []Collection {
 // Load lists personal SSH logins without opening another CLI session.
 func (b *BitwardenManager) Load() error { return b.loadItems("--organizationid", "null") }
 
-// LoadConnectionsByCollectionId refreshes SSH logins in one shared collection.
-func (b *BitwardenManager) LoadConnectionsByCollectionId(id string) error {
+// LoadConnectionsByCollectionID refreshes SSH logins in one shared collection.
+func (b *BitwardenManager) LoadConnectionsByCollectionID(id string) error {
 	if id == "" {
 		return errors.New("missing collection ID")
 	}
@@ -133,8 +133,17 @@ func parseVaultItems(raw []byte) (map[string]SSHConnection, error) {
 		if item.Type != 1 || item.ID == "" {
 			continue
 		}
-		c := SSHConnection{fromVault: true, ID: item.ID, Name: item.Name, PublicKey: item.Notes, Username: item.Login.Username,
-			OrganizationID: item.OrganizationID, CollectionIds: item.CollectionIDs, Port: 22, vaultRevision: item.RevisionDate}
+		c := SSHConnection{
+			fromVault:      true,
+			ID:             item.ID,
+			Name:           item.Name,
+			PublicKey:      item.Notes,
+			Username:       item.Login.Username,
+			OrganizationID: item.OrganizationID,
+			CollectionIDs:  item.CollectionIDs,
+			Port:           22,
+			vaultRevision:  item.RevisionDate,
+		}
 		for _, entry := range item.Login.URIs {
 			u, err := url.Parse(entry.URI)
 			if err != nil || u.Scheme != "ssh" || u.Hostname() == "" {

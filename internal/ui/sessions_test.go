@@ -20,9 +20,9 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	transport "github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	transport "github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 // Local test endpoint. Shell channels only echo bytes. All remote files
@@ -60,7 +60,11 @@ func workspaceWithKeys(t *testing.T, key ssh.Signer, extra ...ssh.Signer) config
 	if err := os.Mkdir(filepath.Join(home, ".ssh"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".ssh", "known_hosts"), []byte(trust+"\n"), 0600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(home, ".ssh", "known_hosts"),
+		[]byte(trust+"\n"),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 	files := sftp.InMemHandler()
@@ -109,7 +113,14 @@ func workspaceWithKeys(t *testing.T, key ssh.Signer, extra ...ssh.Signer) config
 			}()
 		}
 	}()
-	return config.SSHConnection{ID: "first", Name: "App", Username: "tester", Host: "127.0.0.1", Port: l.Addr().(*net.TCPAddr).Port, UsePassword: true}
+	return config.SSHConnection{
+		ID:          "first",
+		Name:        "App",
+		Username:    "tester",
+		Host:        "127.0.0.1",
+		Port:        l.Addr().(*net.TCPAddr).Port,
+		UsePassword: true,
+	}
 }
 
 func runCommand(t *testing.T, cmd tea.Cmd) tea.Msg {
@@ -168,7 +179,9 @@ func TestLiveTabsAndSplitRouting(t *testing.T) {
 	for _, w := range []int{118, 60, 137} {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
 		v := m.View()
-		if !strings.Contains(v, "gamma") || !strings.Contains(v, "alpha") || lipgloss.Width(v) != w || lipgloss.Height(v) != 30 {
+		if !strings.Contains(v, "gamma") || !strings.Contains(v, "alpha") ||
+			lipgloss.Width(v) != w ||
+			lipgloss.Height(v) != 30 {
 			t.Fatal(v)
 		}
 	}
@@ -180,7 +193,8 @@ func TestLiveTabsAndSplitRouting(t *testing.T) {
 	old := m.desk.focused().term
 	prefix(runeKey("x"))
 	m.onShell(shellEvent{old, components.SSHOutputMsg{Data: []byte("late")}})
-	if len(m.desk.tabs) != 2 || !strings.Contains(m.View(), "gamma") || strings.Contains(m.View(), "late") {
+	if len(m.desk.tabs) != 2 || !strings.Contains(m.View(), "gamma") ||
+		strings.Contains(m.View(), "late") {
 		t.Fatal("close affected another session")
 	}
 	prefix(runeKey("h"))
@@ -209,7 +223,13 @@ func TestBackgroundTransferKeepsLease(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(path, "fixture"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	s.Update(components.SCPListFilesMsg{IsLocal: true, Path: path, Files: []transport.FileInfo{{Name: "fixture", Size: int64(len(data))}}})
+	s.Update(
+		components.SCPListFilesMsg{
+			IsLocal: true,
+			Path:    path,
+			Files:   []transport.FileInfo{{Name: "fixture", Size: int64(len(data))}},
+		},
+	)
 	_, cmd := m.Update(runeKey("u"))
 	m.Update(runeKey("u"))
 	if m.queue.active() != 2 {
@@ -245,7 +265,13 @@ func TestBackgroundTransferKeepsLease(t *testing.T) {
 		t.Fatal("transfer mismatch", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	err = download.Transfer(ctx, false, filepath.Join(path, "cancel"), "/fixture", func(int64) { cancel() })
+	err = download.Transfer(
+		ctx,
+		false,
+		filepath.Join(path, "cancel"),
+		"/fixture",
+		func(int64) { cancel() },
+	)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal("expected cancellation", err)
 	}
@@ -262,7 +288,12 @@ func TestWorkspaceRoundTrip(t *testing.T) {
 	m := NewModel()
 	storage, _ := config.NewSSHConfigManager()
 	m.sshConfigManager = storage
-	c := config.SSHConnection{ID: "a", Name: "unique display", Host: "unused.invalid", Username: "tester"}
+	c := config.SSHConnection{
+		ID:       "a",
+		Name:     "unique display",
+		Host:     "unused.invalid",
+		Username: "tester",
+	}
 	if err := storage.AddConnection(c); err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +307,8 @@ func TestWorkspaceRoundTrip(t *testing.T) {
 	m.layoutKey(runeKey("review"))
 	m.layoutKey(tea.KeyMsg{Type: tea.KeyEnter})
 	save, err := os.ReadFile(filepath.Join(h, ".config", "ssh-x-term", "workspaces.json"))
-	if err != nil || bytes.Contains(save, []byte("secret")) || bytes.Contains(save, []byte("unused.invalid")) {
+	if err != nil || bytes.Contains(save, []byte("secret")) ||
+		bytes.Contains(save, []byte("unused.invalid")) {
 		t.Fatal("unsafe workspace", err)
 	}
 	store, err := config.LoadWorkspaces()
@@ -284,7 +316,8 @@ func TestWorkspaceRoundTrip(t *testing.T) {
 		t.Fatal("load", err)
 	}
 	l := store.Layouts[0]
-	if l.Name != "review" || len(l.Tabs) != 2 || !l.Tabs[0].Stacked || l.Tabs[0].Active != 1 || l.Active != 1 {
+	if l.Name != "review" || len(l.Tabs) != 2 || !l.Tabs[0].Stacked || l.Tabs[0].Active != 1 ||
+		l.Active != 1 {
 		t.Fatal(l)
 	}
 	m.restoreLayout(l)
@@ -305,7 +338,10 @@ func TestWorkspaceRoundTrip(t *testing.T) {
 func TestCancelQueuedAndRunningJobs(t *testing.T) {
 	m := NewModel()
 	runs := 0
-	j := components.FileJob{Name: "fixture", Run: func(ctx context.Context, cb func(int64)) error { runs++; return ctx.Err() }}
+	j := components.FileJob{Name: "fixture", Run: func(ctx context.Context, _ func(int64)) error {
+		runs++
+		return ctx.Err()
+	}}
 	cmd := m.enqueue(j)
 	m.enqueue(j)
 	m.queueKey(runeKey("c"))

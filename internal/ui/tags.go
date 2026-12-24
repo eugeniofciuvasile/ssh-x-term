@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // Category and assignment edits share one draft. Esc never changes the
@@ -28,7 +28,11 @@ func (m *Model) openTags() {
 		m.problem("Tags", "Tag catalog unavailable. Check tags-v1.json.")
 		return
 	}
-	menu := &tagMenu{host: m.connectionList.HighlightedConnection(), draft: m.tags.Draft(), filter: m.connectionList.TagFilter}
+	menu := &tagMenu{
+		host:   m.connectionList.HighlightedConnection(),
+		draft:  m.tags.Draft(),
+		filter: m.connectionList.TagFilter,
+	}
 	if menu.filter != "" {
 		menu.index = max(0, slices.Index(menu.draft.Labels, menu.filter))
 	} else if menu.host != nil {
@@ -226,7 +230,12 @@ func (m *Model) tagsView() string {
 		if t.rename != "" {
 			note = "Renames this tag across all profiles"
 		}
-		return theme.Card(w, h, "Tags", t.input.View()+"\n\n"+theme.Muted(note)+"\n"+theme.Text(t.warning))
+		return theme.Card(
+			w,
+			h,
+			"Tags",
+			t.input.View()+"\n\n"+theme.Muted(note)+"\n"+theme.Text(t.warning),
+		)
 	}
 	var assigned []string
 	host := "Tag catalog"
@@ -240,7 +249,11 @@ func (m *Model) tagsView() string {
 			counts[label]++
 		}
 	}
-	rows := []string{theme.Accent("  " + host), theme.Muted("  Space assigns · p sets primary · K/J renumbers"), ""}
+	rows := []string{
+		theme.Accent("  " + host),
+		theme.Muted("  Space assigns · p sets primary · K/J renumbers"),
+		"",
+	}
 	start, size := t.window(h)
 	for i := start; i < min(start+size, len(t.draft.Labels)); i++ {
 		name := t.draft.Labels[i]
@@ -250,7 +263,11 @@ func (m *Model) tagsView() string {
 		} else if idx > 0 {
 			check = "[x]"
 		}
-		line := theme.Between(fmt.Sprintf("%s  #%-3d  %s", check, i+1, theme.Label(name)), theme.CountLabel(counts[name], "host", "hosts")+"  ", w-4)
+		line := theme.Between(
+			fmt.Sprintf("%s  #%-3d  %s", check, i+1, theme.Label(name)),
+			theme.CountLabel(counts[name], "host", "hosts")+"  ",
+			w-4,
+		)
 		if i == t.index {
 			rows = append(rows, theme.Selection("› "+line, w-2))
 		} else {

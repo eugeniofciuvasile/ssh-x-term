@@ -107,7 +107,12 @@ func (m *Model) shellPrefixLabel() string {
 }
 
 func (m *Model) keyScope() string {
-	if m.tagMenu != nil || m.preferences != nil || m.trustEditor != nil || m.alerts.open || m.loading || m.layouts != nil || m.palette != nil || m.aliasUser != nil || m.confirmQuit {
+	if m.tagMenu != nil || m.preferences != nil || m.trustEditor != nil || m.alerts.open ||
+		m.loading ||
+		m.layouts != nil ||
+		m.palette != nil ||
+		m.aliasUser != nil ||
+		m.confirmQuit {
 		return ""
 	}
 	if m.queue.visible {
@@ -116,7 +121,9 @@ func (m *Model) keyScope() string {
 	switch m.state {
 	case StateConnectionList:
 		c := m.connectionList
-		if !c.IsShowingDeleteConfirm() && !c.IsShowingPasswordModal() && !c.IsShowingRenameModal() && c.List().FilterState() != list.Filtering {
+		if !c.IsShowingDeleteConfirm() && !c.IsShowingPasswordModal() &&
+			!c.IsShowingRenameModal() &&
+			c.List().FilterState() != list.Filtering {
 			return hostKeys
 		}
 	case StateSCPFileManager:
@@ -244,17 +251,23 @@ func checkBinding(keys map[string]string, b binding, key string) error {
 		if functionKey || key == "off" {
 			return nil
 		}
-		return fmt.Errorf("Choose F1–F7 or F10–F12. Delete disables the alternate prefix.")
+		return fmt.Errorf("choose F1–F7 or F10–F12, or Delete to disable the alternate prefix")
 	}
 	allowed := functionKey || len(key) == 1 && key[0] > 32 && key[0] < 127
 	reserved := map[string]string{
-		hostKeys: ",?qjkhglGCcPDT", fileKeys: "jkxh", tunnelKeys: "jkAEvVGD", graphKeys: "qvgXDhldMYycF", shellKeys: "n[]123456789", queueKeys: "jkqQ",
+		hostKeys:   ",?qjkhglGCcPDT",
+		fileKeys:   "jkxh",
+		tunnelKeys: "jkAEvVGD",
+		graphKeys:  "qvgXDhldMYycF",
+		shellKeys:  "n[]123456789",
+		queueKeys:  "jkqQ",
 	}
 	if !allowed || len(key) == 1 && strings.Contains(reserved[b.scope], key) {
-		return fmt.Errorf("Reserved key. Choose a printable key or F1–F7 / F10–F12.")
+		return fmt.Errorf("reserved key, choose a printable key or F1–F7 / F10–F12")
 	}
 	for _, other := range bindings {
-		if b.scope == other.scope && b.id != other.id && (other.key == key || other.physical(keys) == key) {
+		if b.scope == other.scope && b.id != other.id &&
+			(other.key == key || other.physical(keys) == key) {
 			return fmt.Errorf("%s is already assigned to %s", key, other.label)
 		}
 	}

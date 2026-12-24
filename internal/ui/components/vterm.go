@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 )
 
-// VTerminal represents a virtual terminal emulator that can render ANSI/VT100 sequences
+// VTerminal represents a virtual terminal emulator that can render ANSI/VT100 sequences.
 type VTerminal struct {
 	width         int
 	height        int
@@ -52,7 +52,7 @@ type cell struct {
 	attrs cellAttrs
 }
 
-// NewVTerminal creates a new virtual terminal with specified dimensions
+// NewVTerminal creates a new virtual terminal with specified dimensions.
 func NewVTerminal(width, height int) *VTerminal {
 	// Ensure minimum dimensions
 	if width < 1 {
@@ -90,7 +90,7 @@ func (vt *VTerminal) initBuffer() {
 	vt.scrollback = make([][]cell, 0, vt.maxScrollback)
 }
 
-// Resize changes the terminal dimensions
+// Resize changes the terminal dimensions.
 func (vt *VTerminal) Resize(width, height int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -127,7 +127,7 @@ func (vt *VTerminal) Resize(width, height int) {
 	vt.pendingWrap = false
 }
 
-// Write processes incoming data and updates the terminal buffer
+// Write processes incoming data and updates the terminal buffer.
 func (vt *VTerminal) Write(data []byte) (int, error) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -201,7 +201,7 @@ func (vt *VTerminal) processByte(b byte) {
 			}
 			vt.pendingWrap = false
 		}
-		// Ignore other control characters (0x01-0x06, 0x10-0x1A, 0x1C-0x1F) that we don't explicitly handle
+		// Ignore unhandled control characters.
 		return
 	}
 

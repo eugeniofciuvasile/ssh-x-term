@@ -7,14 +7,14 @@ import (
 	"github.com/atotto/clipboard"
 )
 
-// GetCursorPosition returns the current cursor position
+// GetCursorPosition returns the current cursor position.
 func (vt *VTerminal) GetCursorPosition() (int, int) {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()
 	return vt.cursorX, vt.cursorY
 }
 
-// ScrollUp scrolls the view up by n lines
+// ScrollUp scrolls the view up by n lines.
 func (vt *VTerminal) ScrollUp(n int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -26,7 +26,7 @@ func (vt *VTerminal) ScrollUp(n int) {
 	}
 }
 
-// ScrollDown scrolls the view down by n lines
+// ScrollDown scrolls the view down by n lines.
 func (vt *VTerminal) ScrollDown(n int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -37,28 +37,28 @@ func (vt *VTerminal) ScrollDown(n int) {
 	}
 }
 
-// IsScrolledBack returns true if the terminal is scrolled back
+// IsScrolledBack returns true if the terminal is scrolled back.
 func (vt *VTerminal) IsScrolledBack() bool {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()
 	return vt.scrollOffset > 0
 }
 
-// ScrollToBottom scrolls to the bottom of the buffer
+// ScrollToBottom scrolls to the bottom of the buffer.
 func (vt *VTerminal) ScrollToBottom() {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
 	vt.scrollOffset = 0
 }
 
-// ScrollToTop scrolls to the top of the scrollback buffer
+// ScrollToTop scrolls to the top of the scrollback buffer.
 func (vt *VTerminal) ScrollToTop() {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
 	vt.scrollOffset = len(vt.scrollback)
 }
 
-// Clear clears the terminal buffer
+// Clear clears the terminal buffer.
 func (vt *VTerminal) Clear() {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -73,7 +73,7 @@ func (vt *VTerminal) clearInternal() {
 	vt.scrollOffset = 0
 }
 
-// StartSelection begins a text selection at the given position
+// StartSelection begins a text selection at the given position.
 func (vt *VTerminal) StartSelection(x, y int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -81,7 +81,7 @@ func (vt *VTerminal) StartSelection(x, y int) {
 	vt.selectionEnd = nil
 }
 
-// UpdateSelection updates the selection end position
+// UpdateSelection updates the selection end position.
 func (vt *VTerminal) UpdateSelection(x, y int) {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -90,7 +90,7 @@ func (vt *VTerminal) UpdateSelection(x, y int) {
 	}
 }
 
-// ClearSelection clears the current selection
+// ClearSelection clears the current selection.
 func (vt *VTerminal) ClearSelection() {
 	vt.mutex.Lock()
 	defer vt.mutex.Unlock()
@@ -98,7 +98,7 @@ func (vt *VTerminal) ClearSelection() {
 	vt.selectionEnd = nil
 }
 
-// CopySelection copies the selected text to the clipboard
+// CopySelection copies the selected text to the clipboard.
 func (vt *VTerminal) CopySelection() error {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()
@@ -155,7 +155,7 @@ func (vt *VTerminal) CopySelection() error {
 	return clipboard.WriteAll(selectedText)
 }
 
-// HasSelection returns true if there is an active selection
+// HasSelection returns true if there is an active selection.
 func (vt *VTerminal) HasSelection() bool {
 	vt.mutex.RLock()
 	defer vt.mutex.RUnlock()

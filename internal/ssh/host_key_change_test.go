@@ -13,7 +13,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func testHostKey(t *testing.T) ssh.PublicKey {
@@ -82,13 +82,17 @@ func TestReplaceOnlyReviewedHostKey(t *testing.T) {
 			if tc.hashed {
 				name = knownhosts.HashHostname(record)
 			}
-			before := "# generated\r\n" + knownhosts.Line([]string{"other.test"}, old) + "\r\n  " + name + "\t" + old.Type() + "  "
+			before := "# generated\r\n" + knownhosts.Line(
+				[]string{"other.test"},
+				old,
+			) + "\r\n  " + name + "\t" + old.Type() + "  "
 			after := "  # " + string(encodedKey(old)) + "\r\n# no trailing newline"
 			original := before + string(encodedKey(old)) + after
 			path := hostFile(t, original)
 			err := checkHost(t, o, tc.address, next)
 			var change *HostKeyChange
-			if !errors.As(err, &change) || change.Record() != record || change.Line() != 3 || change.Endpoint() != tc.address {
+			if !errors.As(err, &change) || change.Record() != record || change.Line() != 3 ||
+				change.Endpoint() != tc.address {
 				t.Fatalf("unexpected review %v", err)
 			}
 			assertFile(t, path, original)

@@ -16,7 +16,8 @@ var glyphs = strings.ToLower(os.Getenv("SXT_GLYPHS"))
 // Keep multilingual text, input buffers and underlying identifiers intact.
 func Label(v string) string {
 	v = Clean(v)
-	if glyphs == "unicode" || (glyphs != "plain" && !strings.ContainsAny(v, "\ufe0e\ufe0f\u200d\u20e3🏻🏼🏽🏾🏿")) {
+	if glyphs == "unicode" ||
+		(glyphs != "plain" && !strings.ContainsAny(v, "\ufe0e\ufe0f\u200d\u20e3🏻🏼🏽🏾🏿")) {
 		return v
 	}
 	var out strings.Builder
@@ -90,7 +91,22 @@ func Panel(w, h int, title, aside, body string, focus bool) string {
 	}
 	gap := w - 4 - lipgloss.Width(left) - lipgloss.Width(right)
 	lines := make([]string, 0, h)
-	lines = append(lines, edge("╭─")+Ink(titleColor).Bold(true).Render(Chrome(left))+edge(strings.Repeat("─", max(0, gap)))+Muted(right)+edge("─╮"))
+	lines = append(
+		lines,
+		edge(
+			"╭─",
+		)+Ink(
+			titleColor,
+		).Bold(true).
+			Render(Chrome(left))+
+			edge(
+				strings.Repeat("─", max(0, gap)),
+			)+Muted(
+			right,
+		)+edge(
+			"─╮",
+		),
+	)
 	side := edge("│")
 	for _, line := range strings.Split(Frame(body, w-2, h-2), "\n") {
 		lines = append(lines, side+line+side)

@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
 // executeChangeDir changes to the specified directory
@@ -86,7 +86,9 @@ func openFiles(ctx context.Context, conn config.SSHConnection) tea.Msg {
 	return SCPConnectionMsg{Client: client, WorkingDir: wd}
 }
 
-func (s *SCPManager) listLocalFiles() tea.Cmd { return s.readDirectory(s.localPanel.Path, true, false) }
+func (s *SCPManager) listLocalFiles() tea.Cmd {
+	return s.readDirectory(s.localPanel.Path, true, false)
+}
 
 func (s *SCPManager) listRemoteFiles() tea.Cmd {
 	return s.readDirectory(s.remotePanel.Path, false, false)
@@ -101,7 +103,13 @@ func (s *SCPManager) readDirectory(path string, local, navigate bool) tea.Cmd {
 	}
 	id := s.navigationID
 	return func() tea.Msg {
-		msg := SCPListFilesMsg{owner: s, navigationID: id, Path: path, IsLocal: local, navigate: navigate}
+		msg := SCPListFilesMsg{
+			owner:        s,
+			navigationID: id,
+			Path:         path,
+			IsLocal:      local,
+			navigate:     navigate,
+		}
 		if local {
 			msg.Files, msg.Err = ssh.ListLocalFiles(path)
 		} else if client != nil {

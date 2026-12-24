@@ -41,7 +41,8 @@ func TestTagsArePrivateAndSeparateFromNames(t *testing.T) {
 		t.Fatal("stale write accepted")
 	}
 	content, err := os.ReadFile(store.path)
-	if err != nil || bytes.Contains(content, []byte(host.Name)) || bytes.Contains(content, []byte(host.Password)) {
+	if err != nil || bytes.Contains(content, []byte(host.Name)) ||
+		bytes.Contains(content, []byte(host.Password)) {
 		t.Fatal("copied profile data", err)
 	}
 	if runtime.GOOS != "windows" {
@@ -75,7 +76,11 @@ func TestTagsArePrivateAndSeparateFromNames(t *testing.T) {
 	if err := d.Label("", "a\nb"); err == nil {
 		t.Fatal("control character accepted")
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(store.path), "profiles.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(
+		filepath.Join(filepath.Dir(store.path), "profiles.json"),
+	); !os.IsNotExist(
+		err,
+	) {
 		t.Fatal("unexpected profile write")
 	}
 }
@@ -83,7 +88,12 @@ func TestTagsArePrivateAndSeparateFromNames(t *testing.T) {
 func TestTagOrderPreservesManualRanks(t *testing.T) {
 	s := tagFixture(t)
 	s.Labels = []string{"Zulu", "alpha"}
-	hosts := []SSHConnection{{ID: "a", Order: 0}, {ID: "b", Order: 1}, {ID: "c", Order: 2}, {ID: "d", Pinned: true, Order: 3}}
+	hosts := []SSHConnection{
+		{ID: "a", Order: 0},
+		{ID: "b", Order: 1},
+		{ID: "c", Order: 2},
+		{ID: "d", Pinned: true, Order: 3},
+	}
 	s.Set(hosts[1], []string{"alpha", "Zulu"})
 	s.Set(hosts[2], []string{"Zulu"})
 	s.Set(hosts[3], []string{"Zulu"})

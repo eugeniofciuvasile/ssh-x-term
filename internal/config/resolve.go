@@ -75,13 +75,25 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 	if c.OneTime {
 		c.Tunnels = nil
 	}
-	o := &SSHOptions{PublicKeyAuth: true, PasswordAuth: true, Network: "tcp", ConnectTimeout: 10, ServerAliveCountMax: 3}
+	o := &SSHOptions{
+		PublicKeyAuth:       true,
+		PasswordAuth:        true,
+		Network:             "tcp",
+		ConnectTimeout:      10,
+		ServerAliveCountMax: 3,
+	}
 	c.Options = o
 	if slices.Contains(stack, name) || len(stack) >= 16 {
 		o.Blocked = append(o.Blocked, "ProxyJump cycle or depth limit at "+alias)
 		return c
 	}
-	s := resolution{alias: alias, localUser: r.localUser, c: c, o: o, seen: map[string]bool{"user": username != "", "port": port != 0}}
+	s := resolution{
+		alias:     alias,
+		localUser: r.localUser,
+		c:         c,
+		o:         o,
+		seen:      map[string]bool{"user": username != "", "port": port != 0},
+	}
 	r.root.apply(&s)
 	c = s.c
 	if _, listed := r.metadata[name]; listed && !s.matchedAlias {
@@ -106,12 +118,28 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 			o.PasswordAuth = false
 		}
 	}
-	keyHint := s.seen["identityfile"] || s.seen["certificatefile"] || s.seen["pubkeyauthentication"] || s.seen["identitiesonly"] || s.seen["preferredauthentications"]
+	keyHint := s.seen["identityfile"] || s.seen["certificatefile"] ||
+		s.seen["pubkeyauthentication"] ||
+		s.seen["identitiesonly"] ||
+		s.seen["preferredauthentications"]
 	c.UsePassword = o.PasswordAuth && (!o.PublicKeyAuth || !keyHint)
 	if !o.PasswordAuth && !o.PublicKeyAuth {
 		o.Blocked = append(o.Blocked, "no authentication methods enabled")
 	}
-	expand := strings.NewReplacer("%%", "%", "%h", c.Host, "%n", alias, "%p", strconv.Itoa(c.Port), "%r", c.Username, "%u", r.localUser)
+	expand := strings.NewReplacer(
+		"%%",
+		"%",
+		"%h",
+		c.Host,
+		"%n",
+		alias,
+		"%p",
+		strconv.Itoa(c.Port),
+		"%r",
+		c.Username,
+		"%u",
+		r.localUser,
+	)
 	for i, v := range o.IdentityFiles {
 		o.IdentityFiles[i] = expand.Replace(v)
 	}
@@ -141,7 +169,10 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 			hop.Options.Jumps = nil
 			o.Jumps = append(o.Jumps, hop)
 			if len(o.Jumps) > 16 || len(hop.Options.Blocked) > 0 {
-				o.Blocked = append(o.Blocked, "ProxyJump "+host+" "+strings.Join(hop.Options.Blocked, ", "))
+				o.Blocked = append(
+					o.Blocked,
+					"ProxyJump "+host+" "+strings.Join(hop.Options.Blocked, ", "),
+				)
 				break
 			}
 		}
@@ -273,9 +304,9 @@ func (s *resolution) set(d directive) {
 		invalid()
 		return false
 	}
-	number := func(max int) int {
+	number := func(limit int) int {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 || n > max {
+		if err != nil || n < 0 || n > limit {
 			invalid()
 			return 0
 		}
@@ -351,7 +382,25 @@ func (s *resolution) set(d directive) {
 		if err := s.forward(k, d.args); err != nil {
 			invalid()
 		}
-	case "compression", "sendenv", "setenv", "loglevel", "addkeystoagent", "controlmaster", "controlpath", "controlpersist", "hashknownhosts", "forwardx11", "forwardx11trusted", "forwardagent", "tcpkeepalive", "updatehostkeys", "visualhostkey", "ignoreunknown", "requesttty", "kbdinteractiveauthentication", "gssapiauthentication":
+	case "compression",
+		"sendenv",
+		"setenv",
+		"loglevel",
+		"addkeystoagent",
+		"controlmaster",
+		"controlpath",
+		"controlpersist",
+		"hashknownhosts",
+		"forwardx11",
+		"forwardx11trusted",
+		"forwardagent",
+		"tcpkeepalive",
+		"updatehostkeys",
+		"visualhostkey",
+		"ignoreunknown",
+		"requesttty",
+		"kbdinteractiveauthentication",
+		"gssapiauthentication":
 		o.Ignored = append(o.Ignored, k)
 	default:
 		o.Blocked = append(o.Blocked, "unsupported "+k)
@@ -361,7 +410,11 @@ func (s *resolution) set(d directive) {
 // Import TCP forwards for explicit activation in the native tunnel manager.
 // Legacy #sxt:tunnel entries can already describe the same forwarding rule.
 func (s *resolution) forward(k string, args []string) error {
-	kind := map[string]TunnelType{"localforward": TunnelTypeLocal, "remoteforward": TunnelTypeRemote, "dynamicforward": TunnelTypeDynamic}[k]
+	kind := map[string]TunnelType{
+		"localforward":   TunnelTypeLocal,
+		"remoteforward":  TunnelTypeRemote,
+		"dynamicforward": TunnelTypeDynamic,
+	}[k]
 	if kind == TunnelTypeDynamic && len(args) != 1 || kind != TunnelTypeDynamic && len(args) != 2 {
 		return fmt.Errorf("invalid forward")
 	}
@@ -387,7 +440,14 @@ func (s *resolution) forward(k string, args []string) error {
 	if h == "*" || h == "" {
 		h = "0.0.0.0"
 	}
-	t := TunnelConfig{ID: aliasID(s.alias + " " + k + " " + strings.Join(args, " ")), Name: k + " " + args[0], Type: kind, BindHost: h, BindPort: p, Enabled: true}
+	t := TunnelConfig{
+		ID:       aliasID(s.alias + " " + k + " " + strings.Join(args, " ")),
+		Name:     k + " " + args[0],
+		Type:     kind,
+		BindHost: h,
+		BindPort: p,
+		Enabled:  true,
+	}
 	if kind != TunnelTypeDynamic {
 		t.TargetHost, t.TargetPort, err = endpoint(args[1])
 		if err != nil {

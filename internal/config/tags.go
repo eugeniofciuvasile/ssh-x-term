@@ -17,6 +17,7 @@ import (
 // TagOrder selects the presentation order without rewriting manual host ranks.
 type TagOrder string
 
+// Host ordering modes are persisted in the device-local tag catalog.
 const (
 	ManualOrder    TagOrder = "manual"
 	TagNumberOrder TagOrder = "number"
@@ -60,12 +61,14 @@ func LoadHostTags() (*HostTags, error) {
 }
 
 func (t *HostTags) validate() error {
-	if t.Version != 1 || t.Assignments == nil || (t.Order != ManualOrder && t.Order != TagNameOrder && t.Order != TagNumberOrder) {
+	if t.Version != 1 || t.Assignments == nil ||
+		(t.Order != ManualOrder && t.Order != TagNameOrder && t.Order != TagNumberOrder) {
 		return errors.New("invalid or unsupported tag catalog")
 	}
 	labels := make(map[string]string, len(t.Labels))
 	for _, name := range t.Labels {
-		if name == "" || name != strings.TrimSpace(name) || utf8.RuneCountInString(name) > 32 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		if name == "" || name != strings.TrimSpace(name) || utf8.RuneCountInString(name) > 32 ||
+			strings.IndexFunc(name, unicode.IsControl) >= 0 {
 			return errors.New("use a tag name of 1–32 printable characters")
 		}
 		key := strings.ToLower(name)
@@ -136,7 +139,8 @@ func (t *HostTags) Set(c SSHConnection, names []string) {
 // Label creates a label at the end or renames an existing label everywhere.
 func (t *HostTags) Label(previous, name string) error {
 	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 32 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+	if name == "" || utf8.RuneCountInString(name) > 32 ||
+		strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return errors.New("use a tag name of 1–32 printable characters")
 	}
 	for _, existing := range t.Labels {
@@ -186,7 +190,10 @@ func (t *HostTags) Group(hosts []SSHConnection) {
 	}
 	labels := slices.Clone(t.Labels)
 	if t.Order == TagNameOrder {
-		slices.SortFunc(labels, func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) })
+		slices.SortFunc(
+			labels,
+			func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) },
+		)
 	}
 	ranks := make(map[string]int, len(labels))
 	for i, label := range labels {
@@ -198,5 +205,8 @@ func (t *HostTags) Group(hosts []SSHConnection) {
 		}
 		return len(labels)
 	}
-	slices.SortStableFunc(hosts, func(a, b SSHConnection) int { return cmp.Compare(rank(a), rank(b)) })
+	slices.SortStableFunc(
+		hosts,
+		func(a, b SSHConnection) int { return cmp.Compare(rank(a), rank(b)) },
+	)
 }

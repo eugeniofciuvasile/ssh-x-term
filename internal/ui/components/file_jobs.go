@@ -8,7 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
 // FileJob owns a lease on the open SFTP client. Only the UI thread changes
@@ -23,7 +23,9 @@ type FileJob struct {
 }
 
 // Browsing reports whether the active file pane can accept a new transfer.
-func (s *SCPManager) Browsing() bool { return s.inputMode == ModeNormal && !s.Busy() && !s.finished }
+func (s *SCPManager) Browsing() bool {
+	return s.inputMode == ModeNormal && !s.Busy() && !s.finished
+}
 
 // PrepareTransfer captures the selected paths and leases the current SFTP client.
 func (s *SCPManager) PrepareTransfer(upload bool) (FileJob, error) {
@@ -51,10 +53,19 @@ func (s *SCPManager) PrepareTransfer(upload bool) (FileJob, error) {
 		size = -1
 	}
 	control := new(ssh.TransferControl)
-	return FileJob{control: control, Name: f.Name, Endpoint: s.Destination(), Local: local, Remote: remote, Upload: upload, Size: size, owner: s,
+	return FileJob{
+		control:  control,
+		Name:     f.Name,
+		Endpoint: s.Destination(),
+		Local:    local,
+		Remote:   remote,
+		Upload:   upload,
+		Size:     size,
+		owner:    s,
 		Run: func(ctx context.Context, progress func(int64)) error {
 			return client.TransferWithControl(ctx, upload, local, remote, progress, control)
-		}}, nil
+		},
+	}, nil
 }
 
 // Release releases a queued job exactly once and optionally refreshes its destination.

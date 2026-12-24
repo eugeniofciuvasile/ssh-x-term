@@ -10,8 +10,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func TestSettingsPreviewAndPersistence(t *testing.T) {
@@ -34,7 +34,8 @@ func TestSettingsPreviewAndPersistence(t *testing.T) {
 		for range theme.Count() {
 			m.Update(tea.KeyMsg{Type: tea.KeyRight})
 			screen := m.View()
-			if !strings.Contains(screen, theme.P.Name) || lipgloss.Width(screen) != width || lipgloss.Height(screen) != 26 {
+			if !strings.Contains(screen, theme.P.Name) || lipgloss.Width(screen) != width ||
+				lipgloss.Height(screen) != 26 {
 				t.Fatal("preview misaligned", theme.P.Name, width, screen)
 			}
 		}
@@ -69,7 +70,8 @@ func TestSettingsPreviewAndPersistence(t *testing.T) {
 		t.Fatal("vault did not start")
 	}
 	fresh.Update(BitwardenStatusMsg{Err: errors.New("vault unavailable")})
-	if fresh.inVault() || fresh.storageBackend != fresh.sshConfigManager || fresh.state != StateConnectionList {
+	if fresh.inVault() || fresh.storageBackend != fresh.sshConfigManager ||
+		fresh.state != StateConnectionList {
 		t.Fatal("vault fallback failed")
 	}
 	fresh.Update(LoadConnectionsFinishedMsg{})

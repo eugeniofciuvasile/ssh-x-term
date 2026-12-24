@@ -21,7 +21,11 @@ func readOptional(path string) ([]byte, error) {
 
 // Publish only after the complete file has been flushed. Serialize writers
 // across processes and reject a stale snapshot instead of losing another edit.
-func (m *SSHConfigManager) commit(next []SSHConnection, overrides map[string]override, secrets SSHConnection) error {
+func (m *SSHConfigManager) commit(
+	next []SSHConnection,
+	overrides map[string]override,
+	secrets SSHConnection,
+) error {
 	state := localState{Version: 1, Overrides: overrides}
 	for _, c := range next {
 		if !c.Imported {

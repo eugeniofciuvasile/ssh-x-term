@@ -14,11 +14,11 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/term"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-// ConnectInteractive creates an interactive SSH session using golang SSH client
-// This replaces the need for external tools like passh, plink, or native ssh command
+// ConnectInteractive attaches the local terminal to a verified SSH session.
+// It restores the local terminal settings when the remote session ends.
 func ConnectInteractive(connConfig config.SSHConnection) error {
 	log.Printf("[ConnectInteractive] Starting interactive session for %s@%s:%d",
 		connConfig.Username, connConfig.Host, connConfig.Port)

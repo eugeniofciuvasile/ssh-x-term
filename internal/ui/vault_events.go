@@ -3,7 +3,7 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) vaultEvent(event tea.Msg) (tea.Model, tea.Cmd) {
@@ -58,7 +58,8 @@ func (m *Model) vaultEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			m.vaultProblem(msg.Err)
 			return m, nil
 		}
-		if m.state == StateConnectionList && m.connectionList != nil && !(m.inVault() && m.connectionList == m.localList) {
+		if m.state == StateConnectionList && m.connectionList != nil &&
+			!(m.inVault() && m.connectionList == m.localList) {
 			m.connectionList.SetConnections(msg.Connections)
 		} else {
 			m.connectionList = components.NewConnectionList(nil)

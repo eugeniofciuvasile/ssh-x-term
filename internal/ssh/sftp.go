@@ -11,10 +11,10 @@ import (
 
 	"github.com/pkg/sftp"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-// FileInfo represents a file or directory with extended metadata
+// FileInfo represents a file or directory with extended metadata.
 type FileInfo struct {
 	Name    string
 	Size    int64
@@ -26,20 +26,23 @@ type FileInfo struct {
 	Group   string    // GID or Group Name
 }
 
-// SFTPClient wraps an SFTP client connection
+// SFTPClient wraps an SFTP client connection.
 type SFTPClient struct {
 	sshClient  *Client
 	sftpClient *sftp.Client
 }
 
-// NewSFTPClient creates a new SFTP client connection
+// NewSFTPClient creates a new SFTP client connection.
 func NewSFTPClient(connConfig config.SSHConnection) (*SFTPClient, error) {
 	return NewSFTPClientContext(context.Background(), connConfig)
 }
 
 // NewSFTPClientContext allows cancellation during authentication and
 // subsystem initialization without closing a successfully returned client.
-func NewSFTPClientContext(ctx context.Context, connConfig config.SSHConnection) (*SFTPClient, error) {
+func NewSFTPClientContext(
+	ctx context.Context,
+	connConfig config.SSHConnection,
+) (*SFTPClient, error) {
 	client, err := NewClientContext(ctx, connConfig)
 	if err != nil {
 		// Check if it's a passphrase error - don't wrap it
@@ -68,7 +71,7 @@ func NewSFTPClientContext(ctx context.Context, connConfig config.SSHConnection) 
 	}, nil
 }
 
-// GetWorkingDir returns the current working directory of the SFTP connection
+// GetWorkingDir returns the current working directory of the SFTP connection.
 func (s *SFTPClient) GetWorkingDir() (string, error) {
 	if s.sftpClient == nil {
 		return "", fmt.Errorf("SFTP client not connected")
@@ -76,7 +79,7 @@ func (s *SFTPClient) GetWorkingDir() (string, error) {
 	return s.sftpClient.Getwd()
 }
 
-// Close closes the SFTP and SSH connections
+// Close closes the SFTP and SSH connections.
 func (s *SFTPClient) Close() error {
 	var err error
 	if s.sftpClient != nil {
@@ -90,7 +93,7 @@ func (s *SFTPClient) Close() error {
 	return err
 }
 
-// ListFiles lists files in a directory (Remote)
+// ListFiles lists files in a directory (Remote).
 func (s *SFTPClient) ListFiles(path string) ([]FileInfo, error) {
 	return s.ListFilesContext(context.Background(), path)
 }
@@ -126,7 +129,7 @@ func (s *SFTPClient) ListFilesContext(ctx context.Context, path string) ([]FileI
 	return files, nil
 }
 
-// ListLocalFiles lists files in a local directory
+// ListLocalFiles lists files in a local directory.
 func ListLocalFiles(path string) ([]FileInfo, error) {
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -168,7 +171,7 @@ func sortFiles(files []FileInfo) {
 	})
 }
 
-// CreateFile creates a new empty file
+// CreateFile creates a new empty file.
 func (s *SFTPClient) CreateFile(path string) error {
 	if s.sftpClient == nil {
 		return fmt.Errorf("SFTP client not connected")
@@ -181,7 +184,7 @@ func (s *SFTPClient) CreateFile(path string) error {
 	return file.Close()
 }
 
-// RenameFile renames a file
+// RenameFile renames a file.
 func (s *SFTPClient) RenameFile(oldPath, newPath string) error {
 	if s.sftpClient == nil {
 		return fmt.Errorf("SFTP client not connected")
@@ -195,7 +198,7 @@ func (s *SFTPClient) RenameFile(oldPath, newPath string) error {
 	return nil
 }
 
-// CreateLocalFile creates a new empty file locally
+// CreateLocalFile creates a new empty file locally.
 func CreateLocalFile(path string) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -204,7 +207,7 @@ func CreateLocalFile(path string) error {
 	return file.Close()
 }
 
-// RenameLocalFile renames a local file
+// RenameLocalFile renames a local file.
 func RenameLocalFile(oldPath, newPath string) error {
 	if oldPath == newPath {
 		return nil
@@ -221,7 +224,7 @@ func RenameLocalFile(oldPath, newPath string) error {
 	return nil
 }
 
-// CreateLocalDirAndFile creates directory structure and file locally
+// CreateLocalDirAndFile creates directory structure and file locally.
 func CreateLocalDirAndFile(dir, filePath string) error {
 	// Create directories if they don't exist
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -231,7 +234,7 @@ func CreateLocalDirAndFile(dir, filePath string) error {
 	return CreateLocalFile(filePath)
 }
 
-// CreateDirAndFile creates directory structure and file remotely
+// CreateDirAndFile creates directory structure and file remotely.
 func (s *SFTPClient) CreateDirAndFile(dir, filePath string) error {
 	if s.sftpClient == nil {
 		return fmt.Errorf("SFTP client not connected")
@@ -245,7 +248,7 @@ func (s *SFTPClient) CreateDirAndFile(dir, filePath string) error {
 	return s.CreateFile(filePath)
 }
 
-// DeleteLocalFile deletes a local file or directory
+// DeleteLocalFile deletes a local file or directory.
 func DeleteLocalFile(path string, isDir bool) error {
 	if isDir {
 		err := os.RemoveAll(path)
@@ -261,7 +264,7 @@ func DeleteLocalFile(path string, isDir bool) error {
 	return nil
 }
 
-// DeleteFile deletes a remote file or directory
+// DeleteFile deletes a remote file or directory.
 func (s *SFTPClient) DeleteFile(path string, isDir bool) error {
 	if s.sftpClient == nil {
 		return fmt.Errorf("SFTP client not connected")

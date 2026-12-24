@@ -3,7 +3,7 @@ package components
 import (
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // DeleteConfirmation requires an explicit choice before removing or hiding a profile.
@@ -62,7 +62,18 @@ func (d *DeleteConfirmation) View() string {
 	if d.hideOnly {
 		title, prompt = "Hide in SXT · original file unchanged", "y  Hide"
 	}
-	return theme.Card(d.width, d.height, title, "\n"+theme.Text(theme.Label(d.connectionName))+"\n\n"+errorStyle.Render(prompt)+"    "+theme.Muted("Esc  Cancel"))
+	return theme.Card(
+		d.width,
+		d.height,
+		title,
+		"\n"+theme.Text(
+			theme.Label(d.connectionName),
+		)+"\n\n"+errorStyle.Render(
+			prompt,
+		)+"    "+theme.Muted(
+			"Esc  Cancel",
+		),
+	)
 }
 
 // SetSize updates the available cell dimensions after a terminal resize.

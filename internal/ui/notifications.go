@@ -10,10 +10,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 const historyLimit = 50
@@ -40,7 +40,10 @@ type notifications struct {
 type expirePopup uint64
 type copyResult struct{ err error }
 
-var sensitiveField = regexp.MustCompile(`(?i)\b(password|passphrase|authorization|bw_session|token|secret|otp|api[_-]?key)\s*[:=]\s*[^\r\n]*`)
+var sensitiveField = regexp.MustCompile(
+	`(?i)\b(password|passphrase|authorization|bw_session|token|secret|otp|api[_-]?key)` +
+		`\s*[:=]\s*[^\r\n]*`,
+)
 var privateBlock = regexp.MustCompile(`(?is)-----BEGIN [^-]*PRIVATE KEY-----.*`)
 
 func messageText(text string) string {
@@ -192,18 +195,39 @@ func (m *Model) historyView() string {
 	if n.detail {
 		lines := item.lines(w - 6)
 		start := min(n.offset, max(0, len(lines)-max(1, h-5)))
-		rows := []string{"  " + item.badge() + "   " + theme.Text(item.source) + "   " + theme.Muted(item.at.Format("15:04:05")), ""}
+		rows := []string{
+			"  " + item.badge() + "   " + theme.Text(
+				item.source,
+			) + "   " + theme.Muted(
+				item.at.Format("15:04:05"),
+			),
+			"",
+		}
 		for _, line := range lines[start:] {
 			rows = append(rows, "  "+theme.Text(line))
 		}
-		return theme.Panel(w, h, "Message", fmt.Sprintf("%d / %d", n.index+1, len(n.items)), strings.Join(rows, "\n"), true)
+		return theme.Panel(
+			w,
+			h,
+			"Message",
+			fmt.Sprintf("%d / %d", n.index+1, len(n.items)),
+			strings.Join(rows, "\n"),
+			true,
+		)
 	}
 	lines := []string{theme.Muted("   TIME       SOURCE         MESSAGE")}
 	start := m.historyStart()
 	for i := start; i < min(start+max(1, h-3), len(n.items)); i++ {
 		entry := n.items[i]
 		icon := entry.icon()
-		line := icon + " " + entry.at.Format("15:04:05") + "   " + theme.Fit(entry.source, 14) + " " + theme.Label(entry.text)
+		line := icon + " " + entry.at.Format(
+			"15:04:05",
+		) + "   " + theme.Fit(
+			entry.source,
+			14,
+		) + " " + theme.Label(
+			entry.text,
+		)
 		if w < 52 {
 			line = icon + " " + theme.Label(entry.text)
 		}
@@ -219,7 +243,14 @@ func (m *Model) historyView() string {
 	if w < 52 {
 		lines[0] = theme.Muted("  MESSAGE")
 	}
-	return theme.Panel(w, h, "Notifications", fmt.Sprintf("%d / %d", n.index+1, len(n.items)), strings.Join(lines, "\n"), true)
+	return theme.Panel(
+		w,
+		h,
+		"Notifications",
+		fmt.Sprintf("%d / %d", n.index+1, len(n.items)),
+		strings.Join(lines, "\n"),
+		true,
+	)
 }
 
 func (m *Model) copied(result copyResult) {
@@ -238,7 +269,12 @@ func (m *Model) copied(result copyResult) {
 	}
 	n.sequence++
 	n.phase = 0
-	n.popup = &notification{id: n.sequence, source: "Clipboard", text: label, failed: result.err != nil}
+	n.popup = &notification{
+		id:     n.sequence,
+		source: "Clipboard",
+		text:   label,
+		failed: result.err != nil,
+	}
 }
 
 // Provider stderr is not safe to retain or put on the clipboard.

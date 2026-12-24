@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/list"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 func (m *Model) helpPairs() []string {
@@ -21,7 +21,10 @@ func (m *Model) helpPairs() []string {
 			if n.detail {
 				return hint("r", "Review key", "y", "Copy", "↑↓", "Scroll", "Esc", "History")
 			}
-			return hint("r", "Review key", "Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
+			return hint(
+				"r", "Review key", "Enter", "Inspect", "y", "Copy", "Esc", "Close",
+				"D", "Clear history",
+			)
 		}
 		if m.alerts.detail {
 			return hint("y", "Copy", "↑↓", "Scroll", "Esc", "History", "F8", "Close")
@@ -29,13 +32,21 @@ func (m *Model) helpPairs() []string {
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
 	if m.state == StateBitwardenConfig {
-		return hint("Tab", "Next", "Enter", "Choose", "Ctrl+S", m.bitwardenForm.Action(), "Esc", "Cancel")
+		return hint(
+			"Tab", "Next",
+			"Enter", "Choose",
+			"Ctrl+S", m.bitwardenForm.Action(),
+			"Esc", "Cancel",
+		)
 	}
 	if m.tagMenu != nil {
 		if m.tagMenu.input != nil {
 			return hint("Enter", "Apply", "Esc", "Cancel")
 		}
-		actions := hint("Esc", "Cancel", "Space", "Assign", "p", "Primary", "n", "New", "r", "Rename", "d", "Delete unused", "K", "Up", "J", "Down")
+		actions := hint(
+			"Esc", "Cancel", "Space", "Assign", "p", "Primary", "n", "New",
+			"r", "Rename", "d", "Delete unused", "K", "Up", "J", "Down",
+		)
 		if m.tagMenu.actionRow(m.listHeight()) >= m.listHeight()-1 || m.width < 47 {
 			return append(m.tagMenu.saveActions(), actions...)
 		}
@@ -52,12 +63,18 @@ func (m *Model) helpPairs() []string {
 			return hint("Esc", "Cancel binding")
 		}
 		if m.preferences.shortcuts {
-			return hint("Tab", "General", "Space", "Rebind", "Enter", "Save", "Esc", "Cancel", "⌫", "Default")
+			return hint(
+				"Tab", "General", "Space", "Rebind", "Enter", "Save", "Esc", "Cancel",
+				"⌫", "Default",
+			)
 		}
 		if m.preferences.index == vaultOption {
 			return hint("Enter", "Manage Bitwarden", "Tab", "Shortcuts", "Esc", "Cancel")
 		}
-		return hint("Tab", "Shortcuts", "Enter", "Save", "B", "Bitwarden", "Esc", "Cancel", "↑↓", "Setting", "←→", "Change", "r", "Reset")
+		return hint(
+			"Tab", "Shortcuts", "Enter", "Save", "B", "Bitwarden",
+			"Esc", "Cancel", "↑↓", "Setting", "←→", "Change", "r", "Reset",
+		)
 	}
 	if m.confirmQuit {
 		return hint("y", "Quit", "Esc", "Cancel")
@@ -116,35 +133,65 @@ func (m *Model) helpPairs() []string {
 			if m.settings.NewWindow && !m.inVault() {
 				target = "Window"
 			}
-			return hint("Enter", target, "Space", "Resume", "v", "Split", "w", "Layouts", "Q", "Queue", "?", "Actions", "/", "Search")
+			return hint(
+				"Enter", target, "Space", "Resume", "v", "Split", "w", "Layouts",
+				"Q", "Queue", "?", "Actions", "/", "Search",
+			)
 		}
-		return hint("Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files", "t", "Tunnels", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin", "a", "New", "Ctrl+T", "Theme", "q", "Quit")
+		return hint(
+			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
+			"t", "Tunnels", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin",
+			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
+		)
 	case StateTunnelManager:
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
-		return hint("Space", "Toggle", "g", "Topology", "a", "New", "e", "Edit", "d", "Delete", "Esc", "Hosts")
+		return hint(
+			"Space", "Toggle", "g", "Topology", "a", "New", "e", "Edit",
+			"d", "Delete", "Esc", "Hosts",
+		)
 	case StateTunnelGraph:
-		return hint("Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back", "f", "Freeze", "m", "Format", "y", "Copy")
+		return hint(
+			"Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back",
+			"f", "Freeze", "m", "Format", "y", "Copy",
+		)
 	case StateAddTunnel, StateEditTunnel:
-		return hint("Tab", "Next", "Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Enter", "Save", "Esc", "Back")
+		return hint(
+			"Tab", "Next", "Ctrl+T", "Type", "Ctrl+A", "Auto-start",
+			"Enter", "Save", "Esc", "Back",
+		)
 	case StateSSHTerminal:
 		if m.desk.list != nil {
-			return hint("Enter", "Focus", "s", "Swap", "J", "Join here", "Esc", "Back", "↑↓", "Select")
+			return hint(
+				"Enter", "Focus", "s", "Swap", "J", "Join here", "Esc", "Back",
+				"↑↓", "Select",
+			)
 		}
 		if m.desk.help {
 			return hint("Esc", "Back", "j", "Down", "k", "Up", ":", "Command")
 		}
 		if m.desk.tiles {
-			return hint("Esc", "Shell", "hjkl", "Focus", "HJKL", "Move", "p", "Panes", "|", "Columns", "-", "Rows", "=", "Grid", ":", "Command", "?", "Help")
+			return hint(
+				"Esc", "Shell", "hjkl", "Focus", "HJKL", "Move", "p", "Panes",
+				"|", "Columns", "-", "Rows", "=", "Grid", ":", "Command", "?", "Help",
+			)
 		}
 		term := m.desk.focused().term
 		prefix := m.shellPrefixLabel()
 		if term.PrefixActive() {
-			return hint("m", "Tiles", "p", "Panes", ":", "Command", "?", "Help", "t", "New tab", "h", "Hosts", "v", "Split", "s", "Stack", "i", "History", "Tab", "Pane", "1–9", "Tab", "r", "Replace", "x", "Close", "z", "Zoom")
+			return hint(
+				"m", "Tiles", "p", "Panes", ":", "Command", "?", "Help",
+				"t", "New tab", "h", "Hosts", "v", "Split", "s", "Stack",
+				"i", "History", "Tab", "Pane", "1–9", "Tab", "r", "Replace",
+				"x", "Close", "z", "Zoom",
+			)
 		}
 		if term.HostKeyChange() != nil {
-			return hint("r", "Review host key", "h", "Hosts", "Esc", "Close pane", prefix, "Actions")
+			return hint(
+				"r", "Review host key", "h", "Hosts", "Esc", "Close pane",
+				prefix, "Actions",
+			)
 		}
 		if term.IsSessionClosed() {
 			return hint("h", "Hosts", "Esc", "Close pane", prefix, "Actions")
@@ -152,13 +199,21 @@ func (m *Model) helpPairs() []string {
 		if term.Busy() {
 			return hint("Esc", "Cancel connection", prefix, "Actions")
 		}
-		return hint(prefix, "Actions", prefix+" "+m.keyLabel(shellKeys, "h"), "Hosts", prefix+" "+m.keyLabel(shellKeys, "x"), "Close", "PgUp/Dn", "Scroll")
+		return hint(
+			prefix, "Actions",
+			prefix+" "+m.keyLabel(shellKeys, "h"), "Hosts",
+			prefix+" "+m.keyLabel(shellKeys, "x"), "Close",
+			"PgUp/Dn", "Scroll",
+		)
 	case StateSCPFileManager:
 		return m.scpManager.HintPairs()
 	case StateBitwardenLogin, StateBitwardenUnlock:
 		return hint("Enter", "Continue", "Ctrl+R", "Reconfigure", "Esc", "Local")
 	case StateOrganizationSelect:
-		return hint("o", "Personal vault", "Enter", "Organization", "Ctrl+R", "Reconfigure", "/", "Search", "Esc", "Local")
+		return hint(
+			"o", "Personal vault", "Enter", "Organization",
+			"Ctrl+R", "Reconfigure", "/", "Search", "Esc", "Local",
+		)
 	case StateCollectionSelect:
 		return hint("Enter", "Collection", "Ctrl+R", "Reconfigure", "/", "Search", "Esc", "Back")
 	case StateAddConnection, StateEditConnection:
@@ -173,9 +228,16 @@ func (m *Model) helpPairs() []string {
 func (m *Model) footer(hit int) (string, string) {
 	if m.state == StateSSHTerminal && !m.alerts.open && m.desk.command != "" {
 		if m.desk.command == "g" {
-			return theme.Fit(" "+theme.Accent("g")+"  t Next tab   T Previous tab   Esc Back", m.width), ""
+			return theme.Fit(
+				" "+theme.Accent("g")+"  t Next tab   T Previous tab   Esc Back",
+				m.width,
+			), ""
 		}
-		return theme.Between(theme.Accent(" "+m.desk.command+"▏"), theme.Muted("Enter Run   Esc Cancel "), m.width), ""
+		return theme.Between(
+			theme.Accent(" "+m.desk.command+"▏"),
+			theme.Muted("Enter Run   Esc Cancel "),
+			m.width,
+		), ""
 	}
 	pairs := m.helpPairs()
 	display := append([]string(nil), pairs...)

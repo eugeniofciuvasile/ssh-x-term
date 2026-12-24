@@ -12,8 +12,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type transfer struct {
@@ -194,7 +194,11 @@ func (m *Model) queueView() string {
 	q := &m.queue
 	w, h := m.width, m.listHeight()
 	if len(q.jobs) == 0 {
-		help := fmt.Sprintf("\nNo jobs yet. In Files, use %s to upload or %s to download.\n", m.keyLabel(fileKeys, "u"), m.keyLabel(fileKeys, "g"))
+		help := fmt.Sprintf(
+			"\nNo jobs yet. In Files, use %s to upload or %s to download.\n",
+			m.keyLabel(fileKeys, "u"),
+			m.keyLabel(fileKeys, "g"),
+		)
 		return theme.Card(w, h, "Transfers", help)
 	}
 	size := max(1, h-10)
@@ -225,7 +229,14 @@ func (m *Model) queueView() string {
 		pct := min(100, int(100*float64(count)/float64(j.job.Size)))
 		width := min(30, max(1, w-33))
 		n := width * pct / 100
-		progress = fmt.Sprintf("%s%s %d%%  %s / %s", strings.Repeat("█", n), strings.Repeat("·", width-n), pct, progress, byteLabel(j.job.Size))
+		progress = fmt.Sprintf(
+			"%s%s %d%%  %s / %s",
+			strings.Repeat("█", n),
+			strings.Repeat("·", width-n),
+			pct,
+			progress,
+			byteLabel(j.job.Size),
+		)
 	}
 	if !j.started.IsZero() {
 		end := j.ended
@@ -238,17 +249,38 @@ func (m *Model) queueView() string {
 		rate := int64(float64(count) / max(.1, (end.Sub(j.started)-j.pausedFor).Seconds()))
 		progress += "  " + byteLabel(rate) + "/s"
 	}
-	rows = append(rows, theme.Rule(max(0, w-2)), theme.Accent(" "+j.job.Endpoint), theme.Text(" Local   "+theme.Label(j.job.Local)), theme.Text(" Remote  "+theme.Label(j.job.Remote)), "", theme.Accent(" "+progress))
+	rows = append(
+		rows,
+		theme.Rule(max(0, w-2)),
+		theme.Accent(" "+j.job.Endpoint),
+		theme.Text(" Local   "+theme.Label(j.job.Local)),
+		theme.Text(" Remote  "+theme.Label(j.job.Remote)),
+		"",
+		theme.Accent(" "+progress),
+	)
 	if j.message != "" {
 		rows = append(rows, theme.Ink(theme.P.Error).Render(" "+theme.Label(j.message)))
 	}
-	return theme.Panel(w, h, "Transfers", fmt.Sprintf("%d pending", q.active()), strings.Join(rows, "\n"), true)
+	return theme.Panel(
+		w,
+		h,
+		"Transfers",
+		fmt.Sprintf("%d pending", q.active()),
+		strings.Join(rows, "\n"),
+		true,
+	)
 }
 
 func (m *Model) requestQuit() tea.Cmd {
 	if m.queue.active() > 0 {
 		m.queue.visible = true
-		m.problem("Transfers", "Wait for transfers to finish or press "+m.keyLabel(queueKeys, "c")+" to cancel each job.")
+		m.problem(
+			"Transfers",
+			"Wait for transfers to finish or press "+m.keyLabel(
+				queueKeys,
+				"c",
+			)+" to cancel each job.",
+		)
 		return nil
 	}
 	if len(m.desk.tabs) > 0 {

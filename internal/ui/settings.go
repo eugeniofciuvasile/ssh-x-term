@@ -8,10 +8,11 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type settingsMenu struct {
@@ -93,7 +94,8 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 		menu.capture = false
 		return
 	}
-	if !menu.shortcuts && (k.String() == "B" || menu.index == vaultOption && (k.Type == tea.KeyEnter || k.Type == tea.KeySpace || k.Type == tea.KeyRight)) {
+	choose := k.Type == tea.KeyEnter || k.Type == tea.KeySpace || k.Type == tea.KeyRight
+	if !menu.shortcuts && (k.String() == "B" || menu.index == vaultOption && choose) {
 		m.configureVault(false)
 		return
 	}
@@ -170,7 +172,8 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 			s.Popups = choices[(slices.Index(choices, s.Popups)+delta+len(choices))%len(choices)]
 		case 7:
 			choices := []int{3, 5, 8, 12}
-			s.PopupSeconds = choices[(slices.Index(choices, s.PopupSeconds)+delta+len(choices))%len(choices)]
+			i := slices.Index(choices, s.PopupSeconds)
+			s.PopupSeconds = choices[(i+delta+len(choices))%len(choices)]
 		}
 		m.preview(*s)
 	case "r":
@@ -209,13 +212,51 @@ func (m *Model) settingsView() string {
 	if s.Mouse {
 		mouse = "On"
 	}
-	labels := []string{"Theme", "Open connections", "Start with", "Motion", "Glyphs", "Mouse", "Notifications", "Popup duration", "Bitwarden account"}
-	values := []string{theme.P.Name, target, source, motion, s.Glyphs, mouse, s.Popups, fmt.Sprintf("%d seconds", s.PopupSeconds), "Manage"}
+	options := [optionCount]struct{ label, value, help string }{
+		{
+			"Theme", theme.P.Name,
+			"Choose a palette. Changes preview immediately.",
+		},
+		{
+			"Open connections", target,
+			"Open local connections in a new window. Splits and vault sessions stay inside SXT.",
+		},
+		{
+			"Start with", source,
+			"Start with Bitwarden sign-in or unlock. Esc returns to local hosts.",
+		},
+		{
+			"Motion", motion,
+			"Reduce motion to stop animated route tracers and spinners.",
+		},
+		{
+			"Glyphs", s.Glyphs,
+			"Safe normalizes emoji widths. Plain uses ASCII borders. Unicode preserves icons.",
+		},
+		{
+			"Mouse", mouse,
+			"Enable mouse input. Turn it off to restore terminal selection and scrolling.",
+		},
+		{
+			"Notifications",
+			s.Popups,
+			"Show all messages, errors only or history only. F8 opens history. " +
+				"F9 copies the latest.",
+		},
+		{
+			"Popup duration", fmt.Sprintf("%d seconds", s.PopupSeconds),
+			"Choose how long the card stays visible. History lasts for this session.",
+		},
+		{
+			"Bitwarden account", "Manage",
+			"Enter changes account or restores the existing CLI. This saves separately.",
+		},
+	}
 	rows := []string{menu.tabs(), ""}
 	start, count := menu.options(h)
 	for j := start; j < start+count; j++ {
-		label := labels[j]
-		line := theme.Between(label, "‹ "+values[j]+" › ", width-6)
+		label := options[j].label
+		line := theme.Between(label, "‹ "+options[j].value+" › ", width-6)
 		if j == vaultOption {
 			line = theme.Between(label, "Manage › ", width-6)
 		}
@@ -225,13 +266,16 @@ func (m *Model) settingsView() string {
 			rows = append(rows, theme.Text("  "+line))
 		}
 	}
-	hints := []string{"Choose a palette. Changes preview immediately.", "New windows use a supported terminal for local profiles. Splits and vault sessions stay inside SXT.", "Bitwarden starts its sign-in or unlock flow. Press Esc to return to local hosts.", "Reduce motion to stop animated route tracers and spinners.", "Safe normalizes emoji widths. Plain uses ASCII borders. Unicode preserves the original icons.", "Enable pointer navigation, wheel scrolling and clicks. Off restores terminal selection and scroll handling.", "All messages, errors only, or history without popups. F8 opens history. F9 copies the latest message.", "Choose how long the bottom-right card stays visible. History remains available for this session.", "Enter changes the server or email, or switches back to the existing CLI. This saves separately."}
 	rows = append(rows, "", theme.Rule(width-2))
-	for _, line := range wrapText(hints[menu.index], width-6) {
+	for _, line := range wrapText(options[menu.index].help, width-6) {
 		rows = append(rows, theme.Muted("  "+line))
 	}
 	if width == w {
-		rows = append(rows, "", "  "+swatch(theme.P)+fmt.Sprintf("  %s  %d / %d", theme.P.Name, i+1, theme.Count()))
+		rows = append(
+			rows,
+			"",
+			"  "+swatch(theme.P)+fmt.Sprintf("  %s  %d / %d", theme.P.Name, i+1, theme.Count()),
+		)
 	}
 	aside := "Enter saves"
 	if menu.index == vaultOption {
@@ -252,7 +296,14 @@ func (m *Model) settingsView() string {
 		}
 		choices = append(choices, theme.Between(name, swatch(p)+"  ", w-width-2))
 	}
-	right := theme.Panel(w-width, h, "Palettes", fmt.Sprintf("%d / %d", i+1, theme.Count()), strings.Join(choices, "\n"), false)
+	right := theme.Panel(
+		w-width,
+		h,
+		"Palettes",
+		fmt.Sprintf("%d / %d", i+1, theme.Count()),
+		strings.Join(choices, "\n"),
+		false,
+	)
 	l, r := strings.Split(left, "\n"), strings.Split(right, "\n")
 	for j := range l {
 		l[j] += r[j]
@@ -262,7 +313,13 @@ func (m *Model) settingsView() string {
 
 func (menu *settingsMenu) tabs() string {
 	if menu.shortcuts {
-		return " " + theme.Muted("General") + "   " + theme.Chip("Shortcuts") + "  " + theme.Muted("Tab")
+		return " " + theme.Muted(
+			"General",
+		) + "   " + theme.Chip(
+			"Shortcuts",
+		) + "  " + theme.Muted(
+			"Tab",
+		)
 	}
 	return " " + theme.Chip("General") + "   " + theme.Muted("Shortcuts  Tab")
 }
@@ -309,11 +366,22 @@ func (menu *settingsMenu) shortcutView(w, h int) string {
 		note = "  Space then F1–F7 / F10–F12 to set, or Space then Delete to disable."
 	}
 	rows = append(rows, theme.Rule(w-2), hint, theme.Muted(note))
-	return theme.Panel(w, h, "Settings", fmt.Sprintf("%d / %d", menu.keyIndex+1, len(bindings)), strings.Join(rows, "\n"), true)
+	return theme.Panel(
+		w,
+		h,
+		"Settings",
+		fmt.Sprintf("%d / %d", menu.keyIndex+1, len(bindings)),
+		strings.Join(rows, "\n"),
+		true,
+	)
 }
 
 func swatch(p theme.Palette) string {
-	return theme.Ink(p.Canvas).Background(p.Canvas).Render("   ") + theme.Ink(p.Surface).Background(p.Surface).Render("   ") + theme.Ink(p.Accent).Background(p.Accent).Render("   ") + theme.Ink(p.Link).Background(p.Link).Render("   ") + theme.Ink(p.Gold).Background(p.Gold).Render("   ")
+	var out strings.Builder
+	for _, color := range []lipgloss.Color{p.Canvas, p.Surface, p.Accent, p.Link, p.Gold} {
+		out.WriteString(theme.Ink(color).Background(color).Render("   "))
+	}
+	return out.String()
 }
 
 func wrapText(s string, w int) []string {

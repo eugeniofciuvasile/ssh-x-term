@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func TestReconfigureFromSettingsAndHosts(t *testing.T) {
@@ -29,7 +29,8 @@ func TestReconfigureFromSettingsAndHosts(t *testing.T) {
 	key("tab")
 	key("user@example.test")
 	key("ctrl+s")
-	if m.preferences == nil || m.preferences.draft.Theme != draft || m.state != StateConnectionList {
+	if m.preferences == nil || m.preferences.draft.Theme != draft ||
+		m.state != StateConnectionList {
 		t.Fatal("lost draft")
 	}
 	key("esc")
@@ -68,7 +69,14 @@ func TestReconfigureWithVaultActive(t *testing.T) {
 	m.openVault()
 	old := m.bitwardenManager
 	m.storageBackend = old
-	m.Update(vaultReply{old, BitwardenLoadConnectionsByCollectionMsg{Connections: []config.SSHConnection{{ID: "vault", Name: "Vault host"}}}})
+	m.Update(
+		vaultReply{
+			old,
+			BitwardenLoadConnectionsByCollectionMsg{
+				Connections: []config.SSHConnection{{ID: "vault", Name: "Vault host"}},
+			},
+		},
+	)
 	m.Update(runeKey("B"))
 	m.Update(actionKey("esc"))
 	if !m.inVault() || m.connectionList == local {
@@ -134,7 +142,8 @@ func TestVaultSetupResizeAndClick(t *testing.T) {
 		}
 	}
 	p, err := config.LoadBitwardenProfile()
-	if err != nil || p.Account.Email != "new@example.test" || p.Account.ServerURL != config.BitwardenCloud {
+	if err != nil || p.Account.Email != "new@example.test" ||
+		p.Account.ServerURL != config.BitwardenCloud {
 		t.Fatal("failed to click Save profile", err, m.View())
 	}
 }

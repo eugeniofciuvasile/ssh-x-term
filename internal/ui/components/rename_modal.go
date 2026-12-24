@@ -4,7 +4,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // RenameModal edits the display label of a single connection.
@@ -71,7 +71,18 @@ func (m *RenameModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // View renders the current state within the assigned terminal cells.
 func (m *RenameModal) View() string {
-	return formCard(m.width, m.height, "Rename   /   "+theme.Label(m.host), []string{"", formField(min(64, m.width-6), "Name", m.textInput, true), "", theme.Muted("Enter  Save     Esc  Cancel")}, "")
+	return formCard(
+		m.width,
+		m.height,
+		"Rename   /   "+theme.Label(m.host),
+		[]string{
+			"",
+			formField(min(64, m.width-6), "Name", m.textInput, true),
+			"",
+			theme.Muted("Enter  Save     Esc  Cancel"),
+		},
+		"",
+	)
 }
 
 // SetSize updates the available cell dimensions after a terminal resize.

@@ -49,11 +49,18 @@ func TestCertificateAgentAndDiscovery(t *testing.T) {
 	cert := write(ssh.UserCert, ssh.CertTimeInfinity)
 	for _, files := range [][]string{nil, {path + ".missing", path}} {
 		got, err := certificateSigners(files, []string{identity}, nil, signers)
-		if err != nil || len(got) != 1 || !bytes.Equal(got[0].PublicKey().Marshal(), cert.Marshal()) {
+		if err != nil || len(got) != 1 ||
+			!bytes.Equal(got[0].PublicKey().Marshal(), cert.Marshal()) {
 			t.Fatalf("missing paired cert: %v", err)
 		}
 	}
-	if got, err := certificateSigners([]string{"none"}, []string{identity}, nil, signers); err != nil || len(got) > 0 {
+	if got, err := certificateSigners(
+		[]string{"none"},
+		[]string{identity},
+		nil,
+		signers,
+	); err != nil ||
+		len(got) > 0 {
 		t.Fatal("none did not suppress discovery")
 	}
 	if _, err := loadUserCertificate(path, []ssh.Signer{ca}); err == nil {

@@ -4,8 +4,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // SSHPassphraseForm collects a temporary private-key passphrase or SSH login password.
@@ -68,7 +68,19 @@ func (f *SSHPassphraseForm) View() string {
 	if f.KeyFile != "" {
 		label, detail = "Passphrase", f.KeyFile
 	}
-	return formCard(f.width, f.height, "Authenticate   /   "+theme.Label(f.Connection.Name), []string{theme.Muted(theme.Label(detail)), "", formField(min(64, f.width-6), label, f.textInput, true), "", theme.Muted("Used for this connection only.")}, "")
+	return formCard(
+		f.width,
+		f.height,
+		"Authenticate   /   "+theme.Label(f.Connection.Name),
+		[]string{
+			theme.Muted(theme.Label(detail)),
+			"",
+			formField(min(64, f.width-6), label, f.textInput, true),
+			"",
+			theme.Muted("Used for this connection only."),
+		},
+		"",
+	)
 }
 
 // SetSize updates the available cell dimensions after a terminal resize.

@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // The editor is local to the selected profile, including imported aliases.
@@ -33,12 +33,22 @@ func (m *Model) openProfileTrust(c config.SSHConnection) {
 	}
 	p, err := s.Get(c)
 	methods := append([]string{""}, config.HostPinAlgorithms()...)
-	editor := &profileTrust{profile: c, store: s, saved: p, methods: methods, index: slices.Index(methods, p.Algorithm), input: p.Fingerprint}
+	editor := &profileTrust{
+		profile: c,
+		store:   s,
+		saved:   p,
+		methods: methods,
+		index:   slices.Index(methods, p.Algorithm),
+		input:   p.Fingerprint,
+	}
 	if err != nil {
 		editor.index, editor.input = 0, ""
 		editor.warning = err.Error()
 	} else if c.Options != nil && len(c.Options.KnownHosts) > 0 {
-		m.problem("Host key", "This profile uses UserKnownHostsFile. Manage verification in that file.")
+		m.problem(
+			"Host key",
+			"This profile uses UserKnownHostsFile. Manage verification in that file.",
+		)
 		return
 	}
 	m.trustEditor = editor
@@ -66,7 +76,10 @@ func (e *profileTrust) body(w int) string {
 		add("Use standard SSH host verification for this profile.", theme.Text)
 	} else {
 		add("‹  Verified fingerprint   ·   "+e.methods[e.index]+"  ›", theme.Accent)
-		add("Paste the full SHA256 fingerprint from a trusted server console or administrator.", theme.Text)
+		add(
+			"Paste the full SHA256 fingerprint from a trusted server console or administrator.",
+			theme.Text,
+		)
 		add(e.input+"_", theme.Accent)
 	}
 	add("Local to this profile. Revocations still apply.", theme.Muted)
@@ -89,7 +102,14 @@ func (e *profileTrust) view(w, h int) string {
 	if !e.fits(w, h) {
 		return theme.Card(w, h, "Host key verification", "Enlarge terminal or press Esc.")
 	}
-	return theme.Panel(w, h, "Host key verification", fmt.Sprintf("%d / %d", e.index+1, len(e.methods)), e.body(w), true)
+	return theme.Panel(
+		w,
+		h,
+		"Host key verification",
+		fmt.Sprintf("%d / %d", e.index+1, len(e.methods)),
+		e.body(w),
+		true,
+	)
 }
 
 func (m *Model) profileTrustKey(k tea.KeyMsg) {
@@ -107,7 +127,10 @@ func (m *Model) profileTrustKey(k tea.KeyMsg) {
 			return
 		}
 		m.trustEditor = nil
-		m.success("Host key", "Verification saved for "+e.profile.Name+" · applies on next connection")
+		m.success(
+			"Host key",
+			"Verification saved for "+e.profile.Name+" · applies on next connection",
+		)
 		return
 	}
 	e.warning = ""
@@ -125,7 +148,8 @@ func (m *Model) profileTrustKey(k tea.KeyMsg) {
 			e.input = e.saved.Fingerprint
 		}
 	case tea.KeyEnter:
-		if (sameTarget || e.saved.Fingerprint == "") && e.methods[e.index] == e.saved.Algorithm && e.input == e.saved.Fingerprint {
+		if (sameTarget || e.saved.Fingerprint == "") && e.methods[e.index] == e.saved.Algorithm &&
+			e.input == e.saved.Fingerprint {
 			m.trustEditor = nil
 			return
 		}
@@ -155,7 +179,7 @@ func (m *Model) profileTrustKey(k tea.KeyMsg) {
 				return
 			}
 			e.input = value
-		} else if len(e.input)+len(value) <= 50 && strings.IndexFunc(value, func(r rune) bool { return r < 33 || r > 126 }) < 0 {
+		} else if len(e.input)+len(value) <= 50 && printableFingerprintText(value) {
 			e.input += value
 		}
 	}

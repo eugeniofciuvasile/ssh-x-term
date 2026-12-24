@@ -7,16 +7,27 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func TestHostColumnAlignment(t *testing.T) {
 	hosts := []config.SSHConnection{
-		{ID: "a", Name: "東京 Central Warehouse", Host: "db.example.internal.net", Username: "service-operator", Port: 22222, Favorite: true, Pinned: true},
+		{
+			ID:       "a",
+			Name:     "東京 Central Warehouse",
+			Host:     "db.example.internal.net",
+			Username: "service-operator",
+			Port:     22222,
+			Favorite: true,
+			Pinned:   true,
+		},
 		{ID: "b", Name: "Web", Host: "192.0.2.4", Username: "ops", Port: 22},
 	}
 	cl := NewConnectionList(nil)
-	cl.Tags = &config.HostTags{Labels: []string{"North", "West"}, Assignments: map[string][]string{}}
+	cl.Tags = &config.HostTags{
+		Labels:      []string{"North", "West"},
+		Assignments: map[string][]string{},
+	}
 	cl.Tags.Set(hosts[0], []string{"North"})
 	cl.Tags.Set(hosts[1], []string{"West"})
 	cl.SetConnections(hosts)
@@ -36,7 +47,12 @@ func TestHostColumnAlignment(t *testing.T) {
 		header := lines[2]
 		for i, c := range hosts {
 			row := lines[i+3]
-			for key, val := range map[string]string{"TAG": "#", "NAME": c.Name, "HOST": c.Host, "USER": c.Username} {
+			for key, val := range map[string]string{
+				"TAG":  "#",
+				"NAME": c.Name,
+				"HOST": c.Host,
+				"USER": c.Username,
+			} {
 				if column(header, key) != column(row, val) {
 					t.Fatalf("misaligned %s at width %d\n%s\n%s", key, width, header, row)
 				}

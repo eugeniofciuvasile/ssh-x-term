@@ -19,7 +19,7 @@ func (e *Engine) SetInspection(id string, enabled bool) {
 	}
 }
 
-// RecordPacket stores a sample of a live packet into the tunnel's circular buffer
+// RecordPacket stores a sample of a live packet into the tunnel's circular buffer.
 func (at *activeTunnel) RecordPacket(dir DataDirection, data []byte) {
 	at.packetMu.Lock()
 	defer at.packetMu.Unlock()
@@ -48,7 +48,7 @@ func (at *activeTunnel) RecordPacket(dir DataDirection, data []byte) {
 	}
 }
 
-// GetRecentPackets returns a copy of recently captured packets for inspection
+// GetRecentPackets returns a copy of recently captured packets for inspection.
 func (e *Engine) GetRecentPackets(tunnelID string) []TrafficPacket {
 	e.mu.RLock()
 	at, exists := e.tunnels[tunnelID]
@@ -66,7 +66,7 @@ func (e *Engine) GetRecentPackets(tunnelID string) []TrafficPacket {
 	return res
 }
 
-// ClearPackets empties the packet history buffer for a tunnel
+// ClearPackets empties the packet history buffer for a tunnel.
 func (e *Engine) ClearPackets(tunnelID string) {
 	e.mu.RLock()
 	at, exists := e.tunnels[tunnelID]

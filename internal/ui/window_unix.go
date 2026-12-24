@@ -8,7 +8,7 @@ import (
 	"os/exec"
 	"runtime"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // Pass only the profile ID to a new SXT instance. Do not construct shell
@@ -25,10 +25,19 @@ func launchWindow(c config.SSHConnection) error {
 		}
 		return exec.Command("tmux", append(args, "--", exe, "-c", c.ID)...).Run()
 	}
-	if runtime.GOOS != "darwin" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+	if runtime.GOOS != "darwin" && os.Getenv("DISPLAY") == "" &&
+		os.Getenv("WAYLAND_DISPLAY") == "" {
 		return errors.New("no graphical display or tmux session")
 	}
-	for _, launcher := range [][]string{{"x-terminal-emulator", "-e"}, {"kitty"}, {"wezterm", "start", "--"}, {"gnome-terminal", "--"}, {"konsole", "-e"}, {"alacritty", "-e"}, {"xterm", "-e"}} {
+	for _, launcher := range [][]string{
+		{"x-terminal-emulator", "-e"},
+		{"kitty"},
+		{"wezterm", "start", "--"},
+		{"gnome-terminal", "--"},
+		{"konsole", "-e"},
+		{"alacritty", "-e"},
+		{"xterm", "-e"},
+	} {
 		program, err := exec.LookPath(launcher[0])
 		if err != nil {
 			continue

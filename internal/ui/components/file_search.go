@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 type fileSearchResult struct {
@@ -45,7 +45,8 @@ func (s *SCPManager) startRecursive() tea.Cmd {
 	s.searchCancel = cancel
 	s.searching = true
 	s.status = "Searching tree  "
-	id, query, base, local, client := s.searchID, s.inputBuffer, s.getActivePanel().Path, s.activePanel == 0, s.sftpClient
+	id, query := s.searchID, s.inputBuffer
+	base, local, client := s.getActivePanel().Path, s.activePanel == 0, s.sftpClient
 	return func() tea.Msg {
 		var found []ssh.FileInfo
 		var visit func(string, int)

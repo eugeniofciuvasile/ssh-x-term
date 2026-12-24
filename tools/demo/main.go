@@ -22,7 +22,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 func check(err error) {
@@ -50,12 +50,14 @@ func main() {
 	defer listener.Close()
 	serverKey, _ := newKey()
 	login, private := newKey()
-	server := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
-		if bytes.Equal(key.Marshal(), login.PublicKey().Marshal()) {
-			return nil, nil
-		}
-		return nil, errors.New("demo key required")
-	}}
+	server := &ssh.ServerConfig{
+		PublicKeyCallback: func(_ ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+			if bytes.Equal(key.Marshal(), login.PublicKey().Marshal()) {
+				return nil, nil
+			}
+			return nil, errors.New("demo key required")
+		},
+	}
 	server.AddHostKey(serverKey)
 	block, err := ssh.MarshalPrivateKey(private, "temporary demo")
 	check(err)
@@ -188,7 +190,16 @@ func seedProfiles(root string, port, forward int) {
 	store("settings.json", settings)
 	local := filepath.Join(root, "studio")
 	check(os.Mkdir(local, 0700))
-	for _, name := range []string{"assets", "builds", "charts", "config", "docs", "packages", "services", "tests"} {
+	for _, name := range []string{
+		"assets",
+		"builds",
+		"charts",
+		"config",
+		"docs",
+		"packages",
+		"services",
+		"tests",
+	} {
 		check(os.Mkdir(filepath.Join(local, name), 0700))
 	}
 	for i, name := range []string{
@@ -196,6 +207,12 @@ func seedProfiles(root string, port, forward int) {
 		"atlas.yml", "compose.yml", "go.mod", "go.sum",
 		"pipeline.json", "release.toml", "routes.yaml",
 	} {
-		check(os.WriteFile(filepath.Join(local, name), bytes.Repeat([]byte("sample\n"), 41+i*i*3), 0600))
+		check(
+			os.WriteFile(
+				filepath.Join(local, name),
+				bytes.Repeat([]byte("sample\n"), 41+i*i*3),
+				0600,
+			),
+		)
 	}
 }

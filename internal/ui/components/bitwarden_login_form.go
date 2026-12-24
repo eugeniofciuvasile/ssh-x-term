@@ -4,7 +4,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
 // BitwardenLoginForm collects the master password and optional second factor in separate steps.
@@ -98,9 +98,25 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // View shows the selected server and account alongside the credential prompt.
 func (f *BitwardenLoginForm) View() string {
 	if f.stage == 1 {
-		return vaultCredentialCard(f.width, f.height, f.Account, "Bitwarden   /   Two-factor login", "Code", f.otpInput, f.errorMsg)
+		return vaultCredentialCard(
+			f.width,
+			f.height,
+			f.Account,
+			"Bitwarden   /   Two-factor login",
+			"Code",
+			f.otpInput,
+			f.errorMsg,
+		)
 	}
-	return vaultCredentialCard(f.width, f.height, f.Account, "Bitwarden   /   Sign in", "Password", f.passwordInput, f.errorMsg)
+	return vaultCredentialCard(
+		f.width,
+		f.height,
+		f.Account,
+		"Bitwarden   /   Sign in",
+		"Password",
+		f.passwordInput,
+		f.errorMsg,
+	)
 }
 
 // SetSize updates the available cell dimensions after a terminal resize.

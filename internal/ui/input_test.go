@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func click(x, y int) tea.MouseMsg {
@@ -28,7 +28,14 @@ func inputFixture(t *testing.T) *Model {
 	m.Update(tea.WindowSizeMsg{Width: 110, Height: 24})
 	hosts := []config.SSHConnection{}
 	for i := range 40 {
-		hosts = append(hosts, config.SSHConnection{ID: fmt.Sprint(i), Name: fmt.Sprintf("Host %02d", i), Favorite: i == 5})
+		hosts = append(
+			hosts,
+			config.SSHConnection{
+				ID:       fmt.Sprint(i),
+				Name:     fmt.Sprintf("Host %02d", i),
+				Favorite: i == 5,
+			},
+		)
 	}
 	m.Update(LoadConnectionsFinishedMsg{Connections: hosts})
 	return m
@@ -124,7 +131,11 @@ func TestSettingsUpgrade(t *testing.T) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"version":1,"theme":"Dusk","startup":"local","glyphs":"safe"}`), 0600); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(dir, "settings.json"),
+		[]byte(`{"version":1,"theme":"Dusk","startup":"local","glyphs":"safe"}`),
+		0600,
+	); err != nil {
 		t.Fatal(err)
 	}
 	s, err := config.LoadSettings()

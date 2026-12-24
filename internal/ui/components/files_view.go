@@ -7,13 +7,15 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // Destination formats the remote identity for the file browser header.
 func (s *SCPManager) Destination() string {
-	return theme.Label(fmt.Sprintf("%s@%s · %d", s.connection.Username, s.connection.Host, s.connection.Port))
+	return theme.Label(
+		fmt.Sprintf("%s@%s · %d", s.connection.Username, s.connection.Host, s.connection.Port),
+	)
 }
 
 // HintPairs returns alternating key labels and actions for the current pane mode.
@@ -41,7 +43,11 @@ func (s *SCPManager) HintPairs() []string {
 	if s.activePanel == 1 {
 		action, verb = "g", "← Download"
 	}
-	return hint("Tab", "Pane", action, verb, "Q", "Queue", "/", "Filter", "Esc", "Back", "Enter", "Open", "⌫", "Parent", "n", "New", "r", "Rename", "d", "Delete", "c", "Path", "Ctrl+L", "Reload")
+	return hint(
+		"Tab", "Pane", action, verb, "Q", "Queue", "/", "Filter",
+		"Esc", "Back", "Enter", "Open", "⌫", "Parent", "n", "New",
+		"r", "Rename", "d", "Delete", "c", "Path", "Ctrl+L", "Reload",
+	)
 }
 
 // View renders the current state within the assigned terminal cells.
@@ -58,21 +64,42 @@ func (s *SCPManager) View() string {
 		panes = s.filePane(s.activePanel, w, h-1)
 	} else {
 		left := w / 2
-		panes = lipgloss.JoinHorizontal(lipgloss.Top, s.filePane(0, left, h-1), s.filePane(1, w-left, h-1))
+		panes = lipgloss.JoinHorizontal(
+			lipgloss.Top,
+			s.filePane(0, left, h-1),
+			s.filePane(1, w-left, h-1),
+		)
 	}
 	status := theme.Muted(" " + theme.Label(s.status))
 	p := s.getActivePanel()
 	if s.inputMode == ModeConfirmDelete {
-		return theme.Card(w, h, "Confirm deletion", errorStyle.Render(theme.Label(s.status))+"\n\n"+theme.Muted("y  Confirm     Esc  Cancel"))
+		return theme.Card(
+			w,
+			h,
+			"Confirm deletion",
+			errorStyle.Render(
+				theme.Label(s.status),
+			)+"\n\n"+theme.Muted(
+				"y  Confirm     Esc  Cancel",
+			),
+		)
 	}
 	if s.error != "" {
 		status = errorStyle.Render(" ! " + theme.Label(s.error))
 	} else if s.inputMode != ModeNormal {
-		status = theme.Accent(" "+theme.Label(s.status)) + theme.Text(theme.Label(s.inputBuffer)+"▏")
+		status = theme.Accent(
+			" "+theme.Label(s.status),
+		) + theme.Text(
+			theme.Label(s.inputBuffer)+"▏",
+		)
 	} else if !s.operationInProgress && p.SelectedIdx < len(p.Files) {
 		f := p.Files[p.SelectedIdx]
 		detail := strings.TrimSpace(f.Perm + "  " + f.Owner + ":" + f.Group)
-		status = theme.Between(" "+theme.Text(theme.Label(f.Name))+"  "+theme.Muted(theme.Label(detail)), status+" ", w)
+		status = theme.Between(
+			" "+theme.Text(theme.Label(f.Name))+"  "+theme.Muted(theme.Label(detail)),
+			status+" ",
+			w,
+		)
 	}
 	return theme.Frame(strings.Join([]string{panes, status}, "\n"), w, h)
 }
@@ -103,7 +130,14 @@ func (s *SCPManager) filePane(index, w, h int) string {
 		}
 		rows = append(rows, "", theme.Muted("  "+hint))
 	}
-	return theme.Panel(w+2, h, label, fmt.Sprintf("%d / %d", position, count), strings.Join(rows, "\n"), focus)
+	return theme.Panel(
+		w+2,
+		h,
+		label,
+		fmt.Sprintf("%d / %d", position, count),
+		strings.Join(rows, "\n"),
+		focus,
+	)
 }
 
 // Columns have exact cell budgets. Owner and permissions remain available in

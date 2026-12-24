@@ -10,41 +10,41 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// TunnelAddRequestMsg requests opening the tunnel creation form
+// TunnelAddRequestMsg requests opening the tunnel creation form.
 type TunnelAddRequestMsg struct {
 	Connection config.SSHConnection
 }
 
-// TunnelEditRequestMsg requests opening the tunnel edit form for an existing tunnel
+// TunnelEditRequestMsg requests opening the tunnel edit form for an existing tunnel.
 type TunnelEditRequestMsg struct {
 	Connection config.SSHConnection
 	Tunnel     config.TunnelConfig
 }
 
-// TunnelDeleteRequestMsg requests deleting a tunnel configuration
+// TunnelDeleteRequestMsg requests deleting a tunnel configuration.
 type TunnelDeleteRequestMsg struct {
 	Connection config.SSHConnection
 	TunnelID   string
 }
 
-// TunnelToggleMsg requests activating or deactivating a tunnel
+// TunnelToggleMsg requests activating or deactivating a tunnel.
 type TunnelToggleMsg struct {
 	Connection config.SSHConnection
 	Tunnel     config.TunnelConfig
 }
 
-// TunnelOpenGraphMsg requests opening the interactive topology diagram view
+// TunnelOpenGraphMsg requests opening the interactive topology diagram view.
 type TunnelOpenGraphMsg struct {
 	Connection  config.SSHConnection
 	SelectedIdx int
 }
 
-// TunnelManager provides a TUI view to manage and control tunnels for an SSH connection
+// TunnelManager provides a TUI view to manage and control tunnels for an SSH connection.
 type TunnelManager struct {
 	Connection    config.SSHConnection
 	Tunnels       []config.TunnelConfig
@@ -55,7 +55,7 @@ type TunnelManager struct {
 	confirm       bool
 }
 
-// NewTunnelManager creates a new TunnelManager view for the given SSH connection
+// NewTunnelManager creates a new TunnelManager view for the given SSH connection.
 func NewTunnelManager(conn config.SSHConnection) *TunnelManager {
 	tm := &TunnelManager{
 		Connection:    conn,
@@ -83,16 +83,20 @@ func (tm *TunnelManager) Init() tea.Cmd {
 func (tm *TunnelManager) Confirming() bool { return tm.confirm }
 
 // Select moves the tunnel cursor, clamping it to the available entries.
-func (tm *TunnelManager) Select(index int) { tm.selectedIndex = max(0, min(index, len(tm.Tunnels)-1)) }
+func (tm *TunnelManager) Select(
+	index int,
+) {
+	tm.selectedIndex = max(0, min(index, len(tm.Tunnels)-1))
+}
 
-// SetSize updates the display dimensions and recalculates responsive table column widths
+// SetSize updates the display dimensions and recalculates responsive table column widths.
 func (tm *TunnelManager) SetSize(width, height int) {
 	tm.width = width
 	tm.height = height
 
 }
 
-// SelectedTunnel returns the currently highlighted tunnel configuration, or nil if none exist
+// SelectedTunnel returns the currently highlighted tunnel configuration, or nil if none exist.
 func (tm *TunnelManager) SelectedTunnel() *config.TunnelConfig {
 	if len(tm.Tunnels) > 0 && tm.selectedIndex < len(tm.Tunnels) {
 		return &tm.Tunnels[tm.selectedIndex]
@@ -100,12 +104,12 @@ func (tm *TunnelManager) SelectedTunnel() *config.TunnelConfig {
 	return nil
 }
 
-// SelectedIndex returns the index of the currently highlighted tunnel
+// SelectedIndex returns the index of the currently highlighted tunnel.
 func (tm *TunnelManager) SelectedIndex() int {
 	return tm.selectedIndex
 }
 
-// Update handles user key events and window resize messages
+// Update handles user key events and window resize messages.
 func (tm *TunnelManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case managerTick:
@@ -121,7 +125,10 @@ func (tm *TunnelManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if tm.confirm {
 			tm.confirm = false
 			if msg.String() == "y" && tm.SelectedTunnel() != nil {
-				request := TunnelDeleteRequestMsg{Connection: tm.Connection, TunnelID: tm.SelectedTunnel().ID}
+				request := TunnelDeleteRequestMsg{
+					Connection: tm.Connection,
+					TunnelID:   tm.SelectedTunnel().ID,
+				}
 				return tm, func() tea.Msg { return request }
 			}
 			return tm, nil
@@ -220,18 +227,54 @@ func route(t config.TunnelConfig) string {
 func (tm *TunnelManager) View() string {
 	w, h := tm.width, tm.height
 	if len(tm.Tunnels) == 0 {
-		return theme.Card(w, h, "Port forwarding", "\n"+theme.Muted("No tunnels for this connection.")+"\n\n"+theme.Accent("a")+"  Add a local, remote or SOCKS5 tunnel\n")
+		return theme.Card(
+			w,
+			h,
+			"Port forwarding",
+			"\n"+theme.Muted(
+				"No tunnels for this connection.",
+			)+"\n\n"+theme.Accent(
+				"a",
+			)+"  Add a local, remote or SOCKS5 tunnel\n",
+		)
 	}
 	t := tm.SelectedTunnel()
 	if tm.confirm {
-		return theme.Card(w, h, "Remove tunnel?", theme.Text(theme.Label(t.Name))+"\n"+route(*t)+"\n\n"+errorStyle.Render("y  Stop and remove")+"   Esc  Keep")
+		return theme.Card(
+			w,
+			h,
+			"Remove tunnel?",
+			theme.Text(
+				theme.Label(t.Name),
+			)+"\n"+route(
+				*t,
+			)+"\n\n"+errorStyle.Render(
+				"y  Stop and remove",
+			)+"   Esc  Keep",
+		)
 	}
 	visible := max(1, h-6)
 	start := min(max(0, tm.selectedIndex-visible/2), max(0, len(tm.Tunnels)-visible))
 	nameW := min(36, max(10, (w-28)/3))
 	routeW := max(0, w-nameW-26)
-	header := "   " + theme.Fit("TUNNEL", nameW) + theme.Fit("TYPE", 10) + theme.Fit("BIND → TARGET", routeW) + "STATE"
-	rows := []string{theme.Between(" "+theme.Accent("Port forwarding"), theme.Muted(fmt.Sprintf("%d / %d  ", tm.selectedIndex+1, len(tm.Tunnels))), w), theme.Bar(header, w)}
+	header := "   " + theme.Fit(
+		"TUNNEL",
+		nameW,
+	) + theme.Fit(
+		"TYPE",
+		10,
+	) + theme.Fit(
+		"BIND → TARGET",
+		routeW,
+	) + "STATE"
+	rows := []string{
+		theme.Between(
+			" "+theme.Accent("Port forwarding"),
+			theme.Muted(fmt.Sprintf("%d / %d  ", tm.selectedIndex+1, len(tm.Tunnels))),
+			w,
+		),
+		theme.Bar(header, w),
+	}
 	for i := start; i < min(start+visible, len(tm.Tunnels)); i++ {
 		tun := tm.Tunnels[i]
 		runtime := tm.engine.GetRuntimeInfo(tun.ID)
@@ -247,7 +290,12 @@ func (tm *TunnelManager) View() string {
 		rows = append(rows, line+tunnelStatus(runtime))
 	}
 	rt := tm.engine.GetRuntimeInfo(t.ID)
-	foot := fmt.Sprintf("%d clients    ↑ %s    ↓ %s", rt.ActiveConns, formatBytes(rt.BytesOut), formatBytes(rt.BytesIn))
+	foot := fmt.Sprintf(
+		"%d clients    ↑ %s    ↓ %s",
+		rt.ActiveConns,
+		formatBytes(rt.BytesOut),
+		formatBytes(rt.BytesIn),
+	)
 	if t.AutoStart {
 		foot += "    Auto-start"
 	}
@@ -255,5 +303,15 @@ func (tm *TunnelManager) View() string {
 	if rt.LastError != "" {
 		status = errorStyle.Render(" " + theme.Label(rt.LastError))
 	}
-	return theme.Frame(strings.Join(rows, "\n"), w, h-4) + "\n" + theme.Rule(w) + "\n " + theme.Accent(route(*t)) + "\n" + status + "\n" + theme.Muted(" g   View route and live counters")
+	return theme.Frame(
+		strings.Join(rows, "\n"),
+		w,
+		h-4,
+	) + "\n" + theme.Rule(
+		w,
+	) + "\n " + theme.Accent(
+		route(*t),
+	) + "\n" + status + "\n" + theme.Muted(
+		" g   View route and live counters",
+	)
 }

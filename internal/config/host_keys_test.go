@@ -36,7 +36,9 @@ func TestProfileFingerprintScope(t *testing.T) {
 	if p, err := s.Get(local); err != nil || p.Fingerprint != fp {
 		t.Fatal(p, err)
 	}
-	vault, err := parseVaultItems([]byte(`[{"type":1,"id":"shared","login":{"uris":[{"uri":"ssh://app.example:2222"}]}}]`))
+	vault, err := parseVaultItems(
+		[]byte(`[{"type":1,"id":"shared","login":{"uris":[{"uri":"ssh://app.example:2222"}]}}]`),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

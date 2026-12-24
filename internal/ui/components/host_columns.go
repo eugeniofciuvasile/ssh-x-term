@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 const hostMarkerCells = 4 // cursor, favorite, pin, separator
@@ -74,7 +74,11 @@ func (d hostMeasurements) layout(w int) hostColumns {
 	return l
 }
 
-func (cl *ConnectionList) hostLine(c *config.SSHConnection, layout hostColumns, selected bool) string {
+func (cl *ConnectionList) hostLine(
+	c *config.SSHConnection,
+	layout hostColumns,
+	selected bool,
+) string {
 	values := []string{"NAME", "HOST", "USER", "PORT", "AUTH"}
 	prefix := " ★↑ "
 	if c != nil {

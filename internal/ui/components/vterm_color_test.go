@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestVTerminalColorSupport tests ANSI color rendering
+// TestVTerminalColorSupport tests ANSI color rendering.
 func TestVTerminalColorSupport(t *testing.T) {
 	t.Run("Basic foreground colors", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
@@ -174,7 +174,7 @@ func TestVTerminalColorSupport(t *testing.T) {
 	})
 }
 
-// TestVTerminalColorOptimization tests that we don't emit redundant color codes
+// TestVTerminalColorOptimization tests that we don't emit redundant color codes.
 func TestVTerminalColorOptimization(t *testing.T) {
 	t.Run("Don't repeat same color", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
@@ -192,7 +192,7 @@ func TestVTerminalColorOptimization(t *testing.T) {
 	})
 }
 
-// TestVTerminalMixedColorText tests realistic color usage scenarios
+// TestVTerminalMixedColorText tests realistic color usage scenarios.
 func TestVTerminalMixedColorText(t *testing.T) {
 	t.Run("Shell prompt with colors", func(t *testing.T) {
 		vt := NewVTerminal(80, 24)
