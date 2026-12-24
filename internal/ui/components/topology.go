@@ -49,8 +49,8 @@ func (tg *TunnelGraphView) View() string {
 			h,
 		)
 	}
-	nodes, links := routeNodes(t.Type, routeProfile(tg.Connection, nil),
-		address(t.BindHost, t.BindPort), address(t.TargetHost, t.TargetPort))
+	nodes, links := tg.services.scene(routeProfile(tg.Connection, nil), t)
+	requests, replies := routeDirections(t.Type)
 	explain := "The listener on this computer forwards through SSH to the service."
 	switch t.Type {
 	case config.TunnelTypeRemote:
@@ -63,6 +63,9 @@ func (tg *TunnelGraphView) View() string {
 		preview = "Connection path"
 	} else if rt.Status == tunnel.StatusStarting {
 		preview = "Opening listener…"
+	}
+	if w >= 72 {
+		preview += " · " + routeLegend(t.Type)
 	}
 	if tg.paused {
 		preview += "   ·   Frozen"
@@ -85,7 +88,11 @@ func (tg *TunnelGraphView) View() string {
 		lines = append(lines, "")
 	}
 	if len(lines)+4 < h {
-		lines = append(lines, theme.Muted(" "+explain))
+		if warning := sharedListener(tg.Tunnels, tg.selectedIdx); warning != "" {
+			lines = append(lines, theme.Ink(theme.P.Gold).Render(" ! "+warning))
+		} else {
+			lines = append(lines, theme.Muted(" "+explain))
+		}
 	}
 	if len(lines)+5 < h {
 		lines = append(lines, "")
@@ -97,6 +104,9 @@ func (tg *TunnelGraphView) View() string {
 	lines = append(lines, theme.Rule(w))
 	if w >= 63 {
 		var labels, values string
+		headings := []string{
+			"CLIENTS", strings.ToUpper(requests), strings.ToUpper(replies), "UPTIME",
+		}
 		for i, stat := range []string{
 			fmt.Sprint(rt.ActiveConns),
 			formatBytes(rt.BytesIn),
@@ -108,7 +118,7 @@ func (tg *TunnelGraphView) View() string {
 				size = w - 3*size
 			}
 			labels += theme.Muted(
-				theme.Fit("  "+[]string{"CLIENTS", "FORWARD →", "REPLY ←", "UPTIME"}[i], size),
+				theme.Fit("  "+headings[i], size),
 			)
 			values += theme.Accent(theme.Fit("  "+stat, size))
 		}
@@ -117,15 +127,16 @@ func (tg *TunnelGraphView) View() string {
 		lines = append(
 			lines,
 			theme.Text(fmt.Sprintf(" %d clients    %s", rt.ActiveConns, uptime)),
-			theme.Accent(" ↑ "+formatBytes(rt.BytesOut)+"    ↓ "+formatBytes(rt.BytesIn)),
+			theme.Accent(" "+requests+" "+formatBytes(rt.BytesIn)+
+				"   "+replies+" "+formatBytes(rt.BytesOut)),
 		)
 	}
 	if rt.Status == tunnel.StatusActive && h-len(lines) >= 4 && w >= 42 {
 		lines = append(
 			lines,
 			"",
-			tg.traffic.chart(w, "Forward →", 0),
-			tg.traffic.chart(w, "Reply   ←", 1),
+			tg.traffic.chart(w, requests, 0),
+			tg.traffic.chart(w, replies, 1),
 		)
 	}
 	if rt.LastError != "" {

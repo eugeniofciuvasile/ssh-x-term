@@ -435,10 +435,15 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 	var wg sync.WaitGroup
 	wg.Add(2)
 
-	// connA -> connB (Local -> Remote)
+	// connA is the accepted connection. Its location depends on which
+	// end is listening. Byte counters always follow request and reply order.
+	request, reply := DirLocalToRemote, DirRemoteToLocal
+	if at.config.Type == config.TunnelTypeRemote {
+		request, reply = DirRemoteToLocal, DirLocalToRemote
+	}
 	go func() {
 		defer wg.Done()
-		e.copyStream(connA, connB, &at.bytesIn, DirLocalToRemote, at)
+		e.copyStream(connA, connB, &at.bytesIn, request, at)
 		if tc, ok := connB.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		} else if sc, ok := connB.(ssh.Channel); ok {
@@ -446,10 +451,9 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 		}
 	}()
 
-	// connB -> connA (Remote -> Local)
 	go func() {
 		defer wg.Done()
-		e.copyStream(connB, connA, &at.bytesOut, DirRemoteToLocal, at)
+		e.copyStream(connB, connA, &at.bytesOut, reply, at)
 		if tc, ok := connA.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		}

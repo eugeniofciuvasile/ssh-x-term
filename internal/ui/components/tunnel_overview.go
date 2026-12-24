@@ -14,6 +14,7 @@ import (
 )
 
 type overviewRoute struct {
+	shared  string
 	gateway routeHost
 	tunnel  config.TunnelConfig
 	index   int
@@ -22,6 +23,7 @@ type overviewRoute struct {
 // TunnelOverview displays the loaded provider's routes and aggregate counters
 // for this SXT process. No secrets or packet samples enter the dashboard.
 type TunnelOverview struct {
+	services                serviceNames
 	suggested               routeHost
 	routes                  []overviewRoute
 	hostCount, index, frame int
@@ -33,7 +35,7 @@ type TunnelOverview struct {
 
 // NewTunnelOverview selects the first route for the highlighted host if present.
 func NewTunnelOverview(hosts []config.SSHConnection, hostID string) *TunnelOverview {
-	d := &TunnelOverview{hostCount: len(hosts)}
+	d := &TunnelOverview{hostCount: len(hosts), services: indexServiceNames(hosts)}
 	for _, c := range hosts {
 		host := routeProfile(c, nil)
 		if c.ID == hostID || d.suggested.id == "" {
@@ -44,7 +46,9 @@ func NewTunnelOverview(hosts []config.SSHConnection, hostID string) *TunnelOverv
 		}
 		for index, t := range c.Tunnels {
 			t.Notes = ""
-			d.routes = append(d.routes, overviewRoute{host, t, index})
+			d.routes = append(d.routes, overviewRoute{
+				gateway: host, tunnel: t, index: index, shared: sharedListener(c.Tunnels, index),
+			})
 		}
 	}
 	return d
@@ -158,14 +162,16 @@ func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 	if len(d.routes) > 0 {
 		r := d.routes[d.index]
 		t := r.tunnel
-		nodes, links := routeNodes(t.Type, r.gateway, address(t.BindHost, t.BindPort),
-			address(t.TargetHost, t.TargetPort))
+		nodes, links := d.services.scene(r.gateway, t)
 		frame := -d.frame - 2
 		state := "Preview"
 		if d.runtimes[t.ID].Status == tunnel.StatusActive {
 			state, frame = "Live", d.frame
 		}
-		routeTitle = state + " · " + theme.Label(t.Name)
+		routeTitle = state + " · " + strings.ToUpper(string(t.Type)) + " · " + theme.Label(t.Name)
+		if w >= 72 {
+			routeTitle += " · " + routeLegend(t.Type)
+		}
 		art = renderRoute(nodes, links, w-2, l.art, frame, -1)
 	}
 	scope := fmt.Sprintf("%d hosts · %d routes", d.hostCount, len(d.routes))
@@ -242,7 +248,11 @@ func (d *TunnelOverview) table(w int, l overviewLayout) string {
 		rows = append(rows, theme.Muted("  No saved routes in this source."))
 	}
 	pos := fmt.Sprintf("%d / %d", min(len(d.routes), d.index+1), len(d.routes))
-	return theme.Panel(w, l.table, "Saved tunnels", pos, strings.Join(rows, "\n"), true)
+	title := "Saved tunnels"
+	if len(d.routes) > 0 && d.routes[d.index].shared != "" {
+		title = "! " + d.routes[d.index].shared
+	}
+	return theme.Panel(w, l.table, title, pos, strings.Join(rows, "\n"), true)
 }
 
 // bars draws a bounded, independently scaled four-row history in bytes/sec.

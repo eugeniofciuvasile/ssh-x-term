@@ -12,12 +12,12 @@ Press **/** to search by name, address, username, SSH alias or tag. **Enter**
 accepts a choice. **Backspace** returns to the previous step. **Esc** clears
 search or discards the route draft.
 
-1. **From** selects where the listening port lives. Choose **This computer**
+1. **Listener** selects where the listening port lives. Choose **This computer**
    for a local forward or a saved SSH server for a reverse forward.
 2. **Via** selects an SSH gateway for a local forward. For a reverse forward,
    the listener is already on the selected server, so the SSH client on this
    computer is the only available relay.
-3. **To** selects the service as seen from the machine that opens the TCP
+3. **Service** selects the service as seen from the machine that opens the TCP
    connection. Choose a saved host to copy its resolved address, select
    loopback or enter a custom address in the form.
 4. Review the tunnel name, bind address, listener port and **service port**.
@@ -29,11 +29,30 @@ computer → Gateway → Database**. Set a local port such as 15432 and the
 database service port 5432. The database must be reachable from the gateway.
 Choosing **Gateway itself** targets loopback on that gateway.
 
-For a development service on your laptop, choose **Server → This computer →
-This computer**. A listener on the server forwards to the local service.
-Choosing another saved target in the final step instead directs the connection
-to that target from your laptop. Remote listener policy is enforced by the SSH
-server. Keep the loopback bind unless wider exposure is explicitly intended.
+## Reading a reverse forward
+
+For a reverse forward, select the SSH server as **Listener**, **This computer**
+as **Via**, and the service address reachable from this computer as **Service**.
+The map places the service on the left and the remote listener on the right.
+
+```text
+SERVICE                  VIA                     REMOTE LISTENER
+app.internal:80  ↔ TCP ↔ This computer  ↔ SSH ↔  gateway:9999
+                 ← requests       replies →
+```
+
+Clients connect to the gateway. Requests travel from right to left over SSH
+to this computer, which opens a TCP connection to the service. Replies travel
+back from left to right. A local forward has the listener on the left.
+A service name is shown if its address matches exactly one loaded profile.
+This is a display hint. The configured service address and port stay unchanged.
+
+A bind such as `0.0.0.0:9999` requests all IPv4 interfaces on the listener.
+It is not a client destination or proof of public reachability. Actual access
+depends on the server's [GatewayPorts policy](https://man.openbsd.org/sshd_config.5#GatewayPorts)
+and network rules. Two saved routes requesting the same listener on the same
+profile are flagged. Run only one at a time or assign separate listener ports.
+Keep the loopback bind unless wider exposure is explicitly intended.
 
 ## Ownership and editing
 

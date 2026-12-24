@@ -292,19 +292,23 @@ func (f *TunnelForm) routeView() string {
 	}
 	nodes, links := routeNodes(kind, view.gateway, f.bindAddress(), f.targetAddress(view.target))
 	if p.step == toStep && len(p.items) > 0 && p.items[p.index].host != nil {
-		nodes[2].name = p.items[p.index].host.name
+		nodes[serviceSlot(kind)].name = p.items[p.index].host.name
+	}
+	selected := int(p.step)
+	if view.remote {
+		selected = 2 - selected
 	}
 	top, start, count := p.listBounds(w, h)
 	var lines []string
 	if top > 2 {
 		lines = append(
 			lines,
-			strings.Split(renderRoute(nodes, links, w-2, top-2, p.frame, int(p.step)), "\n")...)
+			strings.Split(renderRoute(nodes, links, w-2, top-2, p.frame, selected), "\n")...)
 	}
 	headings := []string{
-		"1  FROM · Listen on",
+		"1  LISTENER · Listen on",
 		"2  VIA · Forward through",
-		"3  TO · Reach service on",
+		"3  SERVICE · Reach service on",
 	}
 	heading := headings[p.step]
 	if p.query != "" || p.searching {
@@ -337,6 +341,9 @@ func (f *TunnelForm) routeView() string {
 	}
 	lines = append(lines, theme.Muted("  "+note))
 	title := fmt.Sprintf("Plan route · %s", strings.ToUpper(string(kind)))
+	if w >= 72 {
+		title += " · " + routeLegend(kind)
+	}
 	return theme.Panel(w, h, title, "Preview only", strings.Join(lines, "\n"), true)
 }
 

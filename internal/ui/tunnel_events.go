@@ -82,6 +82,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 
 		m.currentTunnelConn = &conn
 		m.tunnelGraph = components.NewTunnelGraphView(conn, msg.SelectedIdx)
+		m.tunnelGraph.SetServiceNames(m.connectionList.Connections)
 		contentHeight := max(m.height-headerHeight-footerHeight, 3)
 		m.tunnelGraph.SetSize(m.width, contentHeight)
 		m.state = StateTunnelGraph

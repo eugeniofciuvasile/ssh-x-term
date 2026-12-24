@@ -30,27 +30,30 @@ func routeNodes(
 	gateway routeHost,
 	bind, target string,
 ) ([3]routeNode, [2]string) {
+	loopback := strings.HasPrefix(target, "127.0.0.1:") || strings.HasPrefix(target, "[::1]:")
+	if kind == config.TunnelTypeRemote {
+		label := "Service"
+		if loopback {
+			label = "Local service"
+		}
+		return [3]routeNode{
+			{"SERVICE", label, target, theme.P.Gold, service},
+			{"VIA", "This computer", "SSH client", theme.P.Link, workstation},
+			{"REMOTE LISTENER", gateway.name, bind, theme.P.Accent, serverRack},
+		}, [2]string{"TCP", "SSH"}
+	}
+
 	server := address(gateway.host, gateway.port)
 	nodes := [3]routeNode{
-		{"FROM", "This computer", bind, theme.P.Accent, workstation},
-		{"VIA", gateway.name, server, theme.P.Link, serverRack},
-		{"TO", "Service", target, theme.P.Gold, service},
+		{"LOCAL LISTENER", "This computer", bind, theme.P.Accent, workstation},
+		{"SSH GATEWAY", gateway.name, server, theme.P.Link, serverRack},
+		{"SERVICE", "Service", target, theme.P.Gold, service},
 	}
-	switch kind {
-	case config.TunnelTypeRemote:
-		nodes[0].name, nodes[0].icon = gateway.name, serverRack
-		nodes[1].name, nodes[1].icon = "This computer", workstation
-		nodes[1].endpoint = "SSH client"
-		if strings.HasPrefix(target, "127.0.0.1:") || strings.HasPrefix(target, "[::1]:") {
-			nodes[2].name = "Local service"
-		}
-	case config.TunnelTypeDynamic:
+	if kind == config.TunnelTypeDynamic {
 		nodes[0].name = "SOCKS5 listener"
 		nodes[2].name, nodes[2].endpoint = "Destination", "Chosen by client"
-	default:
-		if strings.HasPrefix(target, "127.0.0.1:") || strings.HasPrefix(target, "[::1]:") {
-			nodes[2].name = "Gateway service"
-		}
+	} else if loopback {
+		nodes[2].name = "Gateway service"
 	}
 	return nodes, [2]string{"SSH", "TCP"}
 }
@@ -123,8 +126,11 @@ func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int)
 	if w < 84 || h < 9 {
 		var rows []string
 		for i, n := range nodes {
-			line := " " + theme.Fit(n.role, 6) + theme.Label(n.name) + "  " +
-				theme.Label(n.endpoint)
+			role := strings.TrimPrefix(strings.TrimPrefix(n.role, "LOCAL "), "REMOTE ")
+			role = strings.TrimPrefix(role, "SSH ")
+			name := theme.Label(n.name)
+			endpoint := theme.Label(n.endpoint)
+			line := " " + theme.Fit(role, 9) + theme.Between(name, endpoint+" ", w-10)
 			if i == selected {
 				line = theme.Selection(line, w)
 			} else {

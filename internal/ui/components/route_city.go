@@ -100,18 +100,21 @@ func skyline(y, w, base, frame int) []rune {
 
 // Two illustrative pulses meet and flare. No packet data is read here.
 func signal(path []rune, frame, index int) {
-	line, head, pulse, flash := '─', '▶', '◆', '✦'
+	line, pulse, flash := '─', '◆', '✦'
+	left, right := '◀', '▶'
 	if theme.Plain() {
-		line, head, pulse, flash = '-', '>', 'o', '*'
+		line, pulse, flash = '-', 'o', '*'
+		left, right = '<', '>'
 	}
 	for i := range path {
 		path[i] = line
 	}
-	path[len(path)-1] = head
+	path[0], path[len(path)-1] = left, right
+	path = path[1 : len(path)-1]
 	if frame < 0 {
 		return
 	}
-	n := len(path) - 1
+	n := len(path)
 	x := (frame + index*n/2) % n
 	other := n - 1 - x
 	path[x], path[other] = pulse, pulse

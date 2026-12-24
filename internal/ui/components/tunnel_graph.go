@@ -32,6 +32,7 @@ type resetGraphCopiedMsg struct{}
 
 // TunnelGraphView provides an interactive visual topology diagram and live packet inspector.
 type TunnelGraphView struct {
+	services    serviceNames
 	Connection  config.SSHConnection
 	Tunnels     []config.TunnelConfig
 	selectedIdx int
@@ -64,6 +65,11 @@ func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraph
 		height:      22,
 		engine:      tunnel.GetEngine(),
 	}
+}
+
+// SetServiceNames supplies display labels without retaining service credentials.
+func (tg *TunnelGraphView) SetServiceNames(hosts []config.SSHConnection) {
+	tg.services = indexServiceNames(hosts)
 }
 
 // Init starts the live statistics polling ticker.

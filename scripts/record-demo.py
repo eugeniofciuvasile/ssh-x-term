@@ -99,7 +99,7 @@ class Tour:
         self.wait("Saved tunnels")
         self.pause(1.0)
         self.keys("Space")
-        self.wait("Live · Metrics stream")
+        self.wait("Live · LOCAL · Metrics stream")
         with traffic(port):
             self.pause(6)
             self.keys("Down")

@@ -221,7 +221,11 @@ func route(t config.TunnelConfig) string {
 	if t.Type == config.TunnelTypeDynamic {
 		target = "SOCKS5"
 	}
-	return theme.Label(address(t.BindHost, t.BindPort) + " → " + target)
+	bind := address(t.BindHost, t.BindPort)
+	if t.Type == config.TunnelTypeRemote {
+		return theme.Label(target + " ← " + bind)
+	}
+	return theme.Label(bind + " → " + target)
 }
 
 // View renders the current state within the assigned terminal cells.
@@ -265,7 +269,7 @@ func (tm *TunnelManager) View() string {
 		"TYPE",
 		10,
 	) + theme.Fit(
-		"BIND → TARGET",
+		"REQUEST PATH",
 		routeW,
 	) + "STATE"
 	rows := []string{
@@ -301,6 +305,9 @@ func (tm *TunnelManager) View() string {
 		foot += "    Auto-start"
 	}
 	status := theme.Muted(" " + foot)
+	if warning := sharedListener(tm.Tunnels, tm.selectedIndex); warning != "" {
+		status = theme.Ink(theme.P.Gold).Render(" ! " + warning)
+	}
 	if rt.LastError != "" {
 		status = errorStyle.Render(" " + theme.Label(rt.LastError))
 	}

@@ -301,7 +301,7 @@ finish or cancel all jobs.
 
 Press **T** on Hosts for the live overview. See listener counts, pending starts, clients,
 errors, live terminal panes, transfers and measured forward and reply rates. The animated
-cityscape illustrates a selected route. Press **r** to choose **From**, **Via** and **To**
+cityscape illustrates a selected route. Press **r** to choose **Listener**, **Via** and **Service**
 from saved profiles. Review the bind address and service port before saving. See
 [planning and monitoring tunnels](docs/TUNNELS.md).
 
