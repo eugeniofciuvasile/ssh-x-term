@@ -25,7 +25,8 @@ monitoring into one terminal workspace.
 
 - Inspect resolved SSH settings and each jump host offline with **I**. Apply optional
   shared defaults with `-system-config`. Resolve SSH tags and explicit global host keys.
-
+- Render RGB terminal output, track cursor visibility and preserve the cursor during screen
+  scrolling. Watch the [recorded workspace tour](media/tour.mp4) for a walkthrough.
 - Organize imported and local profiles with tags, favorites, pins, search and manual ordering.
 - Work in tabs with up to nine panes apiece. Move panes with Vim keys and save layouts by
   profile ID.

@@ -32,9 +32,15 @@
 profiles, tile live shells, queue transfers and monitor forwarding routes with one native
 Go client. No system SSH or SFTP executable is required.
 
-[![Watch the workspace tour with fictional hosts](media/tour.gif)](media/tour.mp4)
+## Workspace tour
 
-[Full video](media/tour.mp4) · [Record a demo](docs/RECORDING.md) · [Release notes](CHANGELOG.md)
+[![SSH-X-Term preview showing split shells, SFTP transfers and live tunnels](media/tour.gif)](media/tour.mp4)
+
+**[Watch the full tour · 1:27](media/tour.mp4)** · [Chapter guide](docs/RECORDING.md#chapters) ·
+[Release notes](CHANGELOG.md)
+
+Follow a deployment across two live shells, download a release over SFTP and watch traffic
+move through a tunnel. The video has 13 chapters and uses fictional hosts throughout.
 
 [Upgrade from v2](MIGRATION.md) · [Controls](docs/CONTROLS.md) · [Tunnels](docs/TUNNELS.md) ·
 [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) ·
@@ -240,6 +246,10 @@ The [tag guide](docs/CONTROLS.md#host-tags) explains secondary tags, renaming an
 The quick picker also uses the saved order and searches tags.
 
 ### Tabs and panes
+
+Shell panes track screen scrolling, cursor visibility and [remote colors](COLOR_SUPPORT.md#remote-shell-colors)
+independently. A screen scroll keeps the cursor in place. Scrolling through local history
+does not send input to the remote program.
 
 Press **Ctrl+]** or **F12**, release it and press a command key. Try **F12 v**, choose another
 host, then use **F12 m** to arrange panes. The **TILES** label means Vim motion keys are local

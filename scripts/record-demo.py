@@ -3,9 +3,9 @@
 
 import argparse
 import contextlib
+import json
 import os
 import shlex
-import shutil
 import socket
 import subprocess as sp
 import sys
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = "1536x864"
-CHAPTERS = 12
+CHAPTERS = 13
 
 
 def run(*args, **kwargs):
@@ -44,6 +44,9 @@ class Tour:
         self.base = base
         self.quick = quick
         self.socket = str(base / "tour.sock")
+        self.started = None
+        self.chapters = []
+        self.previews = []
 
     def tmux(self, *args):
         return sp.check_output(["tmux", "-S", self.socket, *args], text=True)
@@ -75,10 +78,21 @@ class Tour:
             self.tmux("send-keys", "-l", char)
             time.sleep(0.03 if self.quick else 0.095)
 
-    def chapter(self, number, title, keys):
+    def elapsed(self):
+        return 0.0 if self.started is None else time.monotonic() - self.started
+
+    def preview(self, seconds):
+        """Keep the last few seconds of this scene for the short README loop."""
+        if self.quick:
+            return
+        end = self.elapsed()
+        start = max(self.chapters[-1][0], end - seconds)
+        self.previews.append((start, end))
+
+    def chapter(self, title, keys):
         count = 3 if self.tunnels else CHAPTERS
-        if self.tunnels:
-            number -= 6
+        self.chapters.append((self.elapsed(), title))
+        number = len(self.chapters)
         print(f"{number:02}  {title}", flush=True)
         width = int(self.tmux("display-message", "-p", "#{pane_width}"))
         split = int(width * number / count)
@@ -94,7 +108,8 @@ class Tour:
         self.tmux("refresh-client", "-S")
 
     def routes(self, port):
-        self.chapter(7, "Monitor tunnels across the workspace", "T     Space")
+        if not self.tunnels:
+            self.chapter("Monitor tunnels across the workspace", "T     Space")
         self.keys("T")
         self.wait("Saved tunnels")
         self.pause(1.0)
@@ -102,14 +117,16 @@ class Tour:
         self.wait("Live · LOCAL · Metrics stream")
         with traffic(port):
             self.pause(6)
+            self.preview(3.2)
             self.keys("Down")
             self.pause(1.25)
             self.keys("Up")
             self.pause(1)
-            self.chapter(8, "Follow a live route and inspect sample traffic", "g     x     m")
+            self.chapter("Follow a live route and inspect sample traffic", "g     x     m")
             self.keys("g")
             self.wait("Connection path")
             self.pause(3.2)
+            self.preview(1.8)
             self.keys("x")
             self.pause(0.5)
             self.keys("m")
@@ -120,7 +137,7 @@ class Tour:
             self.keys("Escape")
         self.keys("Space")
         self.wait("Tunnel stopped")
-        self.chapter(9, "Plan a route from saved hosts", "r     Enter     /")
+        self.chapter("Plan a route from saved hosts", "r     Enter     /")
         self.keys("r")
         self.wait("Listen on")
         self.pause(1.3)
@@ -136,10 +153,15 @@ class Tour:
         self.type("Postgres")
         self.wait("Postgres Primary")
         self.pause(1.4)
+        self.preview(2.0)
         self.keys("Enter")
         self.wait("Target port")
         self.type("Data preview")
-        self.pause(1.2)
+        self.keys("Tab", "Tab", "Tab", "Tab")
+        self.keys("C-e", "C-u")
+        self.type("5432")
+        self.wait("5432")
+        self.pause(1.35)
         self.keys("Escape", "Escape")
         self.wait("Connections")
 
@@ -149,6 +171,7 @@ class Tour:
             self.routes(port)
             return
         self.pause(2.4)
+        self.preview(2.0)
         self.keys("Tab")
         self.wait("All 20")
         self.pause(1.0)
@@ -159,20 +182,36 @@ class Tour:
         self.wait("Save & back")
         self.pause(1.35)
         self.keys("Escape")
+        self.wait("Atlas Gateway")
+        self.chapter("Inspect SSH settings and save a login", "I     u     Ctrl+S")
+        self.keys("I")
+        self.wait("SSH · Destination")
+        self.pause(2.1)
+        self.keys("Escape", "u")
+        self.wait("Connect once to atlas")
+        self.type("reader")
+        self.keys("C-s")
+        self.wait("Saved reader")
+        self.pause(1.25)
+        self.preview(1.55)
+        self.keys("Escape")
+        self.wait("Connections")
+
+        self.chapter("Search and open a native SSH session", "/     Enter")
         self.keys("/")
         self.type("Atlas")
         self.wait("results")
         self.pause(1.0)
 
-        self.chapter(2, "Open a native SSH session", "Enter")
         self.keys("Enter")
         self.wait("demo cluster")
         self.type("status")
         self.keys("Enter")
         self.wait("edge-router")
         self.pause(1.75)
+        self.preview(2.2)
 
-        self.chapter(3, "Connect a second host side by side", "F12  v")
+        self.chapter("Connect a second host side by side", "F12  v")
         self.keys("F12", "v")
         self.wait("Select host")
         if "results" in self.tmux("capture-pane", "-p"):
@@ -185,9 +224,10 @@ class Tour:
         self.type("releases")
         self.keys("Enter")
         self.wait("Dublin")
-        self.pause(1.4)
+        self.pause(1.6)
+        self.preview(1.8)
 
-        self.chapter(4, "Move live panes with Vim keys", "F12  m     H     -     |")
+        self.chapter("Move live panes with Vim keys", "F12  m     H     -     |")
         self.keys("F12", "m")
         self.wait("TILES")
         self.pause(0.8)
@@ -197,29 +237,33 @@ class Tour:
         self.pause(1.25)
         self.keys("|")
         self.pause(0.9)
+        self.preview(2.25)
         self.keys("p")
         self.wait("Open panes")
         self.pause(1.25)
         self.keys("Escape", "Escape")
 
-        self.chapter(5, "Save a workspace for later", "F12  w     n")
+        self.chapter("Save a workspace for later", "F12  w     n")
         self.keys("F12", "w")
         self.wait("Workspaces")
         self.keys("n")
         self.type("Morning checks")
         self.keys("Enter")
         self.wait("Morning checks")
-        self.pause(2.0)
+        self.pause(0.7)
+        self.preview(1.6)
+        self.pause(1.3)
         self.keys("Escape", "F12", "h")
         self.wait("Connections")
         self.keys("Home")
 
-        self.chapter(6, "Download over SFTP and control the queue", "s     Tab     g     Q")
+        self.chapter("Transfer files in the background", "s   Tab   g   Q   p   Enter")
         self.keys("s")
         self.wait("atlas-release.tar.gz")
         self.pause(1.45)
         self.keys("Tab")
         self.pause(0.85)
+        self.preview(2.2)
         self.keys("g")
         self.pause(0.5)
         self.keys("Q")
@@ -228,14 +272,15 @@ class Tour:
         self.keys("p")
         self.wait("Paused")
         self.pause(1.1)
+        self.preview(1.9)
         self.keys("p")
         self.wait("Done", 14)
-        if self.quick:
-            self.keys("Enter")
-            self.wait("Transferred")
-            self.keys("Escape")
-            self.wait("Done")
-        self.pause(1.15)
+        self.pause(0.8)
+        self.keys("Enter")
+        self.wait("Transferred")
+        self.pause(1.6)
+        self.keys("Escape")
+        self.wait("Done")
         self.keys("Escape", "Escape")
         self.wait("Connections")
         self.keys("F8")
@@ -245,7 +290,7 @@ class Tour:
 
         self.routes(port)
 
-        self.chapter(10, "Find Bitwarden setup in the action palette", "Ctrl+K     Enter")
+        self.chapter("Find Bitwarden setup in the action palette", "Ctrl+K     Enter")
         self.keys("C-k")
         self.wait("Actions")
         self.type("reconfigure")
@@ -258,22 +303,24 @@ class Tour:
         self.type("demo@example.invalid")
         self.wait("demo@example.invalid")
         self.pause(1.5)
+        self.preview(1.8)
         self.keys("Escape")
         self.wait("Connections")
 
-        self.chapter(11, "Choose a palette and review shortcuts", ",     arrows     Tab")
+        self.chapter("Choose a palette and review shortcuts", ",     arrows     Tab")
         self.keys(",")
         self.wait("Palettes")
         self.pause(0.9)
         for key in ["Right", "Right", "Right", "Right"]:
             self.keys(key)
             self.pause(0.8)
+        self.preview(1.9)
         self.keys("Tab")
         self.wait("Rebind")
         self.pause(1.45)
         self.keys("Escape")
 
-        self.chapter(12, "Return to both live shells", "Space     F12  z")
+        self.chapter("Return to both live shells", "Space     F12  z")
         self.keys("Space")
         self.wait("edge-router")
         self.pause(0.85)
@@ -282,6 +329,7 @@ class Tour:
         self.keys("F12", "z")
         self.wait("Dublin")
         self.pause(2.6)
+        self.preview(1.55)
 
 
 @contextlib.contextmanager
@@ -378,9 +426,9 @@ set -g allow-rename off
             else:
                 raise RuntimeError("The isolated display has no terminal client")
             if tunnels:
-                tour.chapter(7, "Monitor tunnels across the workspace", "T     Space")
+                tour.chapter("Monitor tunnels across the workspace", "T     Space")
             else:
-                tour.chapter(1, "Find hosts by tag, favorite or name", "Tab     Tags     /")
+                tour.chapter("Browse favorites, pins and tags", "Tab     Tags")
             time.sleep(0.7)
             if quick:
                 tour.show(port)
@@ -416,26 +464,41 @@ set -g allow-rename off
                 str(base / "tour.mp4"),
             ]
             with process(*cmd, stdin=sp.PIPE) as video:
+                tour.started = time.monotonic()
                 tour.show(port)
                 video.communicate(input=b"q\n", timeout=15)
                 if video.returncode:
                     raise RuntimeError("Video encoding failed")
+            timeline = {"chapters": tour.chapters, "clips": tour.previews}
+            (base / "timeline.json").write_text(json.dumps(timeline))
     finally:
         sp.run(["tmux", "-S", tour.socket, "kill-server"], stderr=sp.DEVNULL, check=False)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
+        "--verify", action="store_true", help="Validate existing GIF and MP4 files"
+    )
+    actions.add_argument(
         "--check", action="store_true", help="Exercise demo screens without encoding"
     )
     parser.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
     parser.add_argument("--out", type=Path, default=ROOT / "media")
     args = parser.parse_args()
+    sys.dont_write_bytecode = True
+    from demo_media import export_tour, verify_tour
+
+    name = "tunnels" if args.tunnels_only else "tour"
+    count = 3 if args.tunnels_only else CHAPTERS
+    if args.verify:
+        verify_tour(args.out, name, count)
+        return
     with tempfile.TemporaryDirectory(prefix="sxt-tour-") as tmp:
         base = Path(tmp)
-        for src, name in [("./cmd/sxt", "sxt"), ("./tools/demo", "fixtures")]:
-            run("go", "build", "-trimpath", "-buildvcs=false", "-o", base / name, src, cwd=ROOT)
+        for src, binary in [("./cmd/sxt", "sxt"), ("./tools/demo", "fixtures")]:
+            run("go", "build", "-trimpath", "-buildvcs=false", "-o", base / binary, src, cwd=ROOT)
         env = {
             "PATH": os.environ["PATH"],
             "HOME": str(base / "lab"),
@@ -473,38 +536,7 @@ def main():
             )
         if args.check:
             return
-        src = base / "tour.mp4"
-        filters = "fps=7,scale=960:-2:flags=lanczos"
-        run(
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            src,
-            "-vf",
-            filters + ",palettegen",
-            "-frames:v",
-            "1",
-            base / "palette.png",
-        )
-        run(
-            "ffmpeg",
-            "-v",
-            "error",
-            "-i",
-            src,
-            "-i",
-            base / "palette.png",
-            "-lavfi",
-            filters + "[scaled];[scaled][1:v]paletteuse=dither=none:diff_mode=rectangle",
-            "-loop",
-            "0",
-            base / "tour.gif",
-        )
-        args.out.mkdir(exist_ok=True, parents=True)
-        for name in ("tour.gif", "tour.mp4"):
-            destination = name.replace("tour", "tunnels") if args.tunnels_only else name
-            shutil.copyfile(base / name, args.out / destination)
+        export_tour(base, args.out, name, count)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -40,21 +41,25 @@ func console(ch io.ReadWriter, user string) {
 		switch string(cmd) {
 		case "status":
 			lines = []string{
-				"SERVICE           HEALTH     LATENCY",
-				"edge-router       ready         8 ms",
-				"gateway           ready        12 ms",
-				"auth-service      ready        16 ms",
-				"metrics           ready         4 ms",
-				"cache             ready         2 ms",
+				"SERVICE          HEALTH     P95       REQUESTS / MIN",
+				"edge-router      ready       8 ms     ▂▃▃▅▆▄▃▆▆▅▄▄▆▃▅▅",
+				"gateway          ready      12 ms     ▂▃▄▆▄▄▃▅▅▆▆▄▃▅▆▃",
+				"auth-service     ready      16 ms     ▃▃▂▄▃▅▆▃▆▂▃▄▅▅▃▅",
+				"metrics          ready       4 ms     ▂▃▅▆▄▃▂▅▆▄▅▅▃▄▆▅",
+				"cache            ready       2 ms     ▃▄▆▅▆▄▂▃▄▃▃▂▅▄▃▆",
+				"",
+				"  5 healthy    0 degraded    99.99% uptime",
 			}
 		case "releases":
 			lines = []string{
-				"BUILD           REGION       STATE",
-				"api-418         Dublin       online",
-				"api-418         Paris        online",
-				"api-418         Milan        online",
-				"api-417         London       standby",
-				"api-417         Lisbon       standby",
+				"BUILD          REGION       STATE       ROLLOUT",
+				"api-418        Dublin       online      ▰▰▰▰▰▰▰▰▰▰  100%",
+				"api-418        Paris        online      ▰▰▰▰▰▰▰▰▰▰  100%",
+				"api-418        Milan        online      ▰▰▰▰▰▰▰▰▰▰  100%",
+				"api-418        London       canary      ▰▰▰▰▰▰▰▱▱▱   70%",
+				"api-418        Lisbon       canary      ▰▰▰▰▰▱▱▱▱▱   50%",
+				"",
+				"  3 online    2 canary    0 failures",
 			}
 		case "jobs":
 			lines = []string{
@@ -67,11 +72,24 @@ func console(ch io.ReadWriter, user string) {
 			lines = []string{"DEMO COMMANDS", "status    releases    jobs"}
 		}
 		for i, line := range lines {
-			color := 37
-			if i == 0 {
-				color = 36
+			color := "38;2;211;225;239"
+			switch {
+			case i == 0:
+				color = "1;38;2;141;190;255"
+			case strings.Contains(line, "canary") && i != len(lines)-1:
+				color = "38;2;255;204;122"
+			case i == len(lines)-1:
+				color = "1;38;2;85;230;193"
 			}
-			fmt.Fprintf(ch, "  \033[%dm%s\033[0m\r\n", color, line)
+			// The first non-ASCII glyph starts a trend line or a rollout bar.
+			if pos := strings.IndexFunc(line, func(r rune) bool { return r > 127 }); pos >= 0 {
+				graph := "38;2;85;230;193"
+				if strings.Contains(line, "canary") {
+					graph = "38;2;255;204;122"
+				}
+				line = line[:pos] + "\033[" + graph + "m" + line[pos:]
+			}
+			fmt.Fprintf(ch, "  \033[%sm%s\033[0m\r\n", color, line)
 		}
 		fmt.Fprint(ch, "\r\n")
 	}
@@ -81,6 +99,7 @@ func console(ch io.ReadWriter, user string) {
 type pacedFiles struct{ sftp.FileReader }
 type pacedRead struct{ io.ReaderAt }
 
+// Fileread wraps an in-memory file to make transfer progress visible.
 func (p pacedFiles) Fileread(r *sftp.Request) (io.ReaderAt, error) {
 	reader, err := p.FileReader.Fileread(r)
 	if err != nil {
@@ -89,6 +108,7 @@ func (p pacedFiles) Fileread(r *sftp.Request) (io.ReaderAt, error) {
 	return pacedRead{reader}, nil
 }
 
+// ReadAt introduces a small delay before serving each block.
 func (p pacedRead) ReadAt(buf []byte, off int64) (int, error) {
 	time.Sleep(12 * time.Millisecond)
 	return p.ReaderAt.ReadAt(buf, off)
