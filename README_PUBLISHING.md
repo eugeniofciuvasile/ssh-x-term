@@ -4,8 +4,8 @@ The [maintainer checklist](PUBLISHING.md) covers release preparation, validation
 
 | Channel | Configuration and files |
 | --- | --- |
-| GitHub Releases | The [release job](.github/workflows/go.yml) needs repository content and Actions write permissions to push the version commit, create a tag, publish and dispatch downstream jobs. Check branch and tag protection rules. |
-| npm | The publish job checks out the tag, uses Node.js 24 and requests an OIDC identity token. Configure trusted publishing for the repository workflow. The [installer](install.js) fetches the matching GitHub binary under `~/.ssh-x-term`. The [launcher](index.js) invokes the executable. |
+| GitHub Releases | The [release job](.github/workflows/go.yml) needs contents, Actions, OIDC, attestation and artifact metadata permissions to attest the build, create a tag, publish and dispatch downstream jobs. Check branch and tag protection rules. |
+| npm | The publish job checks out the tag, verifies the attested checksum manifest, sets the package version in that checkout and packs it with Node.js 24. It requests an OIDC identity token. Configure trusted publishing for the repository workflow. The [installer](install.js) verifies the download against the packaged checksum before replacing the binary under `~/.ssh-x-term`. The [launcher](index.js) invokes the executable. |
 | Homebrew | [homebrew.yml](.github/workflows/homebrew.yml) uses `HOMEBREW_TAP_TOKEN` to update the separate homebrew-tap repository. It renders [the template](.github/homebrew-formula.rb.template) with release versions and checksums. |
 | Chocolatey | [chocolatey.yml](.github/workflows/chocolatey.yml) uses `CHOCOLATEY_API_KEY` for publication. It updates the [nuspec](chocolatey/ssh-x-term.nuspec) and installer checksum in its checkout before packing. |
 

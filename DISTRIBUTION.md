@@ -8,7 +8,7 @@ SXT builds one Go executable per operating system and architecture. The publishe
 | macOS | `darwin-amd64`, `darwin-arm64` | GitHub, npm, Homebrew |
 | Windows | `windows-amd64.exe` | GitHub, npm, Chocolatey |
 
-The full asset name starts with `ssh-x-term-`. GitHub releases include a `SHA256SUMS` file. The [build workflow](.github/workflows/go.yml) defines the targets and release triggers.
+The full asset name starts with `ssh-x-term-`. The release workflow attests each binary and its `SHA256SUMS` manifest. The npm tarball includes that manifest. Install from a published package or build from source with Go. The [build workflow](.github/workflows/go.yml) defines the targets and release triggers.
 
 ## Maintainer references
 

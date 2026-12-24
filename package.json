@@ -10,7 +10,7 @@
     "postinstall": "node install.js"
   },
   "files": [
-    "bin",
+    "SHA256SUMS",
     "install.js",
     "index.js",
     "README.md"

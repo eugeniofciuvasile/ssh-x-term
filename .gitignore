@@ -23,5 +23,7 @@ go.work.sum
 
 # env file
 .env
-./sxt
-./main
+/sxt
+/sxt-review
+/main
+/SHA256SUMS

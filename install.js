@@ -1,110 +1,84 @@
 #!/usr/bin/env node
 
+const { createHash } = require('crypto');
+const fs = require('fs');
+const { promises: files } = fs;
+const https = require('https');
 const os = require('os');
 const path = require('path');
-const fs = require('fs');
-const https = require('https');
-const { spawnSync } = require('child_process');
+const { pipeline } = require('stream');
+const { promisify } = require('util');
 
-const platformMap = {
-    darwin: 'darwin',
-    linux: 'linux',
-    win32: 'windows'
-};
+const stream = promisify(pipeline);
 
-const archMap = {
-    x64: 'amd64',
-    arm64: 'arm64'
-};
-
-const platform = os.platform();
-const arch = os.arch();
-const ext = platform === 'win32' ? '.exe' : '';
-const platformName = platformMap[platform];
-const archName = archMap[arch];
-
-if (!platformName || !archName) {
-    console.error('Unsupported platform or architecture:', platform, arch);
-    process.exit(1);
-}
-
-const pkg = require('./package.json');
-const version = pkg.version;
-const githubVersion = `v${version}`;
-const binName = `ssh-x-term-${platformName}-${archName}${ext}`;
-const releaseUrl = `https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/${githubVersion}/${binName}`;
-
-// Directory to store the binary
-const installDir = path.join(os.homedir(), '.ssh-x-term');
-if (!fs.existsSync(installDir)) {
-    fs.mkdirSync(installDir, { recursive: true });
-}
-const binaryPath = path.join(installDir, binName);
-
-function downloadFile(url, dest, cb, redirectCount = 0) {
-    if (redirectCount > 5) {
-        cb(new Error('Too many redirects'));
-        return;
+function assetName(platform, arch) {
+    const target = { darwin: 'darwin', linux: 'linux', win32: 'windows' }[platform];
+    const cpu = { x64: 'amd64', arm64: 'arm64' }[arch];
+    if (!target || !cpu || (platform === 'win32' && arch !== 'x64')) {
+        throw new Error('Unsupported platform or architecture: ' + platform + '/' + arch);
     }
-    const file = fs.createWriteStream(dest, { mode: 0o755 });
-    https.get(url, response => {
-        if (response.statusCode === 200) {
-            response.pipe(file);
-            file.on('finish', () => file.close(cb));
-        } else if (response.statusCode === 302 || response.statusCode === 301) {
-            // Follow redirect
-            const redirectUrl = response.headers.location;
-            file.close();
-            fs.unlinkSync(dest);
-            downloadFile(redirectUrl, dest, cb, redirectCount + 1);
-        } else {
-            file.close();
-            fs.unlinkSync(dest);
-            cb(new Error(`Failed to get '${url}' (${response.statusCode})`));
-        }
-    }).on('error', err => {
-        fs.unlink(dest, () => cb(err));
+    return 'ssh-x-term-' + target + '-' + cpu + (platform === 'win32' ? '.exe' : '');
+}
+
+// The release job embeds the authenticated manifest in the npm tarball.
+function expectedDigest(manifest, asset) {
+    const matches = manifest.split(/\r?\n/)
+        .map(line => /^([0-9a-f]{64})  (\S+)$/.exec(line))
+        .filter(row => row && row[2] === asset);
+    if (matches.length !== 1) throw new Error('Missing or ambiguous checksum for ' + asset);
+    return matches[0][1];
+}
+
+async function download(url, redirects = 0) {
+    if (redirects > 5 || url.protocol !== 'https:') throw new Error('Invalid release redirect');
+    const res = await new Promise((resolve, reject) => {
+        const request = https.get(url, resolve);
+        request.setTimeout(30000, () => request.destroy(new Error('Release download timed out')));
+        request.on('error', reject);
+    });
+    if (res.statusCode === 200) return res;
+    res.resume();
+    if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        return download(new URL(res.headers.location, url), redirects + 1);
+    }
+    throw new Error('Release download failed with HTTP ' + res.statusCode);
+}
+
+// Stage on the destination filesystem so a failed update leaves the last
+// working binary intact, even if the response ends partway through.
+async function install(response, destination, expected) {
+    const dir = await files.mkdtemp(path.join(path.dirname(destination), '.sxt-'));
+    const staged = path.join(dir, 'binary');
+    try {
+        await stream(response, fs.createWriteStream(staged, { flags: 'wx', mode: 0o600 }));
+        const hash = createHash('sha256');
+        for await (const chunk of fs.createReadStream(staged)) hash.update(chunk);
+        if (hash.digest('hex') !== expected) throw new Error('Release checksum mismatch');
+        if (process.platform !== 'win32') await files.chmod(staged, 0o755);
+        await files.rename(staged, destination);
+    } finally {
+        await files.unlink(staged).catch(err => { if (err.code !== 'ENOENT') throw err; });
+        await files.rmdir(dir);
+    }
+}
+
+async function main() {
+    const name = assetName(process.platform, process.arch);
+    const version = require('./package.json').version;
+    const url = new URL('https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/v' + version + '/' + name);
+    const manifest = await files.readFile(path.join(__dirname, 'SHA256SUMS'), 'utf8');
+    const expected = expectedDigest(manifest, name);
+    const dir = path.join(os.homedir(), '.ssh-x-term');
+    await files.mkdir(dir, { recursive: true, mode: 0o700 });
+    await install(await download(url), path.join(dir, name), expected);
+    console.log('Verified and installed ' + name);
+}
+
+if (require.main === module) {
+    main().catch(err => {
+        console.error('SXT installation failed:', err.message);
+        process.exitCode = 1;
     });
 }
 
-function checkDeps() {
-    const deps = [
-        { name: 'tmux', check: 'tmux' },
-        { name: 'bw (bitwarden-cli)', check: 'bw' }
-    ];
-
-    function checkDep(cmd) {
-        const which = platform === 'win32' ? 'where' : 'which';
-        const res = spawnSync(which, [cmd]);
-        return res.status === 0;
-    }
-
-    let missing = [];
-    deps.forEach(dep => {
-        if (!checkDep(dep.check)) {
-            missing.push(dep.name);
-        }
-    });
-
-    if (missing.length > 0) {
-        console.warn('\nMissing system dependencies:');
-        missing.forEach(dep => console.warn(`  - ${dep}`));
-        console.warn('\nPlease install these manually following the instructions in the README before using ssh-x-term.\n');
-    } else {
-        console.log('All system dependencies found.');
-    }
-}
-
-console.log(`Downloading ${binName} from ${releaseUrl} ...`);
-downloadFile(releaseUrl, binaryPath, err => {
-    if (err) {
-        console.error('Failed to download the binary:', err.message);
-        process.exit(1);
-    }
-    if (platform !== 'win32') {
-        fs.chmodSync(binaryPath, 0o755);
-    }
-    console.log('ssh-x-term binary installed at', binaryPath);
-    // Dependency check after binary install
-    checkDeps();
-});
+module.exports = { assetName, expectedDigest, install };

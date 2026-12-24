@@ -10,27 +10,30 @@ on:
 jobs:
   publish-chocolatey:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      attestations: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Get version
         id: version
         shell: bash
+        env:
+          REQUESTED: ${{ inputs.version }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
-          # Remove 'v' prefix if present
-          VERSION=${VERSION#v}
-          TAG="v$VERSION"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          VERSION=${REQUESTED#v}
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Download Windows binary
+      - name: Verify the attested Windows release
         shell: bash
-        run: |
-          TAG="${{ steps.version.outputs.tag }}"
-          curl -L -o ssh-x-term-windows-amd64.exe \
-            "https://github.com/${{ github.repository }}/releases/download/$TAG/ssh-x-term-windows-amd64.exe"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: bash scripts/download-release.sh "$TAG" ssh-x-term-windows-amd64.exe
 
       - name: Compute checksum
         id: checksum
@@ -57,13 +60,6 @@ jobs:
           grep -A 2 '\$version' chocolatey/tools/chocolateyinstall.ps1
           grep 'checksum64' chocolatey/tools/chocolateyinstall.ps1
 
-      - name: Install Chocolatey
-        run: |
-          Set-ExecutionPolicy Bypass -Scope Process -Force
-          [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-          iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-        shell: pwsh
-
       - name: Package Chocolatey
         run: |
           cd chocolatey
@@ -77,7 +73,7 @@ jobs:
         shell: pwsh
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: chocolatey-package
           path: chocolatey/*.nupkg

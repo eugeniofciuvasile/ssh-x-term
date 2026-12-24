@@ -11,42 +11,38 @@ jobs:
   update-homebrew:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      attestations: read
     steps:
+      - uses: actions/checkout@v6
       - name: Checkout homebrew-tap repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: eugeniofciuvasile/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
 
       - name: Get version info
         id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
-          # Remove 'v' prefix if present
-          VERSION=${VERSION#v}
-          TAG="v$VERSION"
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          VERSION=${REQUESTED#v}
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Download release assets and compute checksums
+      - name: Verify the attested assets and compute formula checksums
         id: checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          TAG="${{ steps.version.outputs.tag }}"
-          
-          # Download binaries
-          curl -L -o darwin-amd64 "https://github.com/${{ github.repository }}/releases/download/$TAG/ssh-x-term-darwin-amd64"
-          curl -L -o darwin-arm64 "https://github.com/${{ github.repository }}/releases/download/$TAG/ssh-x-term-darwin-arm64"
-          curl -L -o linux-amd64 "https://github.com/${{ github.repository }}/releases/download/$TAG/ssh-x-term-linux-amd64"
-          curl -L -o linux-arm64 "https://github.com/${{ github.repository }}/releases/download/$TAG/ssh-x-term-linux-arm64"
-          
-          # Compute SHA256
-          SHA_DARWIN_AMD64=$(sha256sum darwin-amd64 | awk '{print $1}')
-          SHA_DARWIN_ARM64=$(sha256sum darwin-arm64 | awk '{print $1}')
-          SHA_LINUX_AMD64=$(sha256sum linux-amd64 | awk '{print $1}')
-          SHA_LINUX_ARM64=$(sha256sum linux-arm64 | awk '{print $1}')
-          
+          scripts/download-release.sh "$TAG" ssh-x-term-{darwin,linux}-{amd64,arm64}
+          SHA_DARWIN_AMD64=$(sha256sum ssh-x-term-darwin-amd64 | cut -d' ' -f1)
+          SHA_DARWIN_ARM64=$(sha256sum ssh-x-term-darwin-arm64 | cut -d' ' -f1)
+          SHA_LINUX_AMD64=$(sha256sum ssh-x-term-linux-amd64 | cut -d' ' -f1)
+          SHA_LINUX_ARM64=$(sha256sum ssh-x-term-linux-arm64 | cut -d' ' -f1)
           echo "darwin_amd64=$SHA_DARWIN_AMD64" >> $GITHUB_OUTPUT
           echo "darwin_arm64=$SHA_DARWIN_ARM64" >> $GITHUB_OUTPUT
           echo "linux_amd64=$SHA_LINUX_AMD64" >> $GITHUB_OUTPUT
@@ -57,20 +53,17 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           TAG="${{ steps.version.outputs.tag }}"
           
-          # Download template from main repo
-          curl -L -o formula.template "https://raw.githubusercontent.com/${{ github.repository }}/main/.github/homebrew-formula.rb.template"
-          
-          # Generate formula from template
-          cat formula.template | \
+          cat .github/homebrew-formula.rb.template | \
             sed "s/VERSION_PLACEHOLDER/$VERSION/" | \
             sed "s/TAG_PLACEHOLDER/$TAG/g" | \
             sed "s/DARWIN_AMD64_SHA/${{ steps.checksums.outputs.darwin_amd64 }}/" | \
             sed "s/DARWIN_ARM64_SHA/${{ steps.checksums.outputs.darwin_arm64 }}/" | \
             sed "s/LINUX_AMD64_SHA/${{ steps.checksums.outputs.linux_amd64 }}/" | \
             sed "s/LINUX_ARM64_SHA/${{ steps.checksums.outputs.linux_arm64 }}/" \
-            > Formula/ssh-x-term.rb
+            > tap/Formula/ssh-x-term.rb
 
       - name: Commit and push to tap repository
+        working-directory: tap
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
