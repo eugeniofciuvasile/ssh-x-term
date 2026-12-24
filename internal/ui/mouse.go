@@ -136,7 +136,7 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if m.inspector != nil {
+	if m.inspector != nil || m.queue.visible && m.queue.detail {
 		if delta < 0 {
 			return m.dispatch("up")
 		}
@@ -224,6 +224,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.queue.index = max(0, min(n-1, m.queue.index+delta))
 		} else if y >= 1 && y <= size && start+y-1 < n {
 			m.queue.index = start + y - 1
+			if m.pointer.double(fmt.Sprintf("transfer:%p", m.queue.jobs[m.queue.index])) {
+				return m.dispatch("enter")
+			}
 		}
 		return nil
 	}

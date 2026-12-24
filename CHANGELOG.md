@@ -34,6 +34,7 @@ monitoring into one terminal workspace.
 - Press **u** for alternate local logins, separate optional passwords and one-time SSH or SFTP.
 - Configure per-account Bitwarden CLI profiles and use **Ctrl+O** for browser SSO at sign-in.
 - Browse local and remote files, queue SFTP copies, pause or cancel work and inspect errors.
+  Open a transfer with **Enter** to review paths and any uncertain staging cleanup.
 - Plan forwarding routes from saved hosts and watch measured traffic in the animated dashboard.
 - Choose a palette, configure keyboard shortcuts and mouse input, and review notifications.
 - Release builds produce a checksum manifest and request GitHub build attestations. Package jobs

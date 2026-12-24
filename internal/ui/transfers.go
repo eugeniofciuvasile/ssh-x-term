@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
@@ -30,6 +31,8 @@ type transfer struct {
 }
 
 type transferQueue struct {
+	detail bool
+	cardScroll
 	jobs    []*transfer
 	running *transfer
 	visible bool
@@ -101,9 +104,13 @@ func (m *Model) transferFinished(msg transferDone) tea.Cmd {
 	j.ended = time.Now()
 	j.resumeClock(j.ended)
 	q.running = nil
+	var review *ssh.TransferReviewError
 	switch {
 	case msg.err == nil:
 		j.status = "Done"
+	case errors.As(msg.err, &review):
+		j.status = "Review"
+		j.message = messageText(msg.err.Error())
 	case errors.Is(msg.err, context.Canceled):
 		j.status = "Canceled"
 	case errors.Is(msg.err, os.ErrExist):
@@ -111,9 +118,9 @@ func (m *Model) transferFinished(msg transferDone) tea.Cmd {
 		j.message = "Destination exists. Rename it before queuing again."
 	default:
 		j.status = "Failed"
-		j.message = msg.err.Error()
+		j.message = messageText(msg.err.Error())
 	}
-	if msg.err == nil || errors.Is(msg.err, context.Canceled) {
+	if j.status == "Done" || j.status == "Canceled" {
 		m.success("Transfers", j.status+" · "+j.job.Name)
 	} else {
 		m.problem("Transfers", j.job.Name+" · "+j.message)
@@ -124,7 +131,16 @@ func (m *Model) transferFinished(msg transferDone) tea.Cmd {
 
 func (m *Model) queueKey(k tea.KeyMsg) tea.Cmd {
 	q := &m.queue
+	if q.detail {
+		q.detailKey(k, m.width, m.listHeight())
+		return nil
+	}
 	switch k.String() {
+	case "enter":
+		if len(q.jobs) > 0 {
+			q.detail = true
+			q.offset = 0
+		}
 	case "esc", "Q", "q":
 		q.visible = false
 	case "up", "k":
@@ -207,6 +223,9 @@ func (m *Model) queueView() string {
 		)
 		return theme.Card(w, h, "Transfers", help)
 	}
+	if q.detail {
+		return q.detailView(w, h)
+	}
 	size := max(1, h-10)
 	start := min(max(0, q.index-size/2), max(0, len(q.jobs)-size))
 	var rows []string
@@ -258,7 +277,7 @@ func (m *Model) queueView() string {
 	rows = append(
 		rows,
 		theme.Rule(max(0, w-2)),
-		theme.Accent(" "+j.job.Endpoint),
+		theme.Accent(" "+theme.Label(j.job.Endpoint)),
 		theme.Text(" Local   "+theme.Label(j.job.Local)),
 		theme.Text(" Remote  "+theme.Label(j.job.Remote)),
 		"",

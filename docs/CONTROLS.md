@@ -360,6 +360,27 @@ workspace prefix, Settings access, notification function keys and sensitive copy
 reserved controls. F8 and F9 are passed to remote applications inside an active shell. Some
 terminal emulators intercept function keys. Use the mouse or the command palette if necessary.
 
+## Transfer recovery
+
+Open **Q** from Hosts or Files. Select a transfer and press **Enter** or double-click its
+row. Use **↑↓**, **j/k**, **PgUp/PgDn**, **Home/End** or the mouse wheel to inspect
+the paths, byte count and any error. **Esc** returns to the queue. Press **F8** to
+review recent errors in notification history.
+
+- **Conflict** means the destination already exists. Check its contents before choosing
+  another name or directory. SXT will not request an overwrite.
+- **Review** means that SXT could not confirm publication or cleanup. This warning takes
+  precedence over a cancellation. A lost connection can leave a hidden `.sxt-*.part`
+  file, or the destination may already be complete if the final response was lost.
+- **Canceled** means the worker stopped without a reported cleanup problem. Previously
+  completed files in a directory transfer remain in place.
+
+Before closing SXT, record the affected endpoint and paths privately. Reconnect in Files,
+inspect the destination and check the exact staging path in the report. Remove a temporary
+file only after confirming that it is abandoned and belongs to this copy. A fresh transfer
+starts from the beginning and never clears old staging files automatically. Queue details
+and inbox history are held in memory.
+
 ## Cancel, pause and exit
 
 | Operation | Control and behavior |

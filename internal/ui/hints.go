@@ -101,11 +101,17 @@ func (m *Model) helpPairs() []string {
 		return hint("n", "Save as", "Enter", "Restore", "d", "Delete", "Esc", "Back")
 	}
 	if m.queue.visible {
+		if m.queue.detail {
+			return hint("Esc", "Back", "↑↓", "Scroll", "PgUp/PgDn", "Page")
+		}
 		label := "Pause"
 		if len(m.queue.jobs) > 0 && m.queue.jobs[m.queue.index].status == "Paused" {
 			label = "Resume"
 		}
-		return hint("p", label, "c", "Cancel", "Esc", "Back", "↑↓", "Select", "d", "Clear finished")
+		return hint(
+			"Enter", "Details", "p", label, "c", "Cancel", "Esc", "Back", "↑↓", "Select",
+			"d", "Clear finished",
+		)
 	}
 	if m.loading {
 		if m.vaultPending {

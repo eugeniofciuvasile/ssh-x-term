@@ -38,6 +38,9 @@ records the baseline before the workspace redesign.
   Exercise shutdown with an idle forwarding client and a pending transfer.
 - [x] Exercise SFTP interruption, cancellation and concurrent destination creation. Simulate
   disk exhaustion, short writes and errors on close.
+- [x] Repeat disk-backed uploads and downloads on Linux Btrfs with delayed replies.
+  Exercise cancellation, competing destination writes, a dropped connection, cleanup
+  warnings and a fresh retry. Repeat profile stale-write checks on the same filesystem.
 - [x] Run Go tests, race detection, vet, exported documentation checks, module verification,
   formatting checks and the source line-width check.
 - [x] Rehearse all five cross-builds, a versioned Go installation via a local proxy, a staged

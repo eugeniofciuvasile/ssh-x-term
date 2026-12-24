@@ -290,7 +290,9 @@ continue when you leave Files. **Q** on Hosts or Files shows progress, speed, en
 errors. Select a job and press **p** or **Space** to pause or resume, **c** to cancel, **d** to
 clear finished jobs, or **Esc** to return. A paused running job holds the worker. A paused
 waiting job is skipped until resumed. Pause and cancellation take effect between I/O operations.
-Closing the queue keeps the jobs running.
+Closing the queue keeps the jobs running. Press **Enter** or double-click a job to read
+the full paths and error. If a job says **Review**, [check the destination and staging
+file](docs/CONTROLS.md#transfer-recovery) before retrying.
 
 Use **Tab** to change file panes, **/** to filter the current directory and **Ctrl+F** during
 filtering for a recursive search. **Backspace** goes up a directory. **n**, **r**, **d** and

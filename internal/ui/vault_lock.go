@@ -95,7 +95,7 @@ func (m *Model) lockVault() tea.Cmd {
 	m.loginPicker = nil
 	m.alerts.open, m.alerts.detail, m.alerts.review = false, false, nil
 	m.alerts.index, m.alerts.offset = 0, 0
-	m.queue.visible, m.confirmQuit = false, false
+	m.queue.visible, m.queue.detail, m.confirmQuit = false, false, false
 	m.desk.discardPendingVaultPanes()
 	m.returnLocal()
 	m.success("Bitwarden", "Vault locked in SXT. Open Bitwarden to unlock.")

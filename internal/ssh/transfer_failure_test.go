@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -112,5 +113,25 @@ func TestInterruptedDownloadAndConcurrentDestination(t *testing.T) {
 				t.Fatal("existing data lost", err)
 			}
 		})
+	}
+}
+
+func TestCleanupFailurePreservesCause(t *testing.T) {
+	const stage = ".sxt-test.part"
+	denied := func(path string) error {
+		if path != stage {
+			t.Fatalf("cleanup targeted %q", path)
+		}
+		return os.ErrPermission
+	}
+	for _, cause := range []error{nil, context.Canceled, os.ErrExist} {
+		err := removeStage(stage, denied, cause)
+		var review *TransferReviewError
+		if !errors.As(err, &review) || review.Stage != stage || !errors.Is(err, os.ErrPermission) {
+			t.Fatal("cleanup failure lost", err)
+		}
+		if cause != nil && !errors.Is(err, cause) {
+			t.Fatal("transfer cause lost", err)
+		}
 	}
 }

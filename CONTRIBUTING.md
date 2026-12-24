@@ -60,6 +60,20 @@ Run `python3 scripts/test-ssh-config.py`. It builds a temporary SXT binary and c
 its offline report with `ssh -G` for fixed synthetic inputs. The script accepts no personal
 configuration files or destinations. Linux CI runs it separately from Go tests.
 
+## Disk-backed SFTP recovery
+
+Use a private temporary directory on the filesystem you want to exercise. On Linux and
+macOS, point `TMPDIR` at that directory and run the focused checks below. Each test
+creates separate disposable source and destination trees. The SFTP fixture delays
+replies on an in-process pipe and uses the actual filesystem. It never needs a remote
+account. A synthetic write error covers disk exhaustion without filling the volume.
+
+```sh
+go test -race -count=5 ./internal/ssh -run 'DiskTransferRecovery|TransferWriteFailures'
+go test -race -count=2 ./internal/config -run 'Stale|Damaged|LocalSecrets'
+go test ./internal/ui -run TestTransferReviewDetails
+```
+
 ## Inventory benchmarks
 
 The benchmarks generate temporary SSH include files and host lists. Run them on the same

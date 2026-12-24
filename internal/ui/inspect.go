@@ -14,8 +14,9 @@ import (
 // Keep only display rows in the inspector. The selection and any search
 // filter stay owned by the underlying host list.
 type sshInspector struct {
-	pages        [][]config.SSHSetting
-	page, offset int
+	pages [][]config.SSHSetting
+	page  int
+	cardScroll
 }
 
 func (m *Model) inspectSSH(c config.SSHConnection) {
@@ -67,38 +68,18 @@ func (v *sshInspector) lines(w int) []string {
 }
 
 func (v *sshInspector) view(w, h int) string {
-	rows := v.lines(w)
-	n := max(1, h-4)
-	start := min(v.offset, max(0, len(rows)-n))
-	end := min(len(rows), start+n)
 	label := "Destination"
 	if v.page > 0 {
 		label = fmt.Sprintf("Jump %d", v.page)
 	}
-	title := fmt.Sprintf("SSH · %s  %d–%d / %d", label, start+1, end, len(rows))
-	return theme.Card(w, h, title, strings.Join(rows[start:end], "\n"))
+	return v.render(w, h, "SSH · "+label, v.lines(w))
 }
 
 func (m *Model) inspectKey(k tea.KeyMsg) {
 	v := m.inspector
-	step := max(1, m.height-6)
-	limit := max(0, len(v.lines(m.width))-step)
-	v.offset = min(v.offset, limit)
 	switch k.String() {
 	case "esc", "q", "ctrl+c", "I":
 		m.inspector = nil
-	case "down", "j":
-		v.offset = min(v.offset+1, limit)
-	case "up", "k":
-		v.offset = max(v.offset-1, 0)
-	case "pgdown":
-		v.offset = min(v.offset+step, limit)
-	case "pgup":
-		v.offset = max(v.offset-step, 0)
-	case "home", "g":
-		v.offset = 0
-	case "end", "G":
-		v.offset = limit
 	case "tab", "right", "shift+tab", "left":
 		delta := 1
 		if k.Type == tea.KeyShiftTab || k.Type == tea.KeyLeft {
@@ -106,5 +87,7 @@ func (m *Model) inspectKey(k tea.KeyMsg) {
 		}
 		v.page = (v.page + delta + len(v.pages)) % len(v.pages)
 		v.offset = 0
+	default:
+		v.scroll(k.String(), m.height-2, len(v.lines(m.width)))
 	}
 }

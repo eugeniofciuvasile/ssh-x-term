@@ -113,20 +113,14 @@ func (s *SFTPClient) TransferWithControl(
 			return err
 		}
 		if err := copyTransfer(ctx, dst, src, info.Size(), progress, control); err != nil {
-			s.sftpClient.Remove(tmp)
-			return err
+			return removeStage(tmp, s.sftpClient.Remove, err)
 		}
 		if err := control.checkpoint(ctx); err != nil {
-			s.sftpClient.Remove(tmp)
-			return err
+			return removeStage(tmp, s.sftpClient.Remove, err)
 		}
 		// SFTP v3 RENAME requires a new destination. Never request the
 		// overwrite-capable posix-rename extension.
-		if err := s.sftpClient.Rename(tmp, remote); err != nil {
-			s.sftpClient.Remove(tmp)
-			return err
-		}
-		return nil
+		return s.publishUpload(tmp, remote)
 	}
 	if _, err := os.Lstat(local); err == nil {
 		return os.ErrExist
@@ -142,15 +136,15 @@ func (s *SFTPClient) TransferWithControl(
 	if err != nil {
 		return err
 	}
-	defer os.Remove(dst.Name())
-	if err := copyTransfer(ctx, dst, src, info.Size(), progress, control); err != nil {
-		return err
+	err = copyTransfer(ctx, dst, src, info.Size(), progress, control)
+	if err == nil {
+		err = control.checkpoint(ctx)
 	}
-	if err := control.checkpoint(ctx); err != nil {
-		return err
+	if err == nil {
+		// Link refuses a concurrent edit without replacing its contents.
+		err = os.Link(dst.Name(), local)
 	}
-	// Link publishes the completed file without replacing a concurrent edit.
-	return os.Link(dst.Name(), local)
+	return removeStage(dst.Name(), os.Remove, err)
 }
 
 func copyTransfer(
