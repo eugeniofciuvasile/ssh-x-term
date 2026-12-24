@@ -230,6 +230,11 @@ class Tour:
         self.pause(1.1)
         self.keys("p")
         self.wait("Done", 14)
+        if self.quick:
+            self.keys("Enter")
+            self.wait("Transferred")
+            self.keys("Escape")
+            self.wait("Done")
         self.pause(1.15)
         self.keys("Escape", "Escape")
         self.wait("Connections")

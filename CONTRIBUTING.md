@@ -44,6 +44,27 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## Certificate renewal and optional Bitwarden CLI check
+
+The loopback jump test issues two synthetic user certificates for the same profile.
+The second connection must present the second certificate. Both gateway and destination
+exercise independent factors in the interactive case.
+
+```sh
+go test -race -count=3 ./internal/ssh -run TestNativeSFTPViaJump
+```
+
+With `bw` installed, run the signed-out integration test in a separate process.
+
+```sh
+go test -tags=sxtpilot -count=1 ./internal/config -run '^TestBitwardenCLIStatus$'
+```
+
+This checks two status requests against a disposable configured profile and verifies the
+installed login and unlock help options. It never submits a login or opens a browser.
+Use the [pilot procedure](docs/RELEASE_CHECKLIST.md#before-broad-deployment) for
+live SSO and authenticator checks.
+
 ## Native Linux desktop check
 
 Run `scripts/test-linux-desktop.sh` on Linux with GNOME Keyring, D-Bus, gdbus, Xvfb,

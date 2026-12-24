@@ -28,6 +28,7 @@ func TestNativeSFTPViaJump(t *testing.T) {
 	t.Run("batch", func(t *testing.T) { exerciseJump(t, false) })
 	t.Run("interactive", func(t *testing.T) { exerciseJump(t, true) })
 }
+
 func exerciseJump(t *testing.T, interactive bool) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -53,15 +54,6 @@ func exerciseJump(t *testing.T, interactive bool) {
 	endpoint, _ := key()
 	login, priv := key()
 	ca, _ := key()
-	cert := &ssh.Certificate{
-		Key:             login.PublicKey(),
-		CertType:        ssh.UserCert,
-		ValidPrincipals: []string{"ops"},
-		ValidBefore:     ssh.CertTimeInfinity,
-	}
-	if err := cert.SignCert(rand.Reader, ca); err != nil {
-		t.Fatal(err)
-	}
 	block, err := ssh.MarshalPrivateKey(priv, "fixture")
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +64,19 @@ func exerciseJump(t *testing.T, interactive bool) {
 		}
 	}
 	write("second", pem.EncodeToMemory(block))
-	write("ops-cert.pub", ssh.MarshalAuthorizedKey(cert))
+	issue := func(serial uint64) {
+		cert := &ssh.Certificate{
+			Serial:          serial,
+			Key:             login.PublicKey(),
+			CertType:        ssh.UserCert,
+			ValidPrincipals: []string{"ops"},
+			ValidBefore:     ssh.CertTimeInfinity,
+		}
+		if err := cert.SignCert(rand.Reader, ca); err != nil {
+			t.Fatal(err)
+		}
+		write("ops-cert.pub", ssh.MarshalAuthorizedKey(cert))
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +114,7 @@ Host *
   IdentityFile ~/.ssh/second
 `, port)))
 	server := func(
-		conn net.Conn, signer ssh.Signer, user string,
+		conn net.Conn, signer ssh.Signer, user string, serial uint64,
 	) (ssh.Channel, <-chan *ssh.Request, string, error) {
 		cfg := &ssh.ServerConfig{
 			PublicKeyCallback: func(
@@ -128,7 +132,15 @@ Host *
 					return bytes.Equal(k.Marshal(), ca.PublicKey().Marshal())
 				},
 			}
-			cfg.PublicKeyCallback = checker.Authenticate
+			cfg.PublicKeyCallback = func(
+				meta ssh.ConnMetadata, key ssh.PublicKey,
+			) (*ssh.Permissions, error) {
+				cert, ok := key.(*ssh.Certificate)
+				if !ok || cert.Serial != serial {
+					return nil, fmt.Errorf("expected current user certificate")
+				}
+				return checker.Authenticate(meta, key)
+			}
 		}
 		if interactive && user == "gateway" {
 			cfg.PublicKeyCallback = nil
@@ -138,7 +150,9 @@ Host *
 				if meta.User() != user || string(password) != "relay-test" {
 					return nil, fmt.Errorf("wrong gateway login")
 				}
-				return nil, nil
+				return nil, &ssh.PartialSuccessError{Next: ssh.ServerAuthCallbacks{
+					KeyboardInteractiveCallback: verifyGatewayChallenge,
+				}}
 			}
 		}
 		if interactive && user == "ops" {
@@ -167,47 +181,6 @@ Host *
 		stream, reqs, err := ch.Accept()
 		return stream, reqs, ch.ChannelType(), err
 	}
-	done := make(chan error, 1)
-	go func() {
-		raw, err := listener.Accept()
-		if err != nil {
-			done <- err
-			return
-		}
-		defer raw.Close()
-		raw.SetDeadline(time.Now().Add(10 * time.Second))
-		channel, reqs, kind, err := server(raw, gateway, "gateway")
-		if err != nil || kind != "direct-tcpip" {
-			done <- fmt.Errorf("jump %q: %v", kind, err)
-			return
-		}
-		go ssh.DiscardRequests(reqs)
-		left, right := net.Pipe()
-		defer left.Close()
-		defer right.Close()
-		go func() { io.Copy(left, channel); left.Close() }()
-		go func() { io.Copy(channel, left); channel.Close() }()
-		stream, reqs, kind, err := server(right, endpoint, "ops")
-		if err != nil || kind != "session" {
-			done <- fmt.Errorf("destination %q: %v", kind, err)
-			return
-		}
-		req := <-reqs
-		if req == nil || req.Type != "subsystem" {
-			done <- fmt.Errorf("missing subsystem")
-			return
-		}
-		req.Reply(true, nil)
-		go ssh.DiscardRequests(reqs)
-		files, err := sftp.NewServer(stream)
-		if err != nil {
-			done <- err
-			return
-		}
-		err = files.Serve()
-		files.Close()
-		done <- err
-	}()
 	manager, err := config.NewSSHConfigManager()
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +189,60 @@ Host *
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// Reuse the resolved profile to prove the next connection observes a
+	// renewed certificate on disk without reloading the inventory.
+	for _, serial := range []uint64{1, 2} {
+		issue(serial)
+		done := make(chan error, 1)
+		go func(serial uint64) {
+			raw, err := listener.Accept()
+			if err != nil {
+				done <- err
+				return
+			}
+			defer raw.Close()
+			raw.SetDeadline(time.Now().Add(10 * time.Second))
+			channel, reqs, kind, err := server(raw, gateway, "gateway", serial)
+			if err != nil || kind != "direct-tcpip" {
+				done <- fmt.Errorf("jump %q: %v", kind, err)
+				return
+			}
+			go ssh.DiscardRequests(reqs)
+			left, right := net.Pipe()
+			defer left.Close()
+			defer right.Close()
+			go func() { io.Copy(left, channel); left.Close() }()
+			go func() { io.Copy(channel, left); channel.Close() }()
+			stream, reqs, kind, err := server(right, endpoint, "ops", serial)
+			if err != nil || kind != "session" {
+				done <- fmt.Errorf("destination %q: %v", kind, err)
+				return
+			}
+			req := <-reqs
+			if req == nil || req.Type != "subsystem" {
+				done <- fmt.Errorf("missing subsystem")
+				return
+			}
+			req.Reply(true, nil)
+			go ssh.DiscardRequests(reqs)
+			files, err := sftp.NewServer(stream)
+			if err != nil {
+				done <- err
+				return
+			}
+			err = files.Serve()
+			files.Close()
+			done <- err
+		}(serial)
+		checkJumpSession(t, c, interactive, done)
+	}
+}
+
+func checkJumpSession(
+	t *testing.T, c config.SSHConnection, interactive bool, done <-chan error,
+) {
+	t.Helper()
 	ctx := t.Context()
 	if interactive {
 		c.Options.BatchMode = false
@@ -231,12 +258,18 @@ Host *
 					t.Fatal("expected gateway")
 				}
 				return []string{"relay-test"}, nil
-			case 2, 3:
+			case 2:
+				if !req.Jump || !req.ServerPrompt ||
+					!strings.HasPrefix(req.Endpoint, "gateway@127.0.0.1:") {
+					t.Fatal("wrong gateway challenge owner")
+				}
+				return []string{"relay-factor"}, nil
+			case 3, 4:
 				if req.Jump || req.Endpoint != "ops@app.invalid:22" ||
 					strings.ContainsAny(req.Instruction, "\x1b\r\n") {
 					t.Fatal("incorrect destination prompt")
 				}
-				if round == 2 {
+				if round == 3 {
 					return []string{"blue", "green"}, nil
 				}
 				return []string{"test-code"}, nil
@@ -260,6 +293,16 @@ Host *
 	case <-time.After(5 * time.Second):
 		t.Fatal("jump did not close")
 	}
+}
+
+func verifyGatewayChallenge(
+	_ ssh.ConnMetadata, ask ssh.KeyboardInteractiveChallenge,
+) (*ssh.Permissions, error) {
+	reply, err := ask("Relay", "Verify gateway", []string{"Code"}, []bool{false})
+	if err != nil || len(reply) != 1 || reply[0] != "relay-factor" {
+		return nil, fmt.Errorf("gateway challenge failed")
+	}
+	return nil, nil
 }
 
 func verifyChallenge(

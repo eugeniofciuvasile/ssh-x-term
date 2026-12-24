@@ -9,13 +9,18 @@ records the baseline before the workspace redesign.
 
 - [x] Load legacy JSON and tagged SSH imports without changing source files or keyring IDs.
 - [x] Exercise user certificates through a jump server, host-key changes and fingerprint pins.
-- [x] Authenticate to a loopback gateway with a separate password and reach SFTP through
-  a destination certificate followed by two keyboard-interactive rounds. Check cancellation,
+- [x] Authenticate to a loopback gateway with a password and challenge and reach SFTP
+  through a destination certificate followed by two independent challenge rounds.
+  Reconnect after replacing the synthetic certificate and verify its new serial with the
+  same resolved profile. Check cancellation,
   background prompt ownership, strict host verification and noninteractive mode.
 - [x] Start a loopback listener with a manual challenge and verify the same unattended
   route cannot prompt. Open an SFTP connection with a selected alternate password.
 - [x] Exercise alternate SSH and SFTP login selection, per-login keyring separation, stale
   writes and destination changes with disposable profiles and a mock keyring.
+- [x] Check [Bitwarden CLI 2026.1.0](../CONTRIBUTING.md#certificate-renewal-and-optional-bitwarden-cli-check)
+  against an empty isolated directory. Verify signed-out status and the available
+  login and unlock options. No live credentials were used.
 - [x] Simulate Bitwarden browser SSO and account verification with a test CLI. Verify
   cancellation, late replies and the separate vault unlock step.
 - [x] Compare 20 native settings against offline OpenSSH output for three synthetic
