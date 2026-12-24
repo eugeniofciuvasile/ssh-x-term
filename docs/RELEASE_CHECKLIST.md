@@ -28,6 +28,10 @@ records the baseline before the workspace redesign.
   code and master password are absent from process arguments.
 - [x] Verify manual and idle vault locks. Keep live terminals running and discard pending
   authentication. Test clipboard expiry and preservation of newer copies with a fake provider.
+- [x] Exercise real GNOME Keyring storage and X11 clipboard expiry on Fedora Linux 43
+  x86-64 using the [isolated desktop check](../CONTRIBUTING.md#native-linux-desktop-check).
+  Verify alternate login removal, vault lock and preservation of newer copies. Interactive
+  unlock dialogs, desktop clipboard history, Wayland and other operating systems remain open.
 - [x] Check listener approval in the dashboard, per-host manager and graph. Skip exposed
   auto-starts. Detect overlapping local, SOCKS5 and remote listener reservations.
 - [x] Drop a loopback SSH transport and verify that the local listener releases its port.

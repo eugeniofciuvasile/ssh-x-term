@@ -44,6 +44,15 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## Native Linux desktop check
+
+Run `scripts/test-linux-desktop.sh` on Linux with GNOME Keyring, D-Bus, gdbus, Xvfb,
+xvfb-run, xauth and xclip available through `/usr/bin` or `/bin`. The script builds a
+dedicated test process, creates a temporary home, and starts an isolated display and
+session bus. It exercises password storage, alternate login removal, credential expiry,
+clipboard replacement and local vault lock with synthetic data. The build tag keeps
+desktop integration out of ordinary unit tests. Use the launcher for isolation.
+
 ## Compare native SSH resolution
 
 The optional Linux compatibility check uses an installed OpenSSH client with `Tag` support.
