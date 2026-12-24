@@ -29,7 +29,11 @@
 
 **SSH-X-Term (SXT)** is a keyboard- and mouse-driven terminal workspace for SSH, SFTP and port forwarding. One native Go client handles both saved connections and imported SSH aliases. No system SSH or SFTP executable is required.
 
-This guide describes the source checkout. Published binaries and the [earlier demo](media/demo.gif) may show an older interface.
+[![SSH-X-Term workspace tour with fictional hosts, tiled SSH sessions, file transfers and tunnel monitoring](media/tour.gif)](media/tour.mp4)
+
+[Watch the full-resolution video](media/tour.mp4) · [Record the demo with fictional data](docs/RECORDING.md)
+
+This guide and the recording describe the source checkout. Published binaries may show an older interface.
 
 [Controls and notifications](docs/CONTROLS.md) · [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) · [Architecture](IMPLEMENTATION.md) · [Releases](DISTRIBUTION.md)
 

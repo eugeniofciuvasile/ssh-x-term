@@ -14,9 +14,10 @@ go test ./...
 go test -race ./...
 go vet ./...
 go mod verify
+node --test scripts/installer.test.js
 ```
 
-Use a race-enabled Go toolchain and a C compiler for the race run. For interactive testing, use a temporary home and a disposable test account. Keep personal profiles, keys, vault exports, captured data and binaries out of commits.
+Use Node 24 for installer tests. The [demo recorder](docs/RECORDING.md) can exercise the workspace with isolated services. Use a race-enabled Go toolchain and a C compiler for the race run. For interactive testing, use a temporary home and a disposable test account. Keep personal profiles, keys, vault exports, captured data and binaries out of commits.
 
 ## Find the right module
 
@@ -36,7 +37,7 @@ Read package documentation locally with `go doc ./internal/ui`, `go doc -all ./i
 2. Keep views read-only. Move filesystem, SSH and provider work into commands. Capture the target before launching a worker and handle cancellation, stale replies and resource ownership.
 3. For interactive changes, test keyboard-only operation, mouse disabled, reduced motion, narrow and wide layouts, Unicode labels and cancellation. Keep destructive operations deliberate.
 4. For storage changes, test first run, legacy IDs, unknown data versions and concurrent edits. The original SSH config and includes must stay byte-identical.
-5. Format with `gofmt -w cmd internal pkg`. Run `go mod tidy -diff`, `go vet ./...`, `go test ./...` and `go test -race ./...`. Update GoDoc, the controls guide and compatibility notes when relevant.
+5. Format with `gofmt -w cmd internal pkg tools`. Run `go mod tidy -diff`, `go vet ./...`, `go test ./...` and `go test -race ./...`. Update GoDoc, the controls guide and compatibility notes when relevant.
 
 ## Submit a pull request
 

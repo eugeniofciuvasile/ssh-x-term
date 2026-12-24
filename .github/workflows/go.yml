@@ -30,7 +30,7 @@ jobs:
       - name: Check formatting and module files
         if: runner.os == 'Linux'
         run: |
-          files=$(gofmt -l cmd internal pkg)
+          files=$(gofmt -l cmd internal pkg tools)
           if [ -n "$files" ]; then
             printf '%s\n' "$files"
             exit 1
