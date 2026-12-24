@@ -126,30 +126,12 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 	if !o.PasswordAuth && !o.PublicKeyAuth {
 		o.Blocked = append(o.Blocked, "no authentication methods enabled")
 	}
-	expand := strings.NewReplacer(
-		"%%",
-		"%",
-		"%h",
-		c.Host,
-		"%n",
-		alias,
-		"%p",
-		strconv.Itoa(c.Port),
-		"%r",
-		c.Username,
-		"%u",
-		r.localUser,
-	)
-	for i, v := range o.IdentityFiles {
-		o.IdentityFiles[i] = expand.Replace(v)
+	for _, paths := range [][]string{o.IdentityFiles, o.CertificateFiles, o.KnownHosts} {
+		for i, path := range paths {
+			paths[i] = expandPathTokens(path, alias, r.localUser, &c)
+		}
 	}
-	for i, v := range o.CertificateFiles {
-		o.CertificateFiles[i] = expand.Replace(v)
-	}
-	for i, v := range o.KnownHosts {
-		o.KnownHosts[i] = expand.Replace(v)
-	}
-	o.IdentityAgent = expand.Replace(o.IdentityAgent)
+	o.IdentityAgent = expandPathTokens(o.IdentityAgent, alias, r.localUser, &c)
 	if len(o.IdentityFiles) > 0 && o.IdentityFiles[0] != "none" {
 		c.KeyFile = o.IdentityFiles[0]
 	}

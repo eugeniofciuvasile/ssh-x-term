@@ -38,15 +38,17 @@ type MoveConnectionDownMsg struct {
 }
 
 type connectionItem struct {
-	tags       []string
-	connection config.SSHConnection
+	search     string
+	connection *config.SSHConnection
 }
 
 // FilterValue returns the searchable label for this list item.
-func (i connectionItem) FilterValue() string {
-	c := i.connection
+func (i connectionItem) FilterValue() string { return i.search }
+
+// Cache searchable metadata when the inventory changes. Never index credentials.
+func newConnectionItem(c *config.SSHConnection, tags []string) connectionItem {
 	fields := []string{c.Name, c.HostPattern, c.Host, c.Username}
-	return strings.Join(append(fields, i.tags...), " ")
+	return connectionItem{connection: c, search: strings.Join(append(fields, tags...), " ")}
 }
 
 // ConnectionList coordinates the host table, search scopes and host-specific dialogs.
@@ -215,7 +217,7 @@ func (cl *ConnectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, key.NewBinding(key.WithKeys("enter"))):
 			if selectedItem := cl.list.SelectedItem(); selectedItem != nil {
 				if connItem, ok := selectedItem.(connectionItem); ok {
-					cl.selectedConn = &connItem.connection
+					cl.selectedConn = connItem.connection
 					return cl, nil
 				}
 			}
@@ -242,7 +244,7 @@ func (cl *ConnectionList) syncHighlight() {
 	_, _, _, _, cl.first = cl.tableBounds()
 	if item := cl.list.SelectedItem(); item != nil {
 		if connItem, ok := item.(connectionItem); ok {
-			cl.highlightedConn = &connItem.connection
+			cl.highlightedConn = connItem.connection
 		}
 	} else {
 		cl.highlightedConn = nil
@@ -337,7 +339,7 @@ func (cl *ConnectionList) SetConnections(connections []config.SSHConnection) {
 	cl.Connections = sorted
 	cl.favorites, cl.pinned = 0, 0
 	items := make([]list.Item, 0, len(sorted))
-	for _, conn := range sorted {
+	for i, conn := range sorted {
 		if conn.Favorite {
 			cl.favorites++
 		}
@@ -352,7 +354,7 @@ func (cl *ConnectionList) SetConnections(connections []config.SSHConnection) {
 			continue
 		}
 		cl.measured.include(conn, cl.tagLabel(tags))
-		items = append(items, connectionItem{connection: conn, tags: tags})
+		items = append(items, newConnectionItem(&sorted[i], tags))
 	}
 	query := cl.list.FilterValue()
 	index := cl.list.Index()

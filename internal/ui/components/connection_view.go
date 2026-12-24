@@ -109,7 +109,7 @@ func (cl *ConnectionList) RenderHosts(activity []string, hover int) string {
 	rows := []string{cl.hostLine(nil, layout, false)}
 	for i := start; i < min(start+size, len(visible)); i++ {
 		c := visible[i].(connectionItem).connection
-		line := cl.hostLine(&c, layout, i == cl.list.Index())
+		line := cl.hostLine(c, layout, i == cl.list.Index())
 		if i == hover && i != cl.list.Index() {
 			line = theme.Bar(ansi.Strip(line), tw)
 		}
