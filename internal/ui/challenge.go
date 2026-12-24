@@ -169,6 +169,9 @@ func (f *challengeForm) body(w int) string {
 	width := min(64, max(1, w-6))
 	wrap := func(s string) string { return ansi.Wrap(theme.Label(s), width, "") }
 	rows := []string{theme.Accent(wrap(f.Endpoint))}
+	if f.ServerPrompt {
+		rows = append(rows, theme.Muted("Server challenge"))
+	}
 	if f.Instruction != "" {
 		rows = append(rows, wrap(f.Instruction))
 	}

@@ -77,7 +77,8 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 func dialEndpoint(
 	ctx context.Context,
 	c config.SSHConnection,
-	parent *ssh.Client, jump bool,
+	parent *ssh.Client,
+	jump bool,
 ) (*ssh.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -123,6 +124,10 @@ func dialEndpoint(
 	ask := endpointPrompt(ctx, c, jump, timer, timeout, abort)
 	auth, cleanup := authMethods(ctx, c, o, ask)
 	defer cleanup()
+	// The SSH transport can retain its config for rekeying. Release callbacks
+	// that captured credentials or a prompt owner when authentication ends.
+	defer clear(auth)
+	done := ctx.Done()
 	if len(auth) == 0 {
 		return nil, errors.New("no supported SSH authentication methods enabled")
 	}
@@ -136,7 +141,12 @@ func dialEndpoint(
 		HostKeyAlgorithms: trust.algorithms(addr),
 		Auth:              auth,
 		AuthCallback: func(*ssh.ClientAuthContext) (ssh.AuthMethod, error) {
-			return nil, context.Cause(ctx)
+			select {
+			case <-done:
+				return nil, context.Canceled
+			default:
+				return nil, nil
+			}
 		},
 	}
 	dial := (&net.Dialer{}).DialContext

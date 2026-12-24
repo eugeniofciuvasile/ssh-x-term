@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	transport "github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
@@ -133,4 +135,47 @@ func TestChallengeCancellationAndBatch(t *testing.T) {
 
 func testRequest(t *testing.T, p *pane) *authRequest {
 	return &authRequest{ctx: t.Context(), owner: p.term, reply: make(chan []string, 1)}
+}
+
+func TestManualTunnelChallenge(t *testing.T) {
+	host := challengeServer(t)
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	rule := config.TunnelConfig{ID: "prompt", Type: config.TunnelTypeDynamic, BindPort: port}
+	host.Tunnels = []config.TunnelConfig{rule}
+	m := NewModel()
+	defer m.Close()
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m.connectionList.SetConnections([]config.SSHConnection{host})
+	m.openDashboard()
+	auto := startRoute(m.lifetime, host, rule, tunnel.LoopbackOnly, nil)
+	if runCommand(t, auto).(components.TunnelChange).Err == nil {
+		t.Fatal("unattended route started")
+	}
+	cmd := m.requestToggle(host, rule)
+	result := make(chan tea.Msg, 1)
+	go func() { result <- cmd() }()
+	m.Update(runCommand(t, m.waitForChallenge))
+	if m.challenge == nil || !strings.Contains(m.View(), "Server challenge") {
+		t.Fatal(m.View())
+	}
+	for _, answer := range []string{"first-test", "second-test"} {
+		m.Update(runeKey(answer))
+		m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	select {
+	case msg := <-result:
+		if err := msg.(components.TunnelChange).Err; err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("manual route blocked")
+	}
+	if tunnel.GetEngine().GetRuntimeInfo(host.TunnelKey(rule.ID)).Status != tunnel.StatusActive {
+		t.Fatal("listener did not start")
+	}
 }

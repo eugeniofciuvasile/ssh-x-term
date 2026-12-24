@@ -55,9 +55,9 @@ func (m *Model) startTunnel(
 	case StateTunnelGraph:
 		owner = m.tunnelGraph
 	default:
-		return startRoute(m.lifetime, c, t, p)
+		return startRoute(m.lifetime, c, t, p, nil)
 	}
-	return startRoute(ssh.WithPrompt(m.lifetime, m.promptFor(owner)), c, t, p)
+	return startRoute(m.lifetime, c, t, p, m.promptFor(owner))
 }
 
 func startRoute(
@@ -65,9 +65,10 @@ func startRoute(
 	c config.SSHConnection,
 	t config.TunnelConfig,
 	p tunnel.StartPolicy,
+	prompt ssh.Prompt,
 ) tea.Cmd {
 	return func() tea.Msg {
-		err := tunnel.GetEngine().StartTunnel(ctx, c, t, p)
+		err := tunnel.GetEngine().StartTunnelWithPrompt(ctx, c, t, p, prompt)
 		return components.TunnelChange{ID: c.TunnelKey(t.ID), Err: err}
 	}
 }

@@ -214,7 +214,11 @@ func authMethods(
 	})
 	interactive := ssh.KeyboardInteractive(
 		func(name, instruction string, questions []string, _ []bool) ([]string, error) {
-			return ask(ctx, Challenge{Instruction: name + " " + instruction, Questions: questions})
+			return ask(ctx, Challenge{
+				ServerPrompt: true,
+				Instruction:  name + " " + instruction,
+				Questions:    questions,
+			})
 		},
 	)
 	order := o.Preferred

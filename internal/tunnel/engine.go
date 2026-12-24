@@ -105,6 +105,18 @@ func (e *Engine) StartTunnel(
 	tun config.TunnelConfig,
 	policy StartPolicy,
 ) error {
+	return e.StartTunnelWithPrompt(parent, connConfig, tun, policy, nil)
+}
+
+// StartTunnelWithPrompt binds interactive input to the SSH handshake only.
+// The long-lived listener context must not retain the originating screen.
+func (e *Engine) StartTunnelWithPrompt(
+	parent context.Context,
+	connConfig config.SSHConnection,
+	tun config.TunnelConfig,
+	policy StartPolicy,
+	prompt sshclient.Prompt,
+) error {
 	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote &&
 		tun.Type != config.TunnelTypeDynamic {
 		return errors.New("unknown tunnel type")
@@ -135,7 +147,7 @@ func (e *Engine) StartTunnel(
 			return fail(fmt.Errorf("cannot bind %s: %w", addr, check.Error))
 		}
 	}
-	client, err := sshclient.NewClientContext(ctx, connConfig)
+	client, err := sshclient.NewClientContext(sshclient.WithPrompt(ctx, prompt), connConfig)
 	if err != nil {
 		return fail(fmt.Errorf("SSH connection failed: %w", err))
 	}

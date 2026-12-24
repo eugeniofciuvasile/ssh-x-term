@@ -20,7 +20,7 @@ import (
 // come from the client. Instructions and questions may come from the server.
 type Challenge struct {
 	Endpoint, Instruction string
-	Jump                  bool
+	Jump, ServerPrompt    bool
 	Questions             []string
 }
 
@@ -50,8 +50,14 @@ func printable(s string) string {
 
 // Each dial has its own timer, prompt budget and endpoint. Stop the network
 // timeout while the operator types. Parent cancellation still closes the socket.
-func endpointPrompt(ctx context.Context, c config.SSHConnection, jump bool,
-	timer *time.Timer, timeout time.Duration, abort context.CancelCauseFunc) Prompt {
+func endpointPrompt(
+	ctx context.Context,
+	c config.SSHConnection,
+	jump bool,
+	timer *time.Timer,
+	timeout time.Duration,
+	abort context.CancelCauseFunc,
+) Prompt {
 	prompt, _ := ctx.Value(promptKey{}).(Prompt)
 	if prompt == nil || c.Options != nil && c.Options.BatchMode {
 		return nil
@@ -107,6 +113,9 @@ func consolePrompt(ctx context.Context, req Challenge) ([]string, error) {
 	role := "Destination"
 	if req.Jump {
 		role = "Jump host"
+	}
+	if req.ServerPrompt {
+		role += " · Server challenge"
 	}
 	fmt.Fprintf(os.Stderr, "%s · %s\n", role, req.Endpoint)
 	if req.Instruction != "" {

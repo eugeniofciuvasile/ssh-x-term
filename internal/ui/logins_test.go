@@ -1,13 +1,18 @@
 package ui
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/zalando/go-keyring"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	transport "github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 )
 
 func TestAlternateLoginPicker(t *testing.T) {
@@ -68,5 +73,51 @@ func TestAlternateLoginPicker(t *testing.T) {
 	if m.state != StateSCPFileManager || m.scpManager == nil ||
 		store.ListConnections()[0].Username != "standard" {
 		t.Fatal("expected one-time SFTP")
+	}
+}
+
+func TestSavedLoginAuthenticatesSFTP(t *testing.T) {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &ssh.ServerConfig{
+		PasswordCallback: func(
+			meta ssh.ConnMetadata, password []byte,
+		) (*ssh.Permissions, error) {
+			if meta.User() != "reader" || string(password) != "reader-test" {
+				return nil, errors.New("wrong login")
+			}
+			return nil, nil
+		},
+	}
+	c := authenticationServer(t, cfg, nil, signer)
+	keyring.MockInit()
+	c.Password = "default-test"
+	m, err := config.NewSSHConfigManager()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveLogin(c.ID, "reader", "reader-test"); err != nil {
+		t.Fatal(err)
+	}
+	selected, err := m.ConnectAs(c.ID, "reader", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := transport.NewSFTPClient(selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if _, err := client.GetWorkingDir(); err != nil {
+		t.Fatal(err)
 	}
 }

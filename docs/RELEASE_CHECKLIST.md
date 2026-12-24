@@ -12,6 +12,8 @@ records the baseline before the workspace redesign.
 - [x] Authenticate to a loopback gateway with a separate password and reach SFTP through
   a destination certificate followed by two keyboard-interactive rounds. Check cancellation,
   background prompt ownership, strict host verification and noninteractive mode.
+- [x] Start a loopback listener with a manual challenge and verify the same unattended
+  route cannot prompt. Open an SFTP connection with a selected alternate password.
 - [x] Exercise alternate SSH and SFTP login selection, per-login keyring separation, stale
   writes and destination changes with disposable profiles and a mock keyring.
 - [x] Simulate Bitwarden browser SSO and account verification with a test CLI. Verify
