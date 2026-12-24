@@ -15,6 +15,12 @@ monitoring into one terminal workspace.
   twice. Remap or disable the alternate prefix in Settings if another tool uses F12.
 - **T** opens the system overview. Lowercase **t** manages one profile's tunnels.
 
+- Listeners outside loopback now need confirmation on each start. SXT skips their
+  auto-start requests. Review the [listener rules](docs/TUNNELS.md#listener-approval-and-conflicts).
+- SXT locks its local vault view after 15 minutes of inactivity by default. Clipboard
+  expiry for copied credentials defaults to 30 seconds. Both preferences are configurable.
+  Existing authenticated sessions and transfers can continue after locking.
+
 ## Highlights
 
 - Organize imported and local profiles with tags, favorites, pins, search and manual ordering.

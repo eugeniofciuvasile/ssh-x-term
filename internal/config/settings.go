@@ -11,23 +11,26 @@ import (
 // Settings holds non-secret preferences only. The snapshot protects changes
 // made by another running SXT instance.
 type Settings struct {
-	Mouse         bool              `json:"mouse"`
-	Popups        string            `json:"notifications"`
-	PopupSeconds  int               `json:"popup_seconds"`
-	Shortcuts     map[string]string `json:"shortcuts,omitempty"`
-	Version       int               `json:"version"`
-	Theme         string            `json:"theme"`
-	Startup       string            `json:"startup"`
-	NewWindow     bool              `json:"new_window"`
-	ReducedMotion bool              `json:"reduced_motion"`
-	Glyphs        string            `json:"glyphs"`
-	path          string
-	snapshot      []byte
+	VaultIdleMinutes  int               `json:"vault_idle_minutes"`
+	CredentialSeconds int               `json:"credential_clipboard_seconds"`
+	Mouse             bool              `json:"mouse"`
+	Popups            string            `json:"notifications"`
+	PopupSeconds      int               `json:"popup_seconds"`
+	Shortcuts         map[string]string `json:"shortcuts,omitempty"`
+	Version           int               `json:"version"`
+	Theme             string            `json:"theme"`
+	Startup           string            `json:"startup"`
+	NewWindow         bool              `json:"new_window"`
+	ReducedMotion     bool              `json:"reduced_motion"`
+	Glyphs            string            `json:"glyphs"`
+	path              string
+	snapshot          []byte
 }
 
 // DefaultSettings returns the initial preferences for a new installation.
 func DefaultSettings() Settings {
 	return Settings{
+		VaultIdleMinutes: 15, CredentialSeconds: 30,
 		Version:      1,
 		Mouse:        true,
 		Popups:       "all",
@@ -65,7 +68,9 @@ func LoadSettings() (Settings, error) {
 }
 
 func (s Settings) valid() bool {
-	return s.PopupSeconds >= 1 && s.PopupSeconds <= 60 &&
+	return s.VaultIdleMinutes >= 0 && s.VaultIdleMinutes <= 1440 &&
+		s.CredentialSeconds >= 0 && s.CredentialSeconds <= 3600 &&
+		s.PopupSeconds >= 1 && s.PopupSeconds <= 60 &&
 		(s.Popups == "all" || s.Popups == "errors" || s.Popups == "history") &&
 		s.Version == 1 && s.Theme != "" &&
 		(s.Startup == "local" || s.Startup == "bitwarden") &&

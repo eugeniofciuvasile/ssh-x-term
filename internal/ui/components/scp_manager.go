@@ -137,6 +137,11 @@ func (s *SCPManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			s.Close()
 			return s, nil
 		}
+		// Transfer leases only need the transport and display identity.
+		c := s.connection
+		s.connection = config.SSHConnection{
+			Name: c.Name, Host: c.Host, Username: c.Username, Port: c.Port,
+		}
 		s.sftpClient = msg.Client
 		s.status = "Connected"
 		s.remotePanel.Path = msg.WorkingDir

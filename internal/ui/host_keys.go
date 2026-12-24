@@ -114,6 +114,8 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
+	case "L":
+		return m, m.lockVault()
 	case "B":
 		m.configureVault(false)
 		return m, nil
@@ -186,7 +188,7 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// Fetch full connection with password
 			fullConn, ok := m.storageBackend.GetConnection(conn.ID)
 			if ok {
-				m.connectionList.ShowPassword(fullConn)
+				m.connectionList.ShowPassword(fullConn, m.writeCredential)
 				return m, nil
 			}
 		}
@@ -256,7 +258,7 @@ func (m *Model) copyCredential() tea.Cmd {
 		return nil
 	}
 	if conn.Password != "" && conn.SudoPassword != "" {
-		m.connectionList.ShowPassword(conn)
+		m.connectionList.ShowPassword(conn, m.writeCredential)
 		return nil
 	}
 	value := conn.Password
@@ -267,10 +269,12 @@ func (m *Model) copyCredential() tea.Cmd {
 		m.problem("Credentials", "No password stored for this connection.")
 		return nil
 	}
-	if err := components.CopyToClipboard(value); err != nil {
+	cmd, err := m.writeCredential(value)
+	if err != nil {
 		m.problem("Clipboard", "Could not copy the selected credential.")
 	} else {
 		m.success("Clipboard", "Credential copied.")
+		return cmd
 	}
 	return nil
 }

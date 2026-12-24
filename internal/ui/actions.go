@@ -88,6 +88,9 @@ func (m *Model) actions() []action {
 			{"T", "System overview · all tunnels"},
 		},
 		all...)
+	if m.inVault() {
+		all = append([]action{{"L", "Lock Bitwarden in SXT"}}, all...)
+	}
 	if c := m.connectionList.HighlightedConnection(); c != nil {
 		host := []action{
 			{"enter", "Connect"},

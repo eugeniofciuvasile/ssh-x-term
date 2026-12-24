@@ -139,6 +139,8 @@ the preview. Press **r** to preview factory defaults.
 | Mouse | Enable pointer tracking or leave selection and scrolling to the terminal |
 | Notifications | All popups, errors only, or history only |
 | Popup duration | 3, 5, 8 or 12 seconds |
+| Vault idle lock | Off, 1, 5, 15, 30 or 60 minutes. Defaults to 15. |
+| Credential clipboard | Off, 15, 30, 60 or 120 seconds. Defaults to 30. |
 
 The dark palettes are Lagoon, Dusk, Ember, Glacier, Matcha, Orchid, Carbon, Cobalt, Cherry,
 Amber, Abyss, Terminal and Tide. The light palettes are Paper, Porcelain, Sand, Mint, Lilac,
@@ -202,9 +204,10 @@ configuration examples.
 | <kbd>*</kbd> / <kbd>f</kbd> | Toggle favorite / pin |
 | <kbd>J</kbd> / <kbd>K</kbd> | Move down / up within a pin group in All |
 | <kbd>r</kbd> | Rename |
-| <kbd>p</kbd> | Open masked credentials. Press v to reveal or hide. |
+| <kbd>p</kbd> | Open masked credentials. Press v to reveal for ten seconds. |
 | <kbd>b</kbd> | Switch between local and Bitwarden |
 | <kbd>B</kbd> | Configure the Bitwarden account and server |
+| <kbd>L</kbd> | [Lock Bitwarden in SXT](docs/CONTROLS.md#vault-idle-lock) |
 | <kbd>,</kbd> | Open Settings and preview defaults |
 | <kbd>Ctrl+T</kbd> | Cycle and save the palette |
 | <kbd>u</kbd> | Connect once as another user on an imported SSH alias |

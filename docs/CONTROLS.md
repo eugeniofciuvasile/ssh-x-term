@@ -26,6 +26,8 @@ locally, leaves mouse selection to the terminal and maps the Files action on Hos
   "mouse": false,
   "notifications": "errors",
   "popup_seconds": 5,
+  "vault_idle_minutes": 15,
+  "credential_clipboard_seconds": 30,
   "shortcuts": {"hosts.files": "z"}
 }
 ```
@@ -63,8 +65,24 @@ and workspace references separate for configured accounts.
 
 Switching away cancels pending requests and releases the active adapter. It does not erase the
 CLI cache, lock the CLI, sign out other applications or close SSH shells, tunnels and transfers.
-In-app sign-in supports a master password and optional code. Organizations requiring SSO or
-other login methods should validate their existing CLI login flow before rollout.
+In-app sign-in supports a master password and an optional six-digit authenticator code.
+SXT sends the code to the CLI prompt on standard input and never retries with a code on
+the command line. For SSO, email codes or other challenges, sign in with the external
+CLI before opening SXT and select **Use existing CLI**.
+
+### Vault idle lock
+
+Press **L** on Bitwarden Hosts or choose **Lock Bitwarden in SXT** from Actions.
+By default the vault also locks after 15 minutes without keyboard input, clicks or scrolling.
+Animations, background output and pointer movement do not reset this timer. Settings →
+**Vault idle lock** offers Off, 1, 5, 15, 30 and 60 minutes.
+
+Locking clears the adapter's session and cached items, dismisses credential prompts and
+returns to local Hosts. Unsaved vault edits are discarded. Submitted writes are allowed
+to finish. A subsequent vault open requires an unlock in this SXT process, even with an
+inherited CLI session. This is a local application lock. It does not erase the CLI cache,
+invalidate sessions in other programs, or replace a workstation screen lock. Existing
+authenticated terminals, active listeners and queued transfers can continue running.
 
 ## Host tags
 
@@ -121,7 +139,18 @@ terminal controls and common labeled secrets are masked. Hostnames, user names a
 still appear. Check the content before sharing it. Clipboard access requires an available
 operating-system provider. SXT gives feedback if the provider fails.
 
-The credentials dialog has a separate **c** copy action. Keep credentials and packet samples out
+The credentials dialog has a separate **c** copy action. Revealed passwords hide after ten
+seconds. Settings → **Credential clipboard** controls expiry of login passwords, sudo
+passwords and key passphrases copied from Hosts or the dialog. The default is 30 seconds.
+Other choices are Off, 15, 60 and 120 seconds. With expiry enabled SXT also attempts to
+clear the current credential on a local vault lock or normal exit.
+
+SXT compares the clipboard with a temporary digest and clears it only when the text still
+matches. Clipboard comparison and clearing are separate OS operations. These checks are
+best effort and cannot erase history tools, remote selections or synchronized copies.
+Ordinary message copies, packet samples and selected terminal text have no expiry timer.
+
+ Keep credentials and packet samples out
 of support messages.
 
 ## Changed host keys

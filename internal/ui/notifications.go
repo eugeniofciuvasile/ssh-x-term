@@ -41,7 +41,8 @@ type expirePopup uint64
 type copyResult struct{ err error }
 
 var sensitiveField = regexp.MustCompile(
-	`(?i)\b(password|passphrase|authorization|bw_session|token|secret|otp|api[_-]?key)` +
+	`(?i)\b((?:sxt_)?(?:bw_)?(?:password|client_?secret|session)|passphrase|authorization|` +
+		`(?:access[_-]?|refresh[_-]?)?token|secret|otp|api[_-]?key)` +
 		`\s*[:=]\s*[^\r\n]*`,
 )
 var privateBlock = regexp.MustCompile(`(?is)-----BEGIN [^-]*PRIVATE KEY-----.*`)

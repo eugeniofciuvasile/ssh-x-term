@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"time"
+
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -10,6 +12,12 @@ import (
 
 // Update handles updates to the UI model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	now := time.Now()
+	// A laptop may wake up with keyboard input already waiting in the queue.
+	if userInput(msg) && m.vaultExpired(now) && (!m.loading || m.vaultPending) {
+		m.lockVault()
+		return m, m.popupTimer()
+	}
 	wasBusy := m.busy()
 	previous := m.alerts.sequence
 	mouse := m.settings.Mouse
@@ -22,6 +30,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		msg = k
 	}
 	model, cmd := m.update(msg)
+	if alarm := m.trackVault(msg, now); alarm != nil {
+		cmd = tea.Batch(cmd, alarm)
+	}
 	if m.connectionList != nil {
 		m.connectionList.SearchKey = m.keyLabel(hostKeys, "/")
 		m.connectionList.TagsKey = m.keyLabel(hostKeys, "#")
@@ -61,6 +72,11 @@ func (m *Model) busy() bool {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case clipboardExpiry:
+		m.expiredClipboard(msg)
+		return m, nil
+	case vaultTimeout:
+		return m, m.onVaultTimeout(msg, time.Now())
 	case dashboardTick:
 		if m.state == StateTunnelOverview && msg.owner == m.dashboard && m.dashboard != nil {
 			return m, m.sampleDashboard(msg.at)

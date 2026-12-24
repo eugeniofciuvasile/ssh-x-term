@@ -38,6 +38,9 @@ func (b *BitwardenManager) LoadOrganizations() error {
 	}
 	b.vaultMutex.Lock()
 	defer b.vaultMutex.Unlock()
+	if err := b.ctx.Err(); err != nil {
+		return err
+	}
 	b.organizations = orgs
 	return nil
 }
@@ -64,6 +67,9 @@ func (b *BitwardenManager) LoadCollectionsByOrganizationID(id string) error {
 	}
 	b.vaultMutex.Lock()
 	defer b.vaultMutex.Unlock()
+	if err := b.ctx.Err(); err != nil {
+		return err
+	}
 	b.collections = collections
 	return nil
 }
@@ -100,6 +106,9 @@ func (b *BitwardenManager) loadItems(flag, id string) error {
 	}
 	b.vaultMutex.Lock()
 	defer b.vaultMutex.Unlock()
+	if err := b.ctx.Err(); err != nil {
+		return err
+	}
 	if scope := b.cfg.scope(); scope != "" {
 		for id, c := range items {
 			c.vaultScope = scope

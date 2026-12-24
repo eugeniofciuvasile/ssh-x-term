@@ -17,19 +17,22 @@ type PasswordEntry struct {
 
 // PasswordModal presents masked credentials until the user explicitly reveals one.
 type PasswordModal struct {
-	reveal   bool
-	entries  []PasswordEntry
-	index    int
-	copied   bool
-	canceled bool
-	width    int
-	height   int
+	write       func(string) (tea.Cmd, error)
+	revealUntil time.Time
+	reveal      bool
+	entries     []PasswordEntry
+	index       int
+	copied      bool
+	canceled    bool
+	width       int
+	height      int
 }
 
 // ClipboardErrorMsg reports an unavailable clipboard without including its contents.
 type ClipboardErrorMsg struct{}
 
 type resetCopiedMsg struct{}
+type hideCredentialMsg time.Time
 
 // NewPasswordModal creates a password modal.
 func NewPasswordModal(password string) *PasswordModal {
@@ -62,6 +65,11 @@ func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.SetSize(msg.Width, msg.Height)
 		return m, nil
 
+	case hideCredentialMsg:
+		if m.revealUntil.Equal(time.Time(msg)) {
+			m.reveal = false
+		}
+		return m, nil
 	case resetCopiedMsg:
 		m.copied = false
 		return m, nil
@@ -70,6 +78,14 @@ func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch msg.String() {
 		case "v":
 			m.reveal = !m.reveal
+			if m.reveal {
+				const duration = 10 * time.Second
+				until := time.Now().Add(duration)
+				m.revealUntil = until
+				return m, tea.Tick(duration, func(time.Time) tea.Msg {
+					return hideCredentialMsg(until)
+				})
+			}
 		case "up", "k":
 			m.reveal = false
 			if m.index > 0 {
@@ -84,15 +100,18 @@ func (m *PasswordModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "c", "C":
 			if len(m.entries) > 0 && m.entries[m.index].Password != "" {
-				err := CopyToClipboard(m.entries[m.index].Password)
+				if m.write == nil {
+					return m, nil
+				}
+				expiry, err := m.write(m.entries[m.index].Password)
 				if err != nil {
 					return m, func() tea.Msg { return ClipboardErrorMsg{} }
 				}
 				m.copied = true
-				return m, tea.Tick(
+				return m, tea.Batch(expiry, tea.Tick(
 					2*time.Second,
 					func(time.Time) tea.Msg { return resetCopiedMsg{} },
-				)
+				))
 			}
 		case "esc", "enter", "q":
 			m.canceled = true

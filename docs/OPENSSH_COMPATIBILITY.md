@@ -98,9 +98,10 @@ OpenSSH parity remain future work.
   for [SXT profiles](CONTROLS.md#bitwarden-accounts). Pinning and reordering do not edit shared
   login items. Master passwords and session keys are passed via child-process environment
   variables using the [Bitwarden CLI](https://bitwarden.com/help/cli/) and its
-  [login options](https://github.com/bitwarden/clients/blob/main/apps/cli/src/program.ts). An
-  optional login OTP still uses the CLI code argument. Vault contents remain in process memory
-  while loaded.
+  [login options](https://github.com/bitwarden/clients/blob/main/apps/cli/src/program.ts). The optional
+  six-digit authenticator code is passed through the CLI prompt using standard input.
+  [Local vault locking](CONTROLS.md#vault-idle-lock) releases the adapter and cached items.
+  Account selection and CLI-managed vault data persist independently.
 - Writes use a private temporary file, an exclusive lock file and replacement after flushing.
   Reload if another instance changed the snapshot. An interrupted writer may leave a `.lock`
   file. Check for active writers before removing a stale lock. File replacement and OS keyring

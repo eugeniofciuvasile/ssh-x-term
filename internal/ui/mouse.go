@@ -157,6 +157,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			return nil
 		}
 		if m.keyScope() == hostKeys {
+			if m.inVault() && contains(m.keyLabel(hostKeys, "L")+" Lock") {
+				return m.dispatch("L")
+			}
 			if contains(m.keyLabel(hostKeys, "B") + " Setup") {
 				return m.dispatch("B")
 			}

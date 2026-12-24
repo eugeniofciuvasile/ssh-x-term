@@ -273,7 +273,10 @@ func (cl *ConnectionList) IsShowingRenameModal() bool {
 }
 
 // ShowPassword opens the masked credential picker for a fully resolved profile.
-func (cl *ConnectionList) ShowPassword(conn config.SSHConnection) {
+func (cl *ConnectionList) ShowPassword(
+	conn config.SSHConnection,
+	write func(string) (tea.Cmd, error),
+) {
 	entries := []PasswordEntry{}
 	if conn.Password != "" {
 		label := "Password"
@@ -295,6 +298,7 @@ func (cl *ConnectionList) ShowPassword(conn config.SSHConnection) {
 		cl.passwordModal = NewMultiPasswordModal(entries)
 	}
 
+	cl.passwordModal.write = write
 	cl.passwordModal.SetSize(cl.width, cl.height)
 	cl.showPasswordModal = true
 }

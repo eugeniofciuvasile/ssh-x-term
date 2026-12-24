@@ -39,6 +39,7 @@ var bindings = []binding{
 	{hostKeys, "hosts.pin", "f", "Toggle pin"},
 	{hostKeys, "hosts.up", "K", "Move up"},
 	{hostKeys, "hosts.down", "J", "Move down"},
+	{hostKeys, "hosts.lock", "L", "Lock Bitwarden in SXT"},
 	{hostKeys, "hosts.bitwarden", "B", "Reconfigure Bitwarden"},
 	{hostKeys, "hosts.source", "b", "Switch storage"},
 	{hostKeys, "hosts.theme", "ctrl+t", "Cycle palette"},

@@ -44,43 +44,46 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
-	lifetime          context.Context
-	shutdown          context.CancelFunc
-	listenerPrompt    *listenerPrompt
-	dashboard         *components.TunnelOverview
-	vaultProfile      *config.BitwardenProfile
-	connectAfterSetup bool
-	tags              *config.HostTags
-	tagMenu           *tagMenu
-	vaultPending      bool
-	settings          config.Settings
-	current           config.Settings
-	preferences       *settingsMenu
-	trustEditor       *profileTrust
-	alerts            notifications
-	pointer           pointerState
-	startupVault      bool
-	state             AppState
-	aliasUser         *textinput.Model
-	pendingAlias      string
-	localList         *components.ConnectionList
-	palette           *actionMenu
-	storageBackend    config.Storage
-	sshConfigManager  *config.SSHConfigManager
-	width             int
-	height            int
-	connectionList    *components.ConnectionList
-	connectionForm    *components.ConnectionForm
-	desk              sessions
-	layouts           *layoutMenu
-	queue             transferQueue
-	confirmQuit       bool
-	scpManager        *components.SCPManager
-	tunnelManager     *components.TunnelManager
-	tunnelForm        *components.TunnelForm
-	tunnelGraph       *components.TunnelGraphView
-	currentTunnelConn *config.SSHConnection
-	bitwardenForm     *components.BitwardenConfigForm
+	credentialClipboard *credentialClipboard
+	vaultClock          *vaultClock
+	requireVaultUnlock  bool
+	lifetime            context.Context
+	shutdown            context.CancelFunc
+	listenerPrompt      *listenerPrompt
+	dashboard           *components.TunnelOverview
+	vaultProfile        *config.BitwardenProfile
+	connectAfterSetup   bool
+	tags                *config.HostTags
+	tagMenu             *tagMenu
+	vaultPending        bool
+	settings            config.Settings
+	current             config.Settings
+	preferences         *settingsMenu
+	trustEditor         *profileTrust
+	alerts              notifications
+	pointer             pointerState
+	startupVault        bool
+	state               AppState
+	aliasUser           *textinput.Model
+	pendingAlias        string
+	localList           *components.ConnectionList
+	palette             *actionMenu
+	storageBackend      config.Storage
+	sshConfigManager    *config.SSHConfigManager
+	width               int
+	height              int
+	connectionList      *components.ConnectionList
+	connectionForm      *components.ConnectionForm
+	desk                sessions
+	layouts             *layoutMenu
+	queue               transferQueue
+	confirmQuit         bool
+	scpManager          *components.SCPManager
+	tunnelManager       *components.TunnelManager
+	tunnelForm          *components.TunnelForm
+	tunnelGraph         *components.TunnelGraphView
+	currentTunnelConn   *config.SSHConnection
+	bitwardenForm       *components.BitwardenConfigForm
 
 	bitwardenLoginForm        *components.BitwardenLoginForm
 	bitwardenManager          *config.BitwardenManager
@@ -100,15 +103,16 @@ func NewModel() *Model {
 	s.Spinner = spinner.Dot
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Model{
-		lifetime:       ctx,
-		shutdown:       cancel,
-		settings:       config.DefaultSettings(),
-		current:        config.DefaultSettings(),
-		state:          StateConnectionList,
-		connectionList: components.NewConnectionList(nil),
-		width:          defaultWidth,
-		height:         defaultHeight,
-		spinner:        s,
+		credentialClipboard: newCredentialClipboard(),
+		lifetime:            ctx,
+		shutdown:            cancel,
+		settings:            config.DefaultSettings(),
+		current:             config.DefaultSettings(),
+		state:               StateConnectionList,
+		connectionList:      components.NewConnectionList(nil),
+		width:               defaultWidth,
+		height:              defaultHeight,
+		spinner:             s,
 	}
 }
 
@@ -156,6 +160,9 @@ func (m *Model) openVault() tea.Cmd {
 		m.problem("Bitwarden", "Could not open the vault.")
 		return nil
 	}
+	if m.requireVaultUnlock {
+		bw.RequireUnlock()
+	}
 	m.localList = m.connectionList
 	m.bitwardenManager = bw
 	m.loading = true
@@ -163,6 +170,7 @@ func (m *Model) openVault() tea.Cmd {
 }
 
 func (m *Model) returnLocal() {
+	m.vaultClock = nil
 	m.state = StateConnectionList
 	m.storageBackend = m.sshConfigManager
 	if m.localList != nil {

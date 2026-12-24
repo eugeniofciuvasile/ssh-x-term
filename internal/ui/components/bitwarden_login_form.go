@@ -1,6 +1,8 @@
 package components
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -70,8 +72,8 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				f.otpInput = textinput.New()
 				f.otpInput.EchoMode = textinput.EchoPassword
-				f.otpInput.Placeholder = "Leave blank if disabled"
-				f.otpInput.CharLimit = 6 // Standard OTP length usually
+				f.otpInput.Placeholder = "Six digits or blank if disabled"
+				f.otpInput.CharLimit = 7
 				f.otpInput.Focus()
 				f.otpInput.Width = 40
 				f.otpInput.PromptStyle = focusedStyle
@@ -79,6 +81,11 @@ func (f *BitwardenLoginForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 				return f, nil
 			case 1:
+				code := f.otpInput.Value()
+				if code != "" && (len(code) != 6 || strings.Trim(code, "0123456789") != "") {
+					f.errorMsg = "Enter a six-digit authenticator code."
+					return f, nil
+				}
 				f.submitted = true
 				return f, nil
 			}
@@ -102,7 +109,7 @@ func (f *BitwardenLoginForm) View() string {
 			f.width,
 			f.height,
 			f.Account,
-			"Bitwarden   /   Two-factor login",
+			"Bitwarden   /   Authenticator code",
 			"Code",
 			f.otpInput,
 			f.errorMsg,

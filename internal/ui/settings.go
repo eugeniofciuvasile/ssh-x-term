@@ -35,7 +35,7 @@ func (m *Model) openSettings() {
 func (m *Model) capturing() bool { return m.preferences != nil && m.preferences.capture }
 
 const vaultOption = 8
-const optionCount = vaultOption + 1
+const optionCount = vaultOption + 3
 
 func appearance(settings config.Settings) config.Settings {
 	if v := os.Getenv("SXT_THEME"); v != "" {
@@ -174,6 +174,12 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 			choices := []int{3, 5, 8, 12}
 			i := slices.Index(choices, s.PopupSeconds)
 			s.PopupSeconds = choices[(i+delta+len(choices))%len(choices)]
+		case 9:
+			choices := []int{0, 1, 5, 15, 30, 60}
+			s.VaultIdleMinutes = cycleDuration(s.VaultIdleMinutes, delta, choices)
+		case 10:
+			choices := []int{0, 15, 30, 60, 120}
+			s.CredentialSeconds = cycleDuration(s.CredentialSeconds, delta, choices)
 		}
 		m.preview(*s)
 	case "r":
@@ -250,6 +256,14 @@ func (m *Model) settingsView() string {
 		{
 			"Bitwarden account", "Manage",
 			"Enter changes account or restores the existing CLI. This saves separately.",
+		},
+		{
+			"Vault idle lock", durationSetting(s.VaultIdleMinutes, "min"),
+			"Lock Bitwarden in SXT after inactivity. Live SSH sessions stay connected.",
+		},
+		{
+			"Credential clipboard", durationSetting(s.CredentialSeconds, "sec"),
+			"Clear copied passwords if the clipboard is unchanged. History tools may keep copies.",
 		},
 	}
 	rows := []string{menu.tabs(), ""}
@@ -395,4 +409,19 @@ func wrapText(s string, w int) []string {
 		}
 	}
 	return lines
+}
+
+func cycleDuration(value, delta int, choices []int) int {
+	i := slices.Index(choices, value)
+	if i < 0 {
+		i = 0
+	}
+	return choices[(i+delta+len(choices))%len(choices)]
+}
+
+func durationSetting(n int, unit string) string {
+	if n == 0 {
+		return "Off"
+	}
+	return fmt.Sprintf("%d %s", n, unit)
 }

@@ -310,4 +310,5 @@ func (m *Model) Close() {
 		m.scpManager.Close()
 	}
 	m.desk.close()
+	_ = m.credentialClipboard.clear(0)
 }

@@ -53,6 +53,9 @@ func (m *Model) header() string {
 			left += theme.Muted("  ·  New window")
 		}
 		right = theme.Accent(",") + " Settings   " + right
+		if m.inVault() {
+			right = theme.Accent(m.keyLabel(hostKeys, "L")) + " Lock   " + right
+		}
 		if m.width >= 88 {
 			right = theme.Accent(m.keyLabel(hostKeys, "B")) + " Setup   " + right
 		}
