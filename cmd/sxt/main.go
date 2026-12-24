@@ -306,6 +306,9 @@ func runAlias(alias, user, file string, inspect bool) error {
 		for _, key := range o.IdentityFiles {
 			fmt.Println("identityfile", key)
 		}
+		for _, cert := range o.CertificateFiles {
+			fmt.Println("certificatefile", cert)
+		}
 		fmt.Printf("identitiesonly %t\npubkeyauthentication %t\npasswordauthentication %t\nbatchmode %t\n", o.IdentitiesOnly, o.PublicKeyAuth, o.PasswordAuth, o.BatchMode)
 		if len(o.Preferred) > 0 {
 			fmt.Println("preferredauthentications", strings.Join(o.Preferred, ","))

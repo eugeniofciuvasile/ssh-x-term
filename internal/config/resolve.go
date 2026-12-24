@@ -12,7 +12,7 @@ import (
 // SSHOptions is an immutable snapshot of the native settings for one endpoint.
 // It is resolved again for a different login and never written to profiles.json.
 type SSHOptions struct {
-	IdentityFiles                                            []string
+	IdentityFiles, CertificateFiles                          []string
 	IdentitiesOnly, BatchMode                                bool
 	IdentityAgent                                            string
 	PublicKeyAuth, PasswordAuth                              bool
@@ -106,7 +106,7 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 			o.PasswordAuth = false
 		}
 	}
-	keyHint := s.seen["identityfile"] || s.seen["pubkeyauthentication"] || s.seen["identitiesonly"] || s.seen["preferredauthentications"]
+	keyHint := s.seen["identityfile"] || s.seen["certificatefile"] || s.seen["pubkeyauthentication"] || s.seen["identitiesonly"] || s.seen["preferredauthentications"]
 	c.UsePassword = o.PasswordAuth && (!o.PublicKeyAuth || !keyHint)
 	if !o.PasswordAuth && !o.PublicKeyAuth {
 		o.Blocked = append(o.Blocked, "no authentication methods enabled")
@@ -114,6 +114,9 @@ func (r *sshRules) resolve(alias, username string, port int, stack []string) SSH
 	expand := strings.NewReplacer("%%", "%", "%h", c.Host, "%n", alias, "%p", strconv.Itoa(c.Port), "%r", c.Username, "%u", r.localUser)
 	for i, v := range o.IdentityFiles {
 		o.IdentityFiles[i] = expand.Replace(v)
+	}
+	for i, v := range o.CertificateFiles {
+		o.CertificateFiles[i] = expand.Replace(v)
 	}
 	for i, v := range o.KnownHosts {
 		o.KnownHosts[i] = expand.Replace(v)
@@ -254,7 +257,7 @@ func (s *resolution) set(d directive) {
 		return
 	}
 	v := d.args[0]
-	repeat := k == "identityfile" || strings.HasSuffix(k, "forward")
+	repeat := k == "identityfile" || k == "certificatefile" || strings.HasSuffix(k, "forward")
 	if s.seen[k] && !repeat {
 		return
 	}
@@ -291,6 +294,12 @@ func (s *resolution) set(d directive) {
 	case "identityfile":
 		if !slices.Contains(o.IdentityFiles, v) {
 			o.IdentityFiles = append(o.IdentityFiles, v)
+		}
+	case "certificatefile":
+		if len(d.args) != 1 || v == "" || strings.Contains(v, "${") {
+			invalid()
+		} else if !slices.Contains(o.CertificateFiles, v) {
+			o.CertificateFiles = append(o.CertificateFiles, v)
 		}
 	case "identityagent":
 		o.IdentityAgent = v

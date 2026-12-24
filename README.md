@@ -274,7 +274,7 @@ The moving tracer illustrates the route, including while a tunnel is stopped. Th
 | Local | Read-only SSH imports and SXT-owned profiles, with local secrets in the system keyring |
 | Bitwarden | Secrets stored securely in Bitwarden vault via `bw` CLI |
 
-SXT reads existing `#sxt:` metadata. New profiles and overrides are stored in `~/.config/ssh-x-term/profiles.json`. Pinning, ordering, renaming or hiding imports leaves your SSH files untouched. Native sessions verify host keys against `~/.ssh/known_hosts` by default. A profile can require an independently verified fingerprint instead. SXT verifies each jump host and the destination separately.
+SXT reads existing `#sxt:` metadata. New profiles and overrides are stored in `~/.config/ssh-x-term/profiles.json`. Pinning, ordering, renaming or hiding imports leaves your SSH files untouched. Native sessions verify host keys against `~/.ssh/known_hosts` by default. A profile can require an independently verified fingerprint instead. SXT verifies each jump host and the destination separately. Native authentication supports OpenSSH user certificates paired with file or agent identities. See [certificate behavior](docs/OPENSSH_COMPATIBILITY.md#native-support-in-this-review-build).
 
 Bitwarden requires the optional `bw` client. Press **B** on Hosts or open **Settings → Bitwarden account** to [change the server or email](docs/CONTROLS.md#bitwarden-accounts). Press **b** to connect and **o** in Organizations for your personal vault. **Ctrl+R** reopens setup from a sign-in or unlock prompt. The system keyring stores local credentials. Bitwarden login items use SSH URIs and SXT-managed fields.
 

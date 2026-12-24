@@ -125,13 +125,26 @@ func authMethods(c config.SSHConnection, o *config.SSHOptions) ([]ssh.AuthMethod
 				}
 			}
 		}
+		// Explicit certificates can select their own matching agent key even
+		// with IdentitiesOnly. Do not offer unrelated agent keys in that mode.
+		var certificates []ssh.Signer
+		if len(c.PrivateKey) == 0 {
+			var certErr error
+			certificates, certErr = certificateSigners(o.CertificateFiles, files, signers, available)
+			if certErr != nil {
+				if needsKey != nil {
+					return nil, needsKey
+				}
+				return nil, certErr
+			}
+		}
 		if !o.IdentitiesOnly {
 			signers = append(signers, available...)
 		}
-		if len(signers) == 0 && needsKey != nil {
+		if len(certificates) == 0 && len(signers) == 0 && needsKey != nil {
 			return nil, needsKey
 		}
-		return signers, nil
+		return append(certificates, signers...), nil
 	})
 	password := ssh.PasswordCallback(func() (string, error) {
 		if needsKey != nil {

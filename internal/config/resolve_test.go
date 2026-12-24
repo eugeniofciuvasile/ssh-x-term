@@ -135,3 +135,18 @@ Host one two
 		t.Fatal("favorite lost", err)
 	}
 }
+
+func TestCertificateFiles(t *testing.T) {
+	m := nativeFixture(t, `Host app
+  HostName app.example.invalid
+  IdentityFile ~/.ssh/%r
+  CertificateFile "~/.ssh/%r key-cert.pub"
+  CertificateFile ~/.ssh/%n-%p-cert.pub
+Host *
+  CertificateFile ~/.ssh/%n-%p-cert.pub
+`)
+	c, err := m.Resolve("app", "ops")
+	if err != nil || len(c.Options.Blocked) != 0 || !slices.Equal(c.Options.CertificateFiles, []string{"~/.ssh/ops key-cert.pub", "~/.ssh/app-22-cert.pub"}) {
+		t.Fatalf("resolution failed: %v %+v", err, c.Options)
+	}
+}

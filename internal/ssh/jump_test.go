@@ -46,6 +46,11 @@ func TestNativeSFTPViaJump(t *testing.T) {
 	gateway, _ := key()
 	endpoint, _ := key()
 	login, priv := key()
+	ca, _ := key()
+	cert := &ssh.Certificate{Key: login.PublicKey(), CertType: ssh.UserCert, ValidPrincipals: []string{"ops"}, ValidBefore: ssh.CertTimeInfinity}
+	if err := cert.SignCert(rand.Reader, ca); err != nil {
+		t.Fatal(err)
+	}
 	block, err := ssh.MarshalPrivateKey(priv, "fixture")
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +61,7 @@ func TestNativeSFTPViaJump(t *testing.T) {
 		}
 	}
 	write("second", pem.EncodeToMemory(block))
+	write("ops-cert.pub", ssh.MarshalAuthorizedKey(cert))
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +73,7 @@ func TestNativeSFTPViaJump(t *testing.T) {
   HostName app.invalid
   HostKeyAlias app-trust
   User ops
+  CertificateFile ~/.ssh/%%r-cert.pub
   ProxyJump relay
 Host relay
   HostName 127.0.0.1
@@ -87,6 +94,10 @@ Host *
 			}
 			return nil, nil
 		}}
+		if user == "ops" {
+			checker := &ssh.CertChecker{IsUserAuthority: func(k ssh.PublicKey) bool { return bytes.Equal(k.Marshal(), ca.PublicKey().Marshal()) }}
+			cfg.PublicKeyCallback = checker.Authenticate
+		}
 		cfg.AddHostKey(signer)
 		_, channels, requests, err := ssh.NewServerConn(conn, cfg)
 		if err != nil {

@@ -31,7 +31,7 @@ The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibil
 | Discovery | Literal aliases, multiple names per Host, repeated blocks, case-insensitive keywords, single and double quoted fields, optional equals signs and static Include patterns with bounded recursion. Relative includes use the root config directory. |
 | Matching | Ordered first-value resolution, Host wildcards and negation, Match all, host, originalhost, user and localuser. Static includes are evaluated in their containing scope. |
 | Destination | HostName with %h, User, Port, AddressFamily and ConnectTimeout in seconds. Identity paths support ~/ and common tokens including %h, %n, %r, %p and %u. |
-| Credentials | Multiple IdentityFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication and the publickey and password entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
+| Credentials | Multiple IdentityFile and CertificateFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication and the publickey and password entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
 | Routing | Native ProxyJump with a comma-separated chain and optional user and port per hop. Jump aliases resolve independently. Cycles, ambiguous nested routes and excessive depth are blocked. Jump hosts currently need noninteractive credentials. |
 | Trust | UserKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
 | Connection health | ServerAliveInterval and ServerAliveCountMax govern periodic SSH keepalive requests and the outstanding reply timeout. |
@@ -39,7 +39,9 @@ The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibil
 
 When preferring a saved algorithm, SXT uses the host key list from Go’s `ssh.SupportedAlgorithms()`. Servers limited to legacy SHA-1 RSA signatures or DSA may fail negotiation. Go FIPS mode retains its own negotiation defaults.
 
-**Limits.** Unsupported routes and unrecognized directives block affected connections. SXT never runs configuration-supplied shell commands. ProxyCommand, Match exec, dynamic includes, custom algorithm policies and certificate directives are examples of unsupported settings. Some options including ControlMaster, agent forwarding, X11 forwarding, environment forwarding and compression are reported as ignored by `-G`. Keyboard-interactive challenges, FIDO and full OpenSSH parity remain future work.
+**User certificates.** Set `CertificateFile` to an OpenSSH user certificate and provide its matching signer through `IdentityFile` or the SSH agent. SXT expands the same configured tokens as identity paths and tries matching certificates first. Without an explicit certificate list it checks the `-cert.pub` companion of each file identity. `CertificateFile none` disables companion discovery. The SSH server validates the certificate authority and principals. Local checks reject an expired, premature or wrong-type certificate. With explicit paths, at least one must match a signer unless the only setting is `none`. Normal configured login methods can still be tried by the SSH library. Use server policy to require certificates. Inspect explicit paths offline with `sxt -G alias`.
+
+**Limits.** Unsupported routes and unrecognized directives block affected connections. SXT never runs configuration-supplied shell commands. ProxyCommand, Match exec, dynamic includes, custom algorithm policies and CA signature algorithm restrictions are examples of unsupported settings. Some options including ControlMaster, agent forwarding, X11 forwarding, environment forwarding and compression are reported as ignored by `-G`. Keyboard-interactive challenges, FIDO and full OpenSSH parity remain future work.
 
 ## Data ownership and rollback
 
@@ -56,5 +58,5 @@ When preferring a saved algorithm, SXT uses the host key list from Go’s `ssh.S
 ## Further work
 
 1. Add source file and line provenance, broader Match and token coverage, and more cross-platform compatibility fixtures.
-2. Add explicit first-use trust review, interactive authentication for jumps, certificates, multiple saved login identities and scoped policy controls.
+2. Add explicit first-use trust review, interactive authentication for jumps, multiple saved login identities and scoped policy controls.
 3. Extend the native tabs, two-pane splits, stored workspace layouts and background SFTP queue with verified transport sharing and durable transfer checkpoints across restarts. See the [v3 design plan](V3_DESIGN.md) and [workspace roadmap](UX_ROADMAP.md).
