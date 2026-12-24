@@ -1,18 +1,10 @@
-VERIFICATION
-Verification is intended to assist the Chocolatey moderators and community
-in verifying that this package's contents are trustworthy.
+SSH-X-Term downloads the Windows x64 executable from the tagged GitHub release.
+The installer checks its SHA256 digest before Chocolatey creates the sxt shim.
 
-The binary included in this package is downloaded directly from the official GitHub releases:
-https://github.com/eugeniofciuvasile/ssh-x-term/releases
+1. Read the version in chocolateyinstall.ps1.
+2. Open the matching tag at https://github.com/eugeniofciuvasile/ssh-x-term/releases.
+3. Download ssh-x-term-windows-amd64.exe and SHA256SUMS for that tag.
+4. Run Get-FileHash -Algorithm SHA256 .\ssh-x-term-windows-amd64.exe.
+5. Compare the hash to both the manifest entry and checksum64 in the installer.
 
-The checksum of the binary is verified during installation using SHA256.
-
-You can verify the binary yourself by:
-1. Downloading it from: https://github.com/eugeniofciuvasile/ssh-x-term/releases/latest
-2. Computing the SHA256 hash
-3. Comparing with the checksum in chocolateyinstall.ps1
-
-This is an open-source project and the source code is available at:
-https://github.com/eugeniofciuvasile/ssh-x-term
-
-The binary is built using GitHub Actions with a transparent build process.
+The repository's PUBLISHING.md describes how to verify GitHub build attestations.

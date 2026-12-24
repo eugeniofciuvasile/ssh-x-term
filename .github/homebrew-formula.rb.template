@@ -1,25 +1,26 @@
 class SshXTerm < Formula
-  desc "TUI to handle multiple SSH connections simultaneously"
+  desc "Manage SSH sessions, SFTP transfers and tunnels in the terminal"
   homepage "https://github.com/eugeniofciuvasile/ssh-x-term"
   version "VERSION_PLACEHOLDER"
   license "MIT"
 
+  base = "https://github.com/eugeniofciuvasile/ssh-x-term/releases/download"
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/TAG_PLACEHOLDER/ssh-x-term-darwin-arm64"
+      url "#{base}/TAG_PLACEHOLDER/ssh-x-term-darwin-arm64"
       sha256 "DARWIN_ARM64_SHA"
     else
-      url "https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/TAG_PLACEHOLDER/ssh-x-term-darwin-amd64"
+      url "#{base}/TAG_PLACEHOLDER/ssh-x-term-darwin-amd64"
       sha256 "DARWIN_AMD64_SHA"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/TAG_PLACEHOLDER/ssh-x-term-linux-arm64"
+      url "#{base}/TAG_PLACEHOLDER/ssh-x-term-linux-arm64"
       sha256 "LINUX_ARM64_SHA"
     else
-      url "https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/TAG_PLACEHOLDER/ssh-x-term-linux-amd64"
+      url "#{base}/TAG_PLACEHOLDER/ssh-x-term-linux-amd64"
       sha256 "LINUX_AMD64_SHA"
     end
   end
@@ -29,6 +30,6 @@ class SshXTerm < Formula
   end
 
   test do
-    system "#{bin}/sxt", "--version"
+    assert_match "ssh-x-term version v#{version}", shell_output("#{bin}/sxt --version")
   end
 end

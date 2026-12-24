@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build the same asset set locally and in CI. Never reuse an output directory.
 set -euo pipefail
-version=${1:?Usage: build-release.sh vX.Y.Z OUTPUT_DIRECTORY}
+version=${1:?Usage: build-release.sh v3.X.Y OUTPUT_DIRECTORY}
 out=${2:?Choose a new output directory}
-if [[ ! $version =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-    echo "Expected vX.Y.Z" >&2
+if [[ ! $version =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "Expected v3.X.Y" >&2
     exit 2
 fi
 mkdir -- "$out"

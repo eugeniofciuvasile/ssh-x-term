@@ -1,12 +1,37 @@
 # Package channel setup
 
-The [maintainer checklist](PUBLISHING.md) covers release preparation, validation and recovery. This page lists the integration points for maintainers.
+The [release checklist](PUBLISHING.md) covers preparation and recovery. Each release starts
+with a manual dispatch from main. A normal push runs tests only.
 
-| Channel | Configuration and files |
-| --- | --- |
-| GitHub Releases | The [release job](.github/workflows/go.yml) needs contents, Actions, OIDC, attestation and artifact metadata permissions to attest the build, create a tag, publish and dispatch downstream jobs. Check branch and tag protection rules. |
-| npm | The publish job checks out the tag, verifies the attested checksum manifest, sets the package version in that checkout and packs it with Node.js 24. It requests an OIDC identity token. Configure trusted publishing for the repository workflow. The [installer](install.js) verifies the download against the packaged checksum before replacing the binary under `~/.ssh-x-term`. The [launcher](index.js) invokes the executable. |
-| Homebrew | [homebrew.yml](.github/workflows/homebrew.yml) uses `HOMEBREW_TAP_TOKEN` to update the separate homebrew-tap repository. It renders [the template](.github/homebrew-formula.rb.template) with release versions and checksums. |
-| Chocolatey | [chocolatey.yml](.github/workflows/chocolatey.yml) uses `CHOCOLATEY_API_KEY` for publication. It updates the [nuspec](chocolatey/ssh-x-term.nuspec) and installer checksum in its checkout before packing. |
+## GitHub Releases
 
-Configure credentials through repository or registry settings. Never commit tokens, include credentials in issue reports or print their contents in diagnostic logs. The Go test jobs need no publishing credentials.
+The [release workflow](.github/workflows/go.yml) needs repository contents, Actions, OIDC,
+attestation and artifact metadata permissions. Confirm branch and tag protection rules
+and that the repository supports artifact attestations. No signing credentials belong in
+source control.
+
+## npm
+
+Configure trusted publishing for this repository and the `go.yml` workflow. Node.js 24
+stages a temporary npm package after verifying the release manifest. The registry README
+uses versioned links to the repository, keeping video and image files out of the tarball.
+The [installer](install.js) checks the selected binary against the embedded manifest before
+replacing the file under `~/.ssh-x-term`. The [launcher](index.js) invokes the executable.
+
+## Homebrew
+
+The [tap workflow](.github/workflows/homebrew.yml) needs `HOMEBREW_TAP_TOKEN` to update
+the external tap. The [formula template](.github/homebrew-formula.rb.template) receives
+checksums from four verified artifacts. Test both architectures on macOS and Linux.
+
+## Chocolatey
+
+The [Windows workflow](.github/workflows/chocolatey.yml) needs `CHOCOLATEY_API_KEY` for
+publication. It stages the [package specification](chocolatey/ssh-x-term.nuspec), checks
+the installer version and fills its SHA256 digest. Test the actual shim on Windows x64
+using the [Chocolatey checklist](chocolatey/README.md).
+
+## Go
+
+The public module proxy discovers the repository's `v3.0.0` tag through the `/v3`
+module path. The path for command installation ends in `/v3/cmd/sxt`.

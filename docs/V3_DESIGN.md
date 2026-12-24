@@ -34,7 +34,8 @@ The parser extracts a subset of directives. The writer opens the original with t
 
 ### Release gate
 
-The [current build workflow](../.github/workflows/go.yml) can push a version and tag on a main-branch push before building binaries. No test step appears in that workflow. Separate pull-request checks from deliberate publishing. Gate tags, binaries and package distribution on the same tested commit. Roll out the compatibility fix independently of the workspace redesign.
+The baseline workflow could create a tag before building binaries on a main-branch push.
+The [v3 release checklist](../PUBLISHING.md) describes the current manual release gate.
 
 | Fixture or operation | Required result |
 | --- | --- |

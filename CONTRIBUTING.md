@@ -1,10 +1,16 @@
 # Contributing to SSH-X-Term
 
-SXT is an interactive Go application. Start with the [user guide](README.md), [package map](IMPLEMENTATION.md) and [event flow](FLOW.md). The [roadmap](docs/UX_ROADMAP.md) records design work and the original baseline. Check the user guide and tests for shipped behavior.
+SXT is an interactive Go application. Start with the [user guide](README.md),
+[package map](IMPLEMENTATION.md) and [event flow](FLOW.md). The [roadmap](docs/UX_ROADMAP.md)
+records design work and the original baseline. Check the user guide and tests for shipped
+behavior.
 
 ## Build and try a change
 
-Use Go 1.25 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH echo service and in-memory SFTP. No production host, Bitwarden account, SSH program, tmux session or system credential store is needed for routine tests. The loopback tests need permission to bind a local socket.
+Use Go 1.25 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH
+echo service and in-memory SFTP. No production host, Bitwarden account, SSH program, tmux
+session or system credential store is needed for routine tests. The loopback tests need
+permission to bind a local socket.
 
 ```sh
 go mod download
@@ -15,9 +21,15 @@ go test -race ./...
 go vet ./...
 go mod verify
 node --test scripts/installer.test.js
+python3 scripts/check-release.py
+python3 scripts/test-go-install.py
+go run github.com/mgechev/revive@v1.15.0 -set_exit_status ./...
 ```
 
-Use Node 24 for installer tests. The [demo recorder](docs/RECORDING.md) can exercise the workspace with isolated services. Use a race-enabled Go toolchain and a C compiler for the race run. For interactive testing, use a temporary home and a disposable test account. Keep personal profiles, keys, vault exports, captured data and binaries out of commits.
+Use Node 24 for installer tests. The [demo recorder](docs/RECORDING.md) can exercise the
+workspace with isolated services. Use a race-enabled Go toolchain and a C compiler for the race
+run. For interactive testing, use a temporary home and a disposable test account. Keep personal
+profiles, keys, vault exports, captured data and binaries out of commits.
 
 ## Find the right module
 
@@ -29,20 +41,43 @@ Use Node 24 for installer tests. The [demo recorder](docs/RECORDING.md) can exer
 | Layout and terminal rendering | [Theme](internal/ui/theme), [components](internal/ui/components) | `go test ./internal/ui/components ./internal/ui/theme` |
 | Tunnel lifecycle and inspection | [Engine](internal/tunnel/engine.go) and [inspection](internal/tunnel/inspection.go) | `go test -race ./internal/tunnel` |
 
-Read package documentation locally with `go doc ./internal/ui`, `go doc -all ./internal/config` or `go doc ./internal/ssh.NewClientContext`.
+Read package documentation locally with `go doc ./internal/ui`, `go doc -all ./internal/config`
+or `go doc ./internal/ssh.NewClientContext`.
+
+## Source conventions
+
+Use four-cell tabs in the editor and format Go with `gofmt`. Keep Go source lines within
+100 columns. Prefer descriptive local variables and small helpers to deeply nested expressions.
+Keep shortcut labels beside their keys and align related values in multiline literals.
+Document exported names and package behavior in GoDoc. See the
+[Go documentation guide](https://go.dev/doc/comment).
 
 ## Review checklist
 
-1. Reproduce the behavior using fictional aliases. Add a regression test covering the failing case and the expected result.
-2. Keep views read-only. Move filesystem, SSH and provider work into commands. Capture the target before launching a worker and handle cancellation, stale replies and resource ownership.
-3. For interactive changes, test keyboard-only operation, mouse disabled, reduced motion, narrow and wide layouts, Unicode labels and cancellation. Keep destructive operations deliberate.
-4. For storage changes, test first run, legacy IDs, unknown data versions and concurrent edits. The original SSH config and includes must stay byte-identical.
-5. Format with `gofmt -w cmd internal pkg tools`. Run `go mod tidy -diff`, `go vet ./...`, `go test ./...` and `go test -race ./...`. Update GoDoc, the controls guide and compatibility notes when relevant.
+1. Reproduce the behavior using fictional aliases. Add a regression test covering the failing
+   case and the expected result.
+2. Keep views read-only. Move filesystem, SSH and provider work into commands. Capture the
+   target before launching a worker and handle cancellation, stale replies and resource
+   ownership.
+3. For interactive changes, test keyboard-only operation, mouse disabled, reduced motion, narrow
+   and wide layouts, Unicode labels and cancellation. Keep destructive operations deliberate.
+4. For storage changes, test first run, legacy IDs, unknown data versions and concurrent edits.
+   The original SSH config and includes must stay byte-identical.
+5. Format with `gofmt -w cmd internal pkg tools`. Run `go mod tidy -diff`, `go vet ./...`,
+   `go test ./...` and `go test -race ./...`. Update GoDoc, the controls guide and compatibility
+   notes when relevant.
 
 ## Submit a pull request
 
-Fork the repository, branch from main and send a focused pull request with motivation, before/after behavior, tests run and any compatibility impact. Include sanitized screenshots for UI changes. Pushing to main can publish a release. See the [maintainer guide](PUBLISHING.md) before touching release workflows.
+Fork the repository, branch from main and send a focused pull request with motivation,
+before/after behavior, tests run and any compatibility impact. Include sanitized screenshots for
+UI changes. Pushes to main run validation. Publication requires an explicit workflow dispatch.
+See the [maintainer guide](PUBLISHING.md) before touching release workflows.
 
-Use [GitHub Issues](https://github.com/eugeniofciuvasile/ssh-x-term/issues) for ordinary bugs and suggestions. Share sensitive reports privately with maintainers. Avoid posting raw logs, terminal recordings, server addresses or clipboard contents. Follow the [Contributor Covenant](https://www.contributor-covenant.org/).
+Use [GitHub Issues](https://github.com/eugeniofciuvasile/ssh-x-term/issues) for ordinary bugs
+and suggestions. Share sensitive reports privately with maintainers. Avoid posting raw logs,
+terminal recordings, server addresses or clipboard contents. Follow the
+[Contributor Covenant](https://www.contributor-covenant.org/).
 
-By contributing you agree that the submission is your own work and does not create liability for maintainers regarding credential or password safety.
+By contributing you agree that the submission is your own work and does not create liability for
+maintainers regarding credential or password safety.

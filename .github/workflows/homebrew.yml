@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag (e.g., v2.0.4)'
+        description: 'Version tag (e.g., v3.0.0)'
         required: true
 
 jobs:
@@ -28,39 +28,19 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           VERSION=${REQUESTED#v}
-          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          [[ $VERSION =~ ^3\.[0-9]+\.[0-9]+$ ]] || exit 2
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Verify the attested assets and compute formula checksums
-        id: checksums
+      - name: Verify the attested assets and render the formula
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           scripts/download-release.sh "$TAG" ssh-x-term-{darwin,linux}-{amd64,arm64}
-          SHA_DARWIN_AMD64=$(sha256sum ssh-x-term-darwin-amd64 | cut -d' ' -f1)
-          SHA_DARWIN_ARM64=$(sha256sum ssh-x-term-darwin-arm64 | cut -d' ' -f1)
-          SHA_LINUX_AMD64=$(sha256sum ssh-x-term-linux-amd64 | cut -d' ' -f1)
-          SHA_LINUX_ARM64=$(sha256sum ssh-x-term-linux-arm64 | cut -d' ' -f1)
-          echo "darwin_amd64=$SHA_DARWIN_AMD64" >> $GITHUB_OUTPUT
-          echo "darwin_arm64=$SHA_DARWIN_ARM64" >> $GITHUB_OUTPUT
-          echo "linux_amd64=$SHA_LINUX_AMD64" >> $GITHUB_OUTPUT
-          echo "linux_arm64=$SHA_LINUX_ARM64" >> $GITHUB_OUTPUT
-
-      - name: Generate formula
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          TAG="${{ steps.version.outputs.tag }}"
-          
-          cat .github/homebrew-formula.rb.template | \
-            sed "s/VERSION_PLACEHOLDER/$VERSION/" | \
-            sed "s/TAG_PLACEHOLDER/$TAG/g" | \
-            sed "s/DARWIN_AMD64_SHA/${{ steps.checksums.outputs.darwin_amd64 }}/" | \
-            sed "s/DARWIN_ARM64_SHA/${{ steps.checksums.outputs.darwin_arm64 }}/" | \
-            sed "s/LINUX_AMD64_SHA/${{ steps.checksums.outputs.linux_amd64 }}/" | \
-            sed "s/LINUX_ARM64_SHA/${{ steps.checksums.outputs.linux_arm64 }}/" \
-            > tap/Formula/ssh-x-term.rb
+          scripts/render-formula.sh "$VERSION" > tap/Formula/ssh-x-term.rb
+          ruby -c tap/Formula/ssh-x-term.rb
 
       - name: Commit and push to tap repository
         working-directory: tap

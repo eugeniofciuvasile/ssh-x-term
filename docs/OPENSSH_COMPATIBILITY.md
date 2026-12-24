@@ -1,17 +1,25 @@
 # Native SSH configuration and upgrade guide
 
-SXT uses one SSH engine, implemented in Go with [x/crypto/ssh](https://pkg.go.dev/golang.org/x/crypto/ssh). Interactive sessions, SFTP and tunnels use this engine. SXT never launches the system SSH or SFTP client. The optional Bitwarden provider still uses `bw`. Opening another tmux window is a separate, optional user action.
+SXT uses one SSH engine, implemented in Go with
+[x/crypto/ssh](https://pkg.go.dev/golang.org/x/crypto/ssh). Interactive sessions, SFTP and
+tunnels use this engine. SXT never launches the system SSH or SFTP client. The optional
+Bitwarden provider still uses `bw`. Opening another tmux window is a separate, optional user
+action.
 
 ## Review without connecting
 
-Run these commands from the repository root with the Linux review build. The [example configuration](review.sshconfig) uses fictional destinations. No network connection, login, keyring lookup or host key enrollment occurs with `-G`.
+Run these commands from the repository root with the Linux review build. The
+[example configuration](review.sshconfig) uses fictional destinations. No network connection,
+login, keyring lookup or host key enrollment occurs with `-G`.
 
 ```sh
 ./sxt-review -F docs/review.sshconfig -G app
 ./sxt-review -F docs/review.sshconfig -G reader@app
 ```
 
-The first command resolves to deploy on port 22. The second selects reader on port 2200 through a Match rule. Both use the edge jump host on port 2222. The identity path changes with the login.
+The first command resolves to deploy on port 22. The second selects reader on port 2200 through
+a Match rule. Both use the edge jump host on port 2222. The identity path changes with the
+login.
 
 | Action | Behavior |
 | --- | --- |
@@ -24,7 +32,10 @@ The first command resolves to deploy on port 22. The second selects reader on po
 
 ## Native support in this review build
 
-The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibility is partial. SXT resolves supported rules from the user's file or the selected alternate file. It does not merge system-wide SSH policy. Native SXT profiles and Bitwarden entries keep their own connection fields.
+The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibility is partial.
+SXT resolves supported rules from the user's file or the selected alternate file. It does not
+merge system-wide SSH policy. Native SXT profiles and Bitwarden entries keep their own
+connection fields.
 
 | Area | Supported behavior |
 | --- | --- |
@@ -37,26 +48,74 @@ The reference is [ssh_config(5)](https://man.openbsd.org/ssh_config). Compatibil
 | Connection health | ServerAliveInterval and ServerAliveCountMax govern periodic SSH keepalive requests and the outstanding reply timeout. |
 | Forwarding | TCP LocalForward, RemoteForward and DynamicForward become entries in the tunnel manager. Start them explicitly. Existing SXT metadata can retain its original auto-start flag. |
 
-When preferring a saved algorithm, SXT uses the host key list from Go’s `ssh.SupportedAlgorithms()`. Servers limited to legacy SHA-1 RSA signatures or DSA may fail negotiation. Go FIPS mode retains its own negotiation defaults.
+When preferring a saved algorithm, SXT uses the host key list from Go’s
+`ssh.SupportedAlgorithms()`. Servers limited to legacy SHA-1 RSA signatures or DSA may fail
+negotiation. Go FIPS mode retains its own negotiation defaults.
 
-**User certificates.** Set `CertificateFile` to an OpenSSH user certificate and provide its matching signer through `IdentityFile` or the SSH agent. SXT expands the same configured tokens as identity paths and tries matching certificates first. Without an explicit certificate list it checks the `-cert.pub` companion of each file identity. `CertificateFile none` disables companion discovery. The SSH server validates the certificate authority and principals. Local checks reject an expired, premature or wrong-type certificate. With explicit paths, at least one must match a signer unless the only setting is `none`. Normal configured login methods can still be tried by the SSH library. Use server policy to require certificates. Inspect explicit paths offline with `sxt -G alias`.
+**User certificates.** Set `CertificateFile` to an OpenSSH user certificate and provide its
+matching signer through `IdentityFile` or the SSH agent. SXT expands the same configured tokens
+as identity paths and tries matching certificates first. Without an explicit certificate list it
+checks the `-cert.pub` companion of each file identity. `CertificateFile none` disables
+companion discovery. The SSH server validates the certificate authority and principals. Local
+checks reject an expired, premature or wrong-type certificate. With explicit paths, at least one
+must match a signer unless the only setting is `none`. Normal configured login methods can still
+be tried by the SSH library. Use server policy to require certificates. Inspect explicit paths
+offline with `sxt -G alias`.
 
-**Limits.** Unsupported routes and unrecognized directives block affected connections. SXT never runs configuration-supplied shell commands. ProxyCommand, Match exec, dynamic includes, custom algorithm policies and CA signature algorithm restrictions are examples of unsupported settings. Some options including ControlMaster, agent forwarding, X11 forwarding, environment forwarding and compression are reported as ignored by `-G`. Keyboard-interactive challenges, FIDO and full OpenSSH parity remain future work.
+**Limits.** Unsupported routes and unrecognized directives block affected connections. SXT never
+runs configuration-supplied shell commands. ProxyCommand, Match exec, dynamic includes, custom
+algorithm policies and CA signature algorithm restrictions are examples of unsupported settings.
+Some options including ControlMaster, agent forwarding, X11 forwarding, environment forwarding
+and compression are reported as ignored by `-G`. Keyboard-interactive challenges, FIDO and full
+OpenSSH parity remain future work.
 
 ## Data ownership and rollback
 
-- [Settings and custom keys](CONTROLS.md) live in `settings.json` and named layouts in `workspaces.json` under `~/.config/ssh-x-term`. Layouts refer to profiles by provider and ID. Neither file stores credentials or shell contents.
-- Bitwarden profile edits merge the current login item before replacement. The adapter checks its revision when present, retains unrelated fields and URIs, and writes configured tunnels to a hidden `sxt_tunnels` custom field. Closing SXT or canceling a vault read does not lock the external CLI session.
+- [Settings and custom keys](CONTROLS.md) live in `settings.json` and named layouts in
+  `workspaces.json` under `~/.config/ssh-x-term`. Layouts refer to profiles by provider and ID.
+  Neither file stores credentials or shell contents.
+- Bitwarden profile edits merge the current login item before replacement. The adapter checks
+  its revision when present, retains unrelated fields and URIs, and writes configured tunnels to
+  a hidden `sxt_tunnels` custom field. Closing SXT or canceling a vault read does not lock the
+  external CLI session.
 
-- SSH configuration files, included files and legacy `~/.config/ssh-x-term/ssh-x-term.json` are read-only sources. SXT leaves prior backups, migration markers and private key files alone. Existing IDs link to system keyring records. For older SXT blocks with a stored ID and a multi-word Host line matching the stored display name, the entire label represents one profile. Ordinary multi-alias Host rules still produce separate rows. Untagged aliases receive deterministic local IDs. Duplicate IDs produce an error to avoid choosing the wrong credential.
-- Local additions and per-ID overrides live in `~/.config/ssh-x-term/profiles.json`. Rename changes the display label. Delete hides an import without touching its credentials. Edit imported endpoints in their original source. Remove an imported ID's `hidden` override with SXT closed to restore visibility.
-- [Host tags](CONTROLS.md#host-tags) live in `~/.config/ssh-x-term/tags-v1.json`. Local and vault profiles use separate ID namespaces. Names with bracketed text remain literal. Grouping by tag never overwrites manual ranks.
-- Personal Bitwarden favorites, pins and ordering live in `~/.config/ssh-x-term/vault-layout-v1.json` for the external CLI and in the account directory for [SXT profiles](CONTROLS.md#bitwarden-accounts). Pinning and reordering do not edit shared login items. Master passwords and session keys are passed via child-process environment variables using the [Bitwarden CLI](https://bitwarden.com/help/cli/) and its [login options](https://github.com/bitwarden/clients/blob/main/apps/cli/src/program.ts). An optional login OTP still uses the CLI code argument. Vault contents remain in process memory while loaded.
-- Writes use a private temporary file, an exclusive lock file and replacement after flushing. Reload if another instance changed the snapshot. An interrupted writer may leave a `.lock` file. Check for active writers before removing a stale lock. File replacement and OS keyring updates cannot form a crash-proof transaction.
-- Before a downgrade, back up both SXT data and all SSH configuration files. Older versions do not read the new profiles file and may migrate the main SSH config on first load. Compare existing `config.backup.*` files manually before restoring any lost directives. Never overwrite newer changes blindly.
+- SSH configuration files, included files and legacy `~/.config/ssh-x-term/ssh-x-term.json` are
+  read-only sources. SXT leaves prior backups, migration markers and private key files alone.
+  Existing IDs link to system keyring records. For older SXT blocks with a stored ID and a
+  multi-word Host line matching the stored display name, the entire label represents one
+  profile. Ordinary multi-alias Host rules still produce separate rows. Untagged aliases receive
+  deterministic local IDs. Duplicate IDs produce an error to avoid choosing the wrong
+  credential.
+- Local additions and per-ID overrides live in `~/.config/ssh-x-term/profiles.json`. Rename
+  changes the display label. Delete hides an import without touching its credentials. Edit
+  imported endpoints in their original source. Remove an imported ID's `hidden` override with
+  SXT closed to restore visibility.
+- [Host tags](CONTROLS.md#host-tags) live in `~/.config/ssh-x-term/tags-v1.json`. Local and
+  vault profiles use separate ID namespaces. Names with bracketed text remain literal. Grouping
+  by tag never overwrites manual ranks.
+- Personal Bitwarden favorites, pins and ordering live in
+  `~/.config/ssh-x-term/vault-layout-v1.json` for the external CLI and in the account directory
+  for [SXT profiles](CONTROLS.md#bitwarden-accounts). Pinning and reordering do not edit shared
+  login items. Master passwords and session keys are passed via child-process environment
+  variables using the [Bitwarden CLI](https://bitwarden.com/help/cli/) and its
+  [login options](https://github.com/bitwarden/clients/blob/main/apps/cli/src/program.ts). An
+  optional login OTP still uses the CLI code argument. Vault contents remain in process memory
+  while loaded.
+- Writes use a private temporary file, an exclusive lock file and replacement after flushing.
+  Reload if another instance changed the snapshot. An interrupted writer may leave a `.lock`
+  file. Check for active writers before removing a stale lock. File replacement and OS keyring
+  updates cannot form a crash-proof transaction.
+- Before a downgrade, back up both SXT data and all SSH configuration files. Older versions do
+  not read the new profiles file and may migrate the main SSH config on first load. Compare
+  existing `config.backup.*` files manually before restoring any lost directives. Never
+  overwrite newer changes blindly.
 
 ## Further work
 
-1. Add source file and line provenance, broader Match and token coverage, and more cross-platform compatibility fixtures.
-2. Add explicit first-use trust review, interactive authentication for jumps, multiple saved login identities and scoped policy controls.
-3. Extend the native tabs, two-pane splits, stored workspace layouts and background SFTP queue with verified transport sharing and durable transfer checkpoints across restarts. See the [v3 design plan](V3_DESIGN.md) and [workspace roadmap](UX_ROADMAP.md).
+1. Add source file and line provenance, broader Match and token coverage, and more
+   cross-platform compatibility fixtures.
+2. Add explicit first-use trust review, interactive authentication for jumps, multiple saved
+   login identities and scoped policy controls.
+3. Extend the native tabs, tiled panes, stored workspace layouts and background SFTP queue with
+   verified transport sharing and durable transfer checkpoints across restarts. See the
+   [v3 design plan](V3_DESIGN.md) and [workspace roadmap](UX_ROADMAP.md).

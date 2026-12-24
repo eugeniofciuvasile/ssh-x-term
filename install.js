@@ -65,7 +65,8 @@ async function install(response, destination, expected) {
 async function main() {
     const name = assetName(process.platform, process.arch);
     const version = require('./package.json').version;
-    const url = new URL('https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/v' + version + '/' + name);
+    const base = 'https://github.com/eugeniofciuvasile/ssh-x-term/releases/download/';
+    const url = new URL('v' + version + '/' + name, base);
     const manifest = await files.readFile(path.join(__dirname, 'SHA256SUMS'), 'utf8');
     const expected = expectedDigest(manifest, name);
     const dir = path.join(os.homedir(), '.ssh-x-term');

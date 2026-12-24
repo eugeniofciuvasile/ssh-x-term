@@ -27,4 +27,7 @@ go.work.sum
 /sxt-review
 /main
 /SHA256SUMS
-/dist/review-v3/
+/dist/
+/release-assets/
+/npm-package/
+/ssh-x-term-*.tgz

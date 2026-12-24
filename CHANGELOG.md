@@ -1,0 +1,36 @@
+# SSH-X-Term 3.0.0
+
+This major release brings host management, tiled SSH sessions, file transfers and tunnel
+monitoring into one terminal workspace.
+
+## Before upgrading
+
+- Back up your SSH config, included files and SXT data. Run `sxt -i` and inspect representative
+  aliases offline with `sxt -G alias`. SXT imports SSH configuration read-only by default.
+- Provision trusted host keys for each SSH endpoint and jump host. A changed key stops the
+  connection until you verify it independently. Do not approve unexpected changes.
+- The Go install path now includes `/v3`. Install the command with
+  `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0`.
+- Press **F12** or **Ctrl+]** before workspace commands. To forward the prefix itself, press it
+  twice. Remap or disable the alternate prefix in Settings if another tool uses F12.
+- **T** opens the system overview. Lowercase **t** manages one profile's tunnels.
+
+## Highlights
+
+- Organize imported and local profiles with tags, favorites, pins, search and manual ordering.
+- Work in tabs with up to nine panes apiece. Move panes with Vim keys and save layouts by
+  profile ID.
+- Use native SSH with jump hosts, OpenSSH user certificates, verified host keys and local keyring
+  support. Configure per-account Bitwarden CLI profiles independently of your default CLI.
+- Browse local and remote files, queue SFTP copies, pause or cancel work and inspect errors.
+- Plan forwarding routes from saved hosts and watch measured traffic in the animated dashboard.
+- Choose a palette, configure keyboard shortcuts and mouse input, and review notifications.
+- Release builds produce a checksum manifest and request GitHub build attestations. Package jobs
+  verify the release manifest before distributing the binaries.
+
+## Compatibility
+
+SXT implements a subset of OpenSSH configuration. System-wide SSH policy is not automatically
+merged. Executable proxy directives, direct hardware-key access and keyboard-interactive challenges
+remain unsupported. Check the compatibility guide before rollout. Saved layouts open fresh SSH
+sessions. Transfer jobs exist only for the lifetime of the running application.

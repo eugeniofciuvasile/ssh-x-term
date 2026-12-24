@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (e.g., 2.0.3)'
+        description: 'Version to publish (e.g., 3.0.0)'
         required: true
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           VERSION=${REQUESTED#v}
-          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          [[ $VERSION =~ ^3\.[0-9]+\.[0-9]+$ ]] || exit 2
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -35,45 +35,28 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: bash scripts/download-release.sh "$TAG" ssh-x-term-windows-amd64.exe
 
-      - name: Compute checksum
-        id: checksum
+      - name: Render and pack the verified Windows release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         shell: pwsh
         run: |
-          $hash = (Get-FileHash -Algorithm SHA256 -Path "ssh-x-term-windows-amd64.exe").Hash
-          echo "checksum=$hash" >> $env:GITHUB_OUTPUT
-
-      - name: Update nuspec and install script
-        shell: bash
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          CHECKSUM="${{ steps.checksum.outputs.checksum }}"
-          
-          # Update version in nuspec
-          sed -i "s/<version>.*<\/version>/<version>$VERSION<\/version>/" chocolatey/ssh-x-term.nuspec
-          
-          # Update version and checksum in install script (note the spacing matches the file)
-          sed -i "s/\$version = '.*'/\$version = '$VERSION'/" chocolatey/tools/chocolateyinstall.ps1
-          sed -i "s/checksum64     = '.*'/checksum64     = '$CHECKSUM'/" chocolatey/tools/chocolateyinstall.ps1
-          
-          # Verify the changes
-          echo "=== Updated chocolateyinstall.ps1 ==="
-          grep -A 2 '\$version' chocolatey/tools/chocolateyinstall.ps1
-          grep 'checksum64' chocolatey/tools/chocolateyinstall.ps1
-
-      - name: Package Chocolatey
-        run: |
-          cd chocolatey
-          choco pack
-        shell: pwsh
+          ./scripts/prepare-chocolatey.ps1 -Version $env:VERSION `
+            -Binary ssh-x-term-windows-amd64.exe -Destination package
+          Set-Location package
+          choco pack ssh-x-term.nuspec
 
       - name: Publish to Chocolatey
-        run: |
-          cd chocolatey
-          choco push ssh-x-term.${{ steps.version.outputs.version }}.nupkg --source https://push.chocolatey.org/ --api-key ${{ secrets.CHOCOLATEY_API_KEY }}
+        working-directory: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
         shell: pwsh
+        run: |
+          choco push "ssh-x-term.$env:VERSION.nupkg" `
+            --source https://push.chocolatey.org/ --api-key $env:API_KEY
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v6
         with:
           name: chocolatey-package
-          path: chocolatey/*.nupkg
+          path: package/*.nupkg

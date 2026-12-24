@@ -34,3 +34,22 @@ test('publish only a verified complete download', async t => {
     assert.equal(await fs.readFile(destination, 'utf8'), 'complete');
     assert.deepEqual(await fs.readdir(dir), ['sxt']);
 });
+
+test('registry README points to tagged assets and documents', async t => {
+    const { execFileSync } = require('node:child_process');
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sxt-package-'));
+    t.after(() => fs.rm(dir, { recursive: true }));
+    const target = path.join(dir, 'package');
+    const manifest = path.join(dir, 'SHA256SUMS');
+    const assets = ['linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64',
+        'windows-amd64.exe'];
+    const entries = assets.map(asset => 'a'.repeat(64) + '  ssh-x-term-' + asset);
+    await fs.writeFile(manifest, entries.join('\n'));
+    const tag = 'v' + require('../package.json').version;
+    const script = path.join(__dirname, 'prepare-npm.js');
+    execFileSync(process.execPath, [script, tag, target, manifest]);
+    const readme = await fs.readFile(path.join(target, 'README.md'), 'utf8');
+    assert.ok(readme.includes('/ssh-x-term/' + tag + '/media/tour.gif'));
+    assert.ok(readme.includes('/ssh-x-term/blob/' + tag + '/docs/CONTROLS.md'));
+    assert.ok(!readme.includes('#readme/'));
+});

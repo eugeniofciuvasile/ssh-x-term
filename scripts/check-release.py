@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Check v3 distribution metadata and the repository's terminal-width budget."""
+
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def verify(requested=None):
+    pkg = json.loads((ROOT / "package.json").read_text())
+    version = pkg["version"]
+    if not re.fullmatch(r"3\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version):
+        raise SystemExit("Expected a stable v3 package version")
+    tag = "v" + version
+    if requested is not None and tag != requested:
+        raise SystemExit(f"Expected {tag}, got {requested!r}")
+    module = (ROOT / "go.mod").read_text().splitlines()[0]
+    spec = ET.parse(ROOT / "chocolatey/ssh-x-term.nuspec")
+    checks = {
+        "go.mod": module == "module github.com/eugeniofciuvasile/ssh-x-term/v3",
+        "cmd/sxt": f'"{tag}-dev"' in (ROOT / "cmd/sxt/main.go").read_text(),
+        "Chocolatey metadata": spec.findtext(".//{*}version") == version,
+        "Chocolatey installer": f"$version = '{version}'"
+        in (ROOT / "chocolatey/tools/chocolateyinstall.ps1").read_text(),
+        "release notes": (ROOT / "CHANGELOG.md").read_text().startswith(f"# SSH-X-Term {version}"),
+        "npm files": "SHA256SUMS" in pkg["files"],
+    }
+    for source, valid in checks.items():
+        if not valid:
+            raise SystemExit(f"{source} is inconsistent with {tag}")
+    print(f"Distribution metadata agrees on {tag}")
+
+
+def check_width():
+    errors = []
+    for folder in ("cmd", "internal", "pkg", "tools"):
+        for path in sorted((ROOT / folder).rglob("*.go")):
+            for n, line in enumerate(path.read_text().splitlines(), 1):
+                if len(line.expandtabs(4)) > 100:
+                    errors.append(f"{path.relative_to(ROOT)}:{n}")
+    if errors:
+        raise SystemExit("Go lines over 100 columns\n" + "\n".join(errors))
+
+
+if __name__ == "__main__":
+    verify(*sys.argv[1:])
+    check_width()

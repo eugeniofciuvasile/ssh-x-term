@@ -1,25 +1,63 @@
 # Maintainer release checklist
 
-The [build workflow](.github/workflows/go.yml) runs checks on pull requests, pushes to main and manual dispatch. A successful push to main or a manual dispatch on main can publish a release. Use a pull request for validation without publishing.
+Pull requests and pushes to main run validation. Publishing requires an explicit **Build**
+workflow dispatch on main with the reviewed tag, such as `v3.0.0`. The tag must match the
+package metadata. Run the [workflow](.github/workflows/go.yml) from the reviewed checkout.
+Do not create a tag before the workflow runs.
 
-## Before publishing
+## Rehearse locally
 
-1. Confirm the intended commit, supported Go version, pending migrations and any changes to keybindings or settings. Review the [compatibility guide](docs/OPENSSH_COMPATIBILITY.md) and [contributor checks](CONTRIBUTING.md).
-2. Review Linux, Windows and macOS results and the Linux race run. Exercise native SSH, the system keyring and Bitwarden using disposable test accounts. Check behavior with a missing CLI, missing trust entry, a busy port and a canceled transfer.
-3. Confirm repository and registry access in [channel setup](README_PUBLISHING.md). Check for an existing tag or registry version before dispatch. Manual versions use `vX.Y.Z`. Automatic runs increment the latest matching patch tag.
-4. Run `scripts/build-release.sh vX.Y.Z /path/to/new-directory` on Linux using the intended patch version. The script refuses to reuse an output directory. Run `node --test scripts/installer.test.js` to check staging and failed downloads.
-5. The release job builds the tested commit, checks the five assets, runs offline CLI smoke checks and requests [GitHub build attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) before pushing its tag. The npm version is applied in the packaging job only. The repository package.json version may therefore differ from the latest published version.
+Use a clean checkout on Linux. Each command that stages files expects a new output directory.
 
-## After publishing
+```sh
+go mod download
+python3 scripts/check-release.py v3.0.0
+python3 scripts/test-go-install.py
+go vet ./...
+go test ./...
+go test -race ./...
+node --test scripts/installer.test.js
+scripts/build-release.sh v3.0.0 dist/release-3.0.0
+dist/release-3.0.0/ssh-x-term-linux-amd64 --version
+dist/release-3.0.0/ssh-x-term-linux-amd64 -F docs/review.sshconfig -G reader@app
+```
 
-- Check that the release contains the five binaries listed in [distribution](DISTRIBUTION.md) and the checksum manifest. Download the manifest and desired assets into a fresh directory. Run `bash /path/to/repo/scripts/verify-release.sh eugeniofciuvasile/ssh-x-term EXPECTED_COMMIT ssh-x-term-linux-amd64` with the full reviewed commit ID. This requires an authenticated GitHub CLI. Releases predating the attestation workflow cannot pass this check.
-- Check the separate Homebrew and Chocolatey jobs and the npm publication job. Downstream dispatch success alone does not establish that a package was published.
-- Install from a clean environment and check `sxt -v`, `sxt -h`, `sxt -i` and offline alias resolution. Confirm the installed version and architecture match the release.
+Review the five checksums. Rehearse the packaging steps in disposable directories.
 
-## Partial releases
+```sh
+node scripts/prepare-npm.js v3.0.0 dist/npm-3.0.0 dist/release-3.0.0/SHA256SUMS
+(cd dist/npm-3.0.0 && npm pack --ignore-scripts)
+scripts/render-formula.sh 3.0.0 dist/release-3.0.0 > dist/ssh-x-term.rb
+ruby -c dist/ssh-x-term.rb
+bash chocolatey/test-package.sh 3.0.0 dist/release-3.0.0/ssh-x-term-windows-amd64.exe
+```
 
-If publication stops after a tag push, inspect the existing tag, commit, assets and registry versions before retrying. Avoid rerunning the automatic version increment merely to recover one failed downstream job. Homebrew and Chocolatey support a manual version input for an existing GitHub release. Resolve npm publication failures against the original tagged source and verified manifest. If a binary needs changing, publish a corrected version and document the reason. Keep previous installers available for rollback and review the SSH migration caveats first.
+Review the [release checklist](docs/RELEASE_CHECKLIST.md), including real
+login flows and recovery from interrupted transfers. Follow the [migration guide](MIGRATION.md)
+with disposable data. Keep private user data out of release artifacts.
 
-## Rollback rehearsal
+## Publish and verify
 
-Keep the previous binary until the new one has been verified and smoke-tested. Build or unpack the candidate into a separate directory. Run its version and offline inspection commands with a disposable HOME. Test the previous binary the same way. To roll back, close the candidate and launch the previously reviewed binary. Keep profile and SSH backups separate from application binaries. Review individual configuration changes before restoring any data. Git branches only capture repository files.
+1. Confirm all [distribution channels](README_PUBLISHING.md) have the required access.
+   Check the version and release notes. Confirm the tag and registry versions are unused.
+2. Dispatch **Build** on main with the exact tag. After tests and cross-builds, the release job
+   requests GitHub attestations, tags the tested SHA and publishes the assets. The release
+   workflow does not modify main or create a separate version bump commit.
+3. Check GitHub attestations against the reviewed commit. Download the matching assets and
+   manifest into a clean directory. See [distribution verification](DISTRIBUTION.md).
+4. Confirm the Homebrew, Chocolatey and npm jobs all completed. Test real clean installs on
+   their target platforms. Verify the Go module version through the public module proxy.
+5. Check `sxt --version`, `sxt --help`, `sxt -i` and offline alias resolution. Confirm the
+   package pages render their documentation and link to the intended release.
+
+## Partial releases and rollback
+
+If publishing stops after a tag push, inspect the existing tag, commit, assets and registry
+versions before retrying. Never move a published tag. The Homebrew and Chocolatey workflows
+accept an existing verified release as input. For npm recovery use the exact tagged checkout
+and its verified manifest. Publish a new version if any binary needs changing.
+
+Keep the previous binary until the candidate is verified. Test both against the same sample
+configuration in a temporary home. Roll back by closing the candidate and launching the last
+reviewed binary. Review changes before restoring configuration data. Repository branches
+capture source files and cannot restore a user's SSH config, keyring or remote writes.

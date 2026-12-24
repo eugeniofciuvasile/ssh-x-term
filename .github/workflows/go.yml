@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       manual_version:
-        description: 'Manual version tag (e.g., v1.2.3); leave blank for auto'
-        required: false
+        description: 'Reviewed release tag matching package.json (e.g., v3.0.0)'
+        type: string
+        required: true
 
 jobs:
   test:
@@ -36,6 +37,31 @@ jobs:
             exit 1
           fi
           go mod tidy -diff
+          go run github.com/mgechev/revive@v1.15.0 -set_exit_status ./...
+          python3 scripts/check-release.py
+      - name: Check CLI entry points
+        shell: bash
+        run: |
+          go run ./cmd/sxt --version
+          go run ./cmd/sxt --help
+          go run ./cmd/sxt -F docs/review.sshconfig -G reader@app
+      - name: Test versioned Go installation from a local module proxy
+        if: runner.os == 'Linux'
+        run: |
+          go mod download
+          python3 scripts/test-go-install.py
+      - name: Validate the Chocolatey package on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $exe = Join-Path $env:RUNNER_TEMP 'ssh-x-term-windows-amd64.exe'
+          $target = Join-Path $env:RUNNER_TEMP 'chocolatey'
+          go build -o $exe ./cmd/sxt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/prepare-chocolatey.ps1 -Version $version -Binary $exe -Destination $target
+          Set-Location $target
+          choco pack ssh-x-term.nuspec
       - run: go vet ./...
       - run: go test ./...
       - if: runner.os == 'Linux'
@@ -43,7 +69,7 @@ jobs:
 
   release:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     concurrency:
       group: publish-sxt
       cancel-in-progress: false
@@ -70,14 +96,8 @@ jobs:
           REQUESTED: ${{ inputs.manual_version }}
         run: |
           set -euo pipefail
+          python3 scripts/check-release.py "$REQUESTED"
           version=$REQUESTED
-          if [[ -z $version ]]; then
-            latest=$(git tag --sort=-v:refname | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found {print; found=1}')
-            latest=${latest:-v0.0.0}
-            patch=${latest##*.}
-            version="${latest%.*}.$((10#$patch + 1))"
-          fi
-          [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
           if git show-ref --verify --quiet "refs/tags/$version"; then
             echo "Tag $version already exists" >&2
             exit 1
@@ -92,6 +112,17 @@ jobs:
           release-assets/ssh-x-term-linux-amd64 -v
           release-assets/ssh-x-term-linux-amd64 -F docs/review.sshconfig -G reader@app
 
+      - name: Rehearse all package renders before tagging
+        env:
+          VERSION: ${{ steps.tag_step.outputs.new_tag }}
+        run: |
+          node scripts/prepare-npm.js "$VERSION" npm-preview release-assets/SHA256SUMS
+          (cd npm-preview && npm pack --ignore-scripts --dry-run)
+          scripts/render-formula.sh "${VERSION#v}" release-assets > ssh-x-term.rb
+          ruby -c ssh-x-term.rb
+          bash chocolatey/test-package.sh "${VERSION#v}" \
+            release-assets/ssh-x-term-windows-amd64.exe windows-preview
+
       - name: Attest the binaries and checksum manifest
         uses: actions/attest@v4
         with:
@@ -104,7 +135,8 @@ jobs:
         run: |
           git tag "$VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$VERSION"
-          gh release create "$VERSION" release-assets/* --verify-tag --generate-notes --title "Release $VERSION"
+          gh release create "$VERSION" release-assets/* --verify-tag \
+            --notes-file CHANGELOG.md --title "SSH-X-Term $VERSION"
 
       - name: Dispatch package workflows from the release tag
         env:
@@ -142,10 +174,13 @@ jobs:
         run: |
           gh release download "$VERSION" --pattern SHA256SUMS
           gh attestation verify SHA256SUMS -R "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/go.yml" --source-digest "$GITHUB_SHA"
-          npm version "${VERSION#v}" --allow-same-version --no-git-tag-version --ignore-scripts
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/go.yml" \
+            --source-digest "$GITHUB_SHA"
+          node scripts/prepare-npm.js "$VERSION" npm-package
+          cd npm-package
           npm pack --ignore-scripts
           tar -tf "ssh-x-term-${VERSION#v}.tgz" | grep -Fx package/SHA256SUMS
 
       - name: Publish the verified package via trusted publishing
+        working-directory: npm-package
         run: npm publish ssh-x-term-*.tgz --provenance

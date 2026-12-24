@@ -1,14 +1,46 @@
-# Workspace review checklist
+# SSH-X-Term 3.0.0 release checklist
 
-**Recommended scope — controlled pilot.** Local verification covers core flows. A production decision still depends on the organization's SSH policies, authentication methods, operating systems and release controls. This is a review of the current checkout. The [earlier release proposal](V3_DESIGN.md) describes the historical baseline.
+**Recommended scope — controlled pilot.** Treat these local results as evidence for
+a pilot. Production approval depends on your SSH policies, authentication methods,
+operating systems and release controls. The [earlier proposal](V3_DESIGN.md)
+records the baseline before the workspace redesign.
 
-| Area | Evidence in this checkout | Before broad deployment |
-| --- | --- | --- |
-| SSH configuration | Read-only import tests and local SSH handshakes, including a certificate-authenticated SFTP connection through a jump server, host key changes and profile fingerprints | Test representative configuration sets with the [compatibility guide](OPENSSH_COMPATIBILITY.md). System-wide SSH policy is not merged. Test user certificate renewal against your CA. Direct FIDO device support and keyboard-interactive authentication remain outstanding. |
-| Bitwarden | Isolated CLI status and profile switching, simulated lock and account mismatch, vault item round trips | Exercise real sign-in, MFA, SSO where required, collection permissions, account changes, lock and logout policies with test accounts. The in-app OTP uses the CLI code argument. Review whether that is acceptable under local process visibility rules. |
-| Secrets and sessions | Separate data directories for configured accounts, opt-in tunnel inspection and session-only notifications | Verify keychain prompts, clipboard policy, lock behavior and CLI cache retention on managed devices. Account changes leave active SSH sessions running. |
-| Terminals and transfers | Linux loopback SSH and SFTP, tmux pane operations, transfer cancellation and local staging tests | Test interrupted links, disk exhaustion, concurrent clients, production-scale directories and the target operating systems. Transfer jobs do not survive restart. |
-| Release and recovery | The [workflow](../.github/workflows/go.yml) requires tests before its release job. It can publish from main after all targets build and GitHub attests their provenance. Local installer tests cover interrupted and mismatched downloads. | Verify the hosted attestations and downstream package installs. Confirm release approvals and platform signing requirements. Rehearse a deployment and restore using the exact reviewed artifact. A cross-build alone gives no evidence about native keychain or terminal behavior. |
-| Assurance | Go tests, race detector, vet, dependency integrity and formatting checks | An independent security review and organization-specific compliance review remain outstanding. Local checks do not certify the release. |
+## Local verification
 
-Start with a small set of non-production profiles and disposable vault items. Keep the prior binary and private configuration backups. Record which server policies, login flows, terminal emulators and operating systems passed before expanding the pilot.
+- **SSH.** Tests cover read-only imports, changed host keys, profile fingerprints and an
+  SFTP connection authenticated with a user certificate through an SSH jump server.
+- **Bitwarden.** Tests cover isolated CLI status, profile switching, simulated lock and
+  account mismatch, vault item round trips and separate account data directories.
+- **Workspace.** Linux checks cover multiple loopback SSH sessions, pane movement in
+  tmux, transfer cancellation, route persistence and live forwarding counters.
+- **Packages.** Local checks cover all five cross-builds, a versioned Go installation
+  from a temporary module proxy, a staged npm installation, Homebrew formula rendering
+  and PowerShell staging of the Windows package.
+- **Code.** Checks include unit tests, the race detector, vet, exported documentation,
+  module integrity, source formatting, version consistency and the Go line-width budget.
+
+## Before broad deployment
+
+1. **Check SSH policy.** Test representative configurations against the
+   [compatibility guide](OPENSSH_COMPATIBILITY.md). System-wide SSH policy is not merged.
+   Verify user certificate renewal against your CA. Direct FIDO device support and
+   keyboard-interactive authentication remain outstanding.
+2. **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
+   permissions, account changes, lock and logout policies with test accounts.
+   The in-app OTP uses the CLI code argument. Review local process visibility rules.
+3. **Check secret handling.** Verify native keychain prompts, clipboard policy, lock
+   behavior and CLI cache retention. Account changes leave SSH sessions running.
+   Inspection is opt-in. The dashboard reads counters independently of packet capture.
+4. **Exercise recovery.** Test interrupted links, disk exhaustion, concurrent clients,
+   production-scale directories and the target operating systems. Transfer jobs do not
+   survive restart.
+5. **Verify release provenance.** The [workflow](../.github/workflows/go.yml) only
+   publishes after explicit dispatch on main. Verify real hosted attestations,
+   downstream installs, platform signing requirements and rollback on each platform.
+   A cross-build alone gives no evidence about native keychain or terminal behavior.
+6. **Obtain independent review.** Security and organization-specific compliance reviews
+   remain outstanding. Local checks do not certify the release.
+
+Start with non-production profiles and disposable vault items. Keep the prior binary
+and private configuration backups. Record which server policies, login flows, terminal
+emulators and operating systems passed before expanding the pilot.

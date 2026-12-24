@@ -1,19 +1,42 @@
 # Distribution
 
-SXT builds one Go executable per operating system and architecture. The published package version can lag behind this checkout. See the [README](README.md) to build the review version or use a package manager.
+SXT 3.0.0 uses the same `sxt` command across distribution channels. Verify that
+`sxt --version` reports the expected version before connecting.
 
 | Platform | Release asset suffixes | Distribution |
 | --- | --- | --- |
-| Linux | `linux-amd64`, `linux-arm64` | GitHub, npm, Homebrew |
-| macOS | `darwin-amd64`, `darwin-arm64` | GitHub, npm, Homebrew |
-| Windows | `windows-amd64.exe` | GitHub, npm, Chocolatey |
+| Linux | `linux-amd64`, `linux-arm64` | GitHub, npm, Homebrew, Go |
+| macOS | `darwin-amd64`, `darwin-arm64` | GitHub, npm, Homebrew, Go |
+| Windows | `windows-amd64.exe` | GitHub, npm, Chocolatey, Go |
 
-The full asset name starts with `ssh-x-term-`. The release workflow attests each binary and its `SHA256SUMS` manifest. The npm tarball includes that manifest. Install from a published package or build from source with Go. The [build workflow](.github/workflows/go.yml) defines the targets and release triggers.
+Release filenames start with `ssh-x-term-`. The [build workflow](.github/workflows/go.yml)
+builds five targets from the tested commit and requests GitHub attestations for the binaries
+and checksum manifest. These are build provenance records. They do not provide Apple
+notarization or Windows Authenticode signatures.
 
-## Maintainer references
+## Verify a standalone download
 
-- [Publishing checklist and recovery](PUBLISHING.md)
-- [Channel setup](README_PUBLISHING.md)
-- [Actions entry points](.github/DISTRIBUTION.md)
-- [Chocolatey package](chocolatey/README.md)
-- [Homebrew formula template](.github/homebrew-formula.rb.template)
+Download the binary and `SHA256SUMS` from the same
+[GitHub release](https://github.com/eugeniofciuvasile/ssh-x-term/releases). For Linux x64,
+check the attested binary using the GitHub CLI.
+
+```sh
+gh attestation verify ssh-x-term-linux-amd64 \
+  --repo eugeniofciuvasile/ssh-x-term \
+  --signer-workflow eugeniofciuvasile/ssh-x-term/.github/workflows/go.yml
+```
+
+With a trusted source commit ID, use the [release verification script](scripts/verify-release.sh)
+to check the manifest against that commit and compare one or more files. See the
+[official attestation guide](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations).
+Older releases may lack attestations.
+
+## Install from source
+
+The Go module uses the major-version suffix `/v3`. Install the command with
+`go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0` once the tag is available.
+Use `go install ./cmd/sxt` in a checkout to test unpublished work. Library consumers can import
+`github.com/eugeniofciuvasile/ssh-x-term/v3/pkg/sshutil`.
+
+See the [installation guide](README.md#installation), [upgrade notes](MIGRATION.md),
+[release checklist](PUBLISHING.md) and [channel setup](README_PUBLISHING.md).
