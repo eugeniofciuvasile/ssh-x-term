@@ -150,8 +150,7 @@ matches. Clipboard comparison and clearing are separate OS operations. These che
 best effort and cannot erase history tools, remote selections or synchronized copies.
 Ordinary message copies, packet samples and selected terminal text have no expiry timer.
 
- Keep credentials and packet samples out
-of support messages.
+Keep credentials and packet samples out of support messages.
 
 ## Changed host keys
 

@@ -119,3 +119,15 @@ listeners and starts new baselines when listeners restart. The
 Only the chosen SSH profile owns a tunnel. The service supplies an address and the operator
 sets its port. The [scene renderer](internal/ui/components/route_city.go) shares the same
 node model across the planner, overview and individual graph. Motion is illustrative.
+
+## Release safeguards
+
+[Listener admission](internal/tunnel/listener.go) reserves a normalized socket before SSH
+startup. Runtime handles are scoped by provider, account, profile and tunnel ID. A saved
+listener outside loopback needs [one-time confirmation](internal/ui/listener.go).
+Shutdown cancels delayed starts, closes listener transports and releases SFTP job leases.
+
+The [vault idle clock](internal/ui/vault_lock.go) tracks user actions separately from
+rendering and asynchronous messages. Locking disposes of the adapter and ignores replies
+from that instance. The [clipboard timer](internal/ui/credential_clipboard.go) compares
+only a short-lived digest and a copy generation. Clipboard history remains outside SXT.

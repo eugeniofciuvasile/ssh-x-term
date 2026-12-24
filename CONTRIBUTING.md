@@ -31,6 +31,19 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## Inventory benchmarks
+
+The benchmarks generate temporary SSH include files and host lists. Run them on the same
+machine with the same Go version for before-and-after comparisons.
+
+```sh
+go test ./internal/config ./internal/ui/components -run '^$' \
+  -bench 'InventoryLoad|HostWorkspace' -benchmem -count=5
+```
+
+The navigation benchmark includes drawing the visible host table. Search measures a
+complete query over an already loaded inventory. Neither measures SSH connection time.
+
 ## Find the right module
 
 | Change | Entry point | Focused checks |

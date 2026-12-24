@@ -5,40 +5,54 @@ a pilot. Production approval depends on your SSH policies, authentication method
 operating systems and release controls. The [earlier proposal](V3_DESIGN.md)
 records the baseline before the workspace redesign.
 
-## Local verification
+## Verified locally
 
-- **SSH.** Tests cover read-only imports, changed host keys, profile fingerprints and an
-  SFTP connection authenticated with a user certificate through an SSH jump server.
-- **Bitwarden.** Tests cover isolated CLI status, profile switching, simulated lock and
-  account mismatch, vault item round trips and separate account data directories.
-- **Workspace.** Linux checks cover multiple loopback SSH sessions, pane movement in
-  tmux, transfer cancellation, route persistence and live forwarding counters.
-- **Packages.** Local checks cover all five cross-builds, a versioned Go installation
-  from a temporary module proxy, a staged npm installation, Homebrew formula rendering
-  and PowerShell staging of the Windows package.
-- **Code.** Checks include unit tests, the race detector, vet, exported documentation,
-  module integrity, source formatting, version consistency and the Go line-width budget.
+- [x] Load legacy JSON and tagged SSH imports without changing source files or keyring IDs.
+- [x] Exercise user certificates through a jump server, host-key changes and fingerprint pins.
+- [x] Load 1,000 and 10,000 synthetic profiles. Verify all IDs, the last search result and
+  the original include file in the 10,000-host fixture.
+- [x] Test isolated CLI status, profile switching, simulated lock and account mismatch,
+  vault item round trips and separate account data directories.
+- [x] Test the six-digit authenticator prompt with a disposable CLI fixture. Check that the
+  code and master password are absent from process arguments.
+- [x] Verify manual and idle vault locks. Keep live terminals running and discard pending
+  authentication. Test clipboard expiry and preservation of newer copies with a fake provider.
+- [x] Check listener approval in the dashboard, per-host manager and graph. Skip exposed
+  auto-starts. Detect overlapping local, SOCKS5 and remote listener reservations.
+- [x] Drop a loopback SSH transport and verify that the local listener releases its port.
+  Exercise shutdown with an idle forwarding client and a pending transfer.
+- [x] Exercise SFTP interruption, cancellation and concurrent destination creation. Simulate
+  disk exhaustion, short writes and errors on close.
+- [x] Run Go tests, race detection, vet, exported documentation checks, module verification,
+  formatting checks and the source line-width check.
+- [x] Rehearse all five cross-builds, a versioned Go installation via a local proxy, a staged
+  npm installation, Homebrew rendering and PowerShell staging of the Windows package.
+
+These checks use synthetic data. They do not establish production performance or native
+behavior on every supported platform. See the [reproduction commands](../CONTRIBUTING.md).
 
 ## Before broad deployment
 
-1. **Check SSH policy.** Test representative configurations against the
+- [ ] **Check SSH policy.** Test representative configurations against the
    [compatibility guide](OPENSSH_COMPATIBILITY.md). System-wide SSH policy is not merged.
    Verify user certificate renewal against your CA. Direct FIDO device support and
    keyboard-interactive authentication remain outstanding.
-2. **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
+- [ ] **Verify real vault access.** Exercise sign-in, MFA, SSO where required, collection
    permissions, account changes, lock and logout policies with test accounts.
-   The in-app OTP uses the CLI code argument. Review local process visibility rules.
-3. **Check secret handling.** Verify native keychain prompts, clipboard policy, lock
-   behavior and CLI cache retention. Account changes leave SSH sessions running.
+   Confirm the CLI version accepts the authenticator code via its standard input prompt.
+   Verify email, SSO or device challenges through the external CLI where needed.
+- [ ] **Check secret handling.** Verify native keychain prompts, clipboard managers, local vault
+   locks and CLI cache retention. A local SXT lock leaves the external CLI alone.
+   Account changes leave SSH sessions running.
    Inspection is opt-in. The dashboard reads counters independently of packet capture.
-4. **Exercise recovery.** Test interrupted links, disk exhaustion, concurrent clients,
-   production-scale directories and the target operating systems. Transfer jobs do not
-   survive restart.
-5. **Verify release provenance.** The [workflow](../.github/workflows/go.yml) only
+- [ ] **Exercise recovery.** Repeat interruption and concurrency tests on real filesystems and
+   high-latency links. Test full disks, large directories and the target operating systems.
+   Transfer jobs do not survive restart.
+- [ ] **Verify release provenance.** The [workflow](../.github/workflows/go.yml) only
    publishes after explicit dispatch on main. Verify real hosted attestations,
    downstream installs, platform signing requirements and rollback on each platform.
    A cross-build alone gives no evidence about native keychain or terminal behavior.
-6. **Obtain independent review.** Security and organization-specific compliance reviews
+- [ ] **Obtain independent review.** Security and organization-specific compliance reviews
    remain outstanding. Local checks do not certify the release.
 
 Start with non-production profiles and disposable vault items. Keep the prior binary
