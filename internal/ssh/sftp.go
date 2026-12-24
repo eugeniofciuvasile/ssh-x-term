@@ -1,19 +1,17 @@
 package ssh
 
 import (
+	"context"
 	"errors"
 	"fmt"
-	"io"
-	"log"
 	"os"
-	"path/filepath"
+	remotePath "path"
 	"sort"
 	"time"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 	"github.com/pkg/sftp"
-	"github.com/zalando/go-keyring"
-	"golang.org/x/crypto/ssh"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 )
 
 // FileInfo represents a file or directory with extended metadata
@@ -30,24 +28,19 @@ type FileInfo struct {
 
 // SFTPClient wraps an SFTP client connection
 type SFTPClient struct {
-	sshClient  *ssh.Client
+	sshClient  *Client
 	sftpClient *sftp.Client
 }
 
 // NewSFTPClient creates a new SFTP client connection
 func NewSFTPClient(connConfig config.SSHConnection) (*SFTPClient, error) {
-	// If password-based authentication is enabled, retrieve the password from the keyring
-	if connConfig.UsePassword && connConfig.Password == "" {
-		password, err := keyring.Get(keyringService, connConfig.ID)
-		if err != nil {
-			log.Printf("Failed to retrieve password from keyring for connection ID %s: %v", connConfig.ID, err)
-			return nil, fmt.Errorf("failed to retrieve password: %w", err)
-		}
-		connConfig.Password = password
-	}
+	return NewSFTPClientContext(context.Background(), connConfig)
+}
 
-	// Create SSH client first
-	client, err := NewClient(connConfig)
+// NewSFTPClientContext allows cancellation during authentication and
+// subsystem initialization without closing a successfully returned client.
+func NewSFTPClientContext(ctx context.Context, connConfig config.SSHConnection) (*SFTPClient, error) {
+	client, err := NewClientContext(ctx, connConfig)
 	if err != nil {
 		// Check if it's a passphrase error - don't wrap it
 		var passphraseErr *PassphraseRequiredError
@@ -58,14 +51,19 @@ func NewSFTPClient(connConfig config.SSHConnection) (*SFTPClient, error) {
 	}
 
 	// Create SFTP client from SSH connection
+	stop := context.AfterFunc(ctx, func() { client.Close() })
 	sftpClient, err := sftp.NewClient(client.conn)
+	if !stop() || ctx.Err() != nil {
+		client.Close()
+		return nil, ctx.Err()
+	}
 	if err != nil {
 		client.Close()
 		return nil, fmt.Errorf("failed to create SFTP client: %w", err)
 	}
 
 	return &SFTPClient{
-		sshClient:  client.conn,
+		sshClient:  client,
 		sftpClient: sftpClient,
 	}, nil
 }
@@ -94,11 +92,16 @@ func (s *SFTPClient) Close() error {
 
 // ListFiles lists files in a directory (Remote)
 func (s *SFTPClient) ListFiles(path string) ([]FileInfo, error) {
+	return s.ListFilesContext(context.Background(), path)
+}
+
+// ListFilesContext reads one directory while allowing navigation to cancel.
+func (s *SFTPClient) ListFilesContext(ctx context.Context, path string) ([]FileInfo, error) {
 	if s.sftpClient == nil {
 		return nil, fmt.Errorf("SFTP client not connected")
 	}
 
-	entries, err := s.sftpClient.ReadDir(path)
+	entries, err := s.sftpClient.ReadDirContext(ctx, path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read directory: %w", err)
 	}
@@ -165,207 +168,17 @@ func sortFiles(files []FileInfo) {
 	})
 }
 
-// DownloadFile downloads a file from remote to local
-func (s *SFTPClient) DownloadFile(remotePath, localPath string) error {
-	if s.sftpClient == nil {
-		return fmt.Errorf("SFTP client not connected")
-	}
-
-	// Check if remote path is a directory
-	info, err := s.sftpClient.Stat(remotePath)
-	if err != nil {
-		return fmt.Errorf("failed to stat remote path: %w", err)
-	}
-
-	if info.IsDir() {
-		// Download directory recursively
-		return s.DownloadDir(remotePath, localPath)
-	}
-
-	// Open remote file
-	remoteFile, err := s.sftpClient.Open(remotePath)
-	if err != nil {
-		return fmt.Errorf("failed to open remote file: %w", err)
-	}
-	defer remoteFile.Close()
-
-	// Create local file
-	localFile, err := os.Create(localPath)
-	if err != nil {
-		return fmt.Errorf("failed to create local file: %w", err)
-	}
-	defer localFile.Close()
-
-	// Copy data
-	_, err = io.Copy(localFile, remoteFile)
-	if err != nil {
-		return fmt.Errorf("failed to download file: %w", err)
-	}
-
-	return nil
-}
-
-// DownloadDir recursively downloads a directory from remote to local
-func (s *SFTPClient) DownloadDir(remotePath, localPath string) error {
-	if s.sftpClient == nil {
-		return fmt.Errorf("SFTP client not connected")
-	}
-
-	// Create the local directory
-	err := os.MkdirAll(localPath, 0755)
-	if err != nil {
-		return fmt.Errorf("failed to create local directory: %w", err)
-	}
-
-	// Read remote directory contents
-	entries, err := s.sftpClient.ReadDir(remotePath)
-	if err != nil {
-		return fmt.Errorf("failed to read remote directory: %w", err)
-	}
-
-	// Download each entry
-	for _, entry := range entries {
-		remoteEntryPath := filepath.Join(remotePath, entry.Name())
-		localEntryPath := filepath.Join(localPath, entry.Name())
-
-		if entry.IsDir() {
-			// Recursively download subdirectory
-			if err := s.DownloadDir(remoteEntryPath, localEntryPath); err != nil {
-				return err
-			}
-		} else {
-			// Download file
-			remoteFile, err := s.sftpClient.Open(remoteEntryPath)
-			if err != nil {
-				return fmt.Errorf("failed to open remote file %s: %w", entry.Name(), err)
-			}
-
-			localFile, err := os.Create(localEntryPath)
-			if err != nil {
-				remoteFile.Close()
-				return fmt.Errorf("failed to create local file %s: %w", entry.Name(), err)
-			}
-
-			_, err = io.Copy(localFile, remoteFile)
-			remoteFile.Close()
-			localFile.Close()
-
-			if err != nil {
-				return fmt.Errorf("failed to download file %s: %w", entry.Name(), err)
-			}
-		}
-	}
-
-	return nil
-}
-
-// UploadFile uploads a file from local to remote
-func (s *SFTPClient) UploadFile(localPath, remotePath string) error {
-	if s.sftpClient == nil {
-		return fmt.Errorf("SFTP client not connected")
-	}
-
-	// Check if local path is a directory
-	info, err := os.Stat(localPath)
-	if err != nil {
-		return fmt.Errorf("failed to stat local path: %w", err)
-	}
-
-	if info.IsDir() {
-		// Upload directory recursively
-		return s.UploadDir(localPath, remotePath)
-	}
-
-	// Open local file
-	localFile, err := os.Open(localPath)
-	if err != nil {
-		return fmt.Errorf("failed to open local file: %w", err)
-	}
-	defer localFile.Close()
-
-	// Create remote file
-	remoteFile, err := s.sftpClient.Create(remotePath)
-	if err != nil {
-		return fmt.Errorf("failed to create remote file: %w", err)
-	}
-	defer remoteFile.Close()
-
-	// Copy data
-	_, err = io.Copy(remoteFile, localFile)
-	if err != nil {
-		return fmt.Errorf("failed to upload file: %w", err)
-	}
-
-	return nil
-}
-
-// UploadDir recursively uploads a directory from local to remote
-func (s *SFTPClient) UploadDir(localPath, remotePath string) error {
-	if s.sftpClient == nil {
-		return fmt.Errorf("SFTP client not connected")
-	}
-
-	// Create the remote directory
-	err := s.sftpClient.MkdirAll(remotePath)
-	if err != nil {
-		return fmt.Errorf("failed to create remote directory: %w", err)
-	}
-
-	// Read local directory contents
-	entries, err := os.ReadDir(localPath)
-	if err != nil {
-		return fmt.Errorf("failed to read local directory: %w", err)
-	}
-
-	// Upload each entry
-	for _, entry := range entries {
-		localEntryPath := filepath.Join(localPath, entry.Name())
-		remoteEntryPath := filepath.Join(remotePath, entry.Name())
-
-		if entry.IsDir() {
-			// Recursively upload subdirectory
-			if err := s.UploadDir(localEntryPath, remoteEntryPath); err != nil {
-				return err
-			}
-		} else {
-			// Upload file
-			localFile, err := os.Open(localEntryPath)
-			if err != nil {
-				return fmt.Errorf("failed to open local file %s: %w", entry.Name(), err)
-			}
-
-			remoteFile, err := s.sftpClient.Create(remoteEntryPath)
-			if err != nil {
-				localFile.Close()
-				return fmt.Errorf("failed to create remote file %s: %w", entry.Name(), err)
-			}
-
-			_, err = io.Copy(remoteFile, localFile)
-			localFile.Close()
-			remoteFile.Close()
-
-			if err != nil {
-				return fmt.Errorf("failed to upload file %s: %w", entry.Name(), err)
-			}
-		}
-	}
-
-	return nil
-}
-
 // CreateFile creates a new empty file
 func (s *SFTPClient) CreateFile(path string) error {
 	if s.sftpClient == nil {
 		return fmt.Errorf("SFTP client not connected")
 	}
 
-	file, err := s.sftpClient.Create(path)
+	file, err := s.sftpClient.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
-	defer file.Close()
-
-	return nil
+	return file.Close()
 }
 
 // RenameFile renames a file
@@ -384,16 +197,23 @@ func (s *SFTPClient) RenameFile(oldPath, newPath string) error {
 
 // CreateLocalFile creates a new empty file locally
 func CreateLocalFile(path string) error {
-	file, err := os.Create(path)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create local file: %w", err)
 	}
-	defer file.Close()
-	return nil
+	return file.Close()
 }
 
 // RenameLocalFile renames a local file
 func RenameLocalFile(oldPath, newPath string) error {
+	if oldPath == newPath {
+		return nil
+	}
+	if _, err := os.Lstat(newPath); err == nil {
+		return os.ErrExist
+	} else if !os.IsNotExist(err) {
+		return err
+	}
 	err := os.Rename(oldPath, newPath)
 	if err != nil {
 		return fmt.Errorf("failed to rename local file: %w", err)
@@ -408,14 +228,7 @@ func CreateLocalDirAndFile(dir, filePath string) error {
 		return fmt.Errorf("failed to create directories: %w", err)
 	}
 
-	// Create the file
-	file, err := os.Create(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer file.Close()
-
-	return nil
+	return CreateLocalFile(filePath)
 }
 
 // CreateDirAndFile creates directory structure and file remotely
@@ -429,14 +242,7 @@ func (s *SFTPClient) CreateDirAndFile(dir, filePath string) error {
 		return fmt.Errorf("failed to create directories: %w", err)
 	}
 
-	// Create the file
-	file, err := s.sftpClient.Create(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer file.Close()
-
-	return nil
+	return s.CreateFile(filePath)
 }
 
 // DeleteLocalFile deletes a local file or directory
@@ -486,7 +292,7 @@ func (s *SFTPClient) removeDir(path string) error {
 
 	// Remove all contents first
 	for _, entry := range entries {
-		entryPath := filepath.Join(path, entry.Name())
+		entryPath := remotePath.Join(path, entry.Name())
 		if entry.IsDir() {
 			if err := s.removeDir(entryPath); err != nil {
 				return err

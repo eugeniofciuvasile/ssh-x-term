@@ -2,22 +2,19 @@ package cli
 
 import (
 	"fmt"
+	"os"
 	"strings"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
 	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
 )
 
-var (
-	titleStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("170"))
-	selectedStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("170")).Bold(true)
-	normalStyle   = lipgloss.NewStyle()
-	filterStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
-	helpStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
-)
-
+// SelectorModel tracks the cursor and filter for the compact launcher.
 type SelectorModel struct {
+	tags            *config.HostTags
 	connections     []config.SSHConnection
 	filteredIndices []int
 	cursor          int
@@ -28,14 +25,28 @@ type SelectorModel struct {
 	height          int
 }
 
+// NewSelector creates a quick picker using the same display order as Hosts.
 func NewSelector(connections []config.SSHConnection) *SelectorModel {
+	if settings, err := config.LoadSettings(); err == nil {
+		if v := os.Getenv("SXT_THEME"); v != "" {
+			settings.Theme = v
+		}
+		if v := os.Getenv("SXT_GLYPHS"); v != "" {
+			settings.Glyphs = v
+		}
+		theme.Configure(settings.Theme, settings.Glyphs, settings.ReducedMotion)
+	}
 	indices := make([]int, len(connections))
 	for i := range indices {
 		indices[i] = i
 	}
 
+	ordered := config.SortedConnections(connections)
+	tags, _ := config.LoadHostTags()
+	tags.Group(ordered)
 	return &SelectorModel{
-		connections:     connections,
+		tags:            tags,
+		connections:     ordered,
 		filteredIndices: indices,
 		cursor:          0,
 		filter:          "",
@@ -44,10 +55,12 @@ func NewSelector(connections []config.SSHConnection) *SelectorModel {
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (m *SelectorModel) Init() tea.Cmd {
 	return nil
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (m *SelectorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -80,7 +93,8 @@ func (m *SelectorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case tea.KeyBackspace, tea.KeyDelete:
 			if len(m.filter) > 0 {
-				m.filter = m.filter[:len(m.filter)-1]
+				_, size := utf8.DecodeLastRuneInString(m.filter)
+				m.filter = m.filter[:len(m.filter)-size]
 				m.updateFilter()
 			}
 
@@ -109,77 +123,61 @@ func (m *SelectorModel) updateFilter() {
 		return
 	}
 
-	// Filter connections by name
+	// Match the same profile fields and tag labels as Hosts.
 	filterLower := strings.ToLower(m.filter)
 	m.filteredIndices = []int{}
 	for i, conn := range m.connections {
 		if strings.Contains(strings.ToLower(conn.Name), filterLower) ||
 			strings.Contains(strings.ToLower(conn.Host), filterLower) ||
-			strings.Contains(strings.ToLower(conn.Username), filterLower) {
+			strings.Contains(strings.ToLower(conn.HostPattern), filterLower) ||
+			strings.Contains(strings.ToLower(conn.Username), filterLower) ||
+			strings.Contains(strings.ToLower(strings.Join(m.tags.For(conn), " ")), filterLower) {
 			m.filteredIndices = append(m.filteredIndices, i)
 		}
 	}
 }
 
+// View renders the current state within the assigned terminal cells.
 func (m *SelectorModel) View() string {
 	if m.choice != nil || m.quitting {
 		return ""
 	}
 
-	var b strings.Builder
-
-	// Title
-	b.WriteString(titleStyle.Render("SSH Connection Selector"))
-	b.WriteString("\n\n")
-
-	// Filter input
-	if m.filter != "" {
-		b.WriteString(filterStyle.Render("Filter: " + m.filter))
-	} else {
-		b.WriteString(helpStyle.Render("Type to filter..."))
-	}
-	b.WriteString("\n\n")
-
-	maxVisible := 10
-	start := 0
-	if m.cursor >= maxVisible {
-		start = m.cursor - maxVisible + 1
-	}
-	end := min(start+maxVisible, len(m.filteredIndices))
-
-	if len(m.filteredIndices) == 0 {
-		b.WriteString(helpStyle.Render("No matches found"))
-		b.WriteString("\n")
-	} else {
-		for i := start; i < end; i++ {
-			idx := m.filteredIndices[i]
-			conn := m.connections[idx]
-
-			line := fmt.Sprintf("%s (%s@%s:%d)",
-				conn.Name, conn.Username, conn.Host, conn.Port)
-
-			if i == m.cursor {
-				b.WriteString(selectedStyle.Render("> " + line))
-			} else {
-				b.WriteString(normalStyle.Render("  " + line))
-			}
-			b.WriteString("\n")
+	w := max(1, m.width-1)
+	n := len(m.filteredIndices)
+	start := max(0, m.cursor-min(10, max(1, m.height-6))+1)
+	rows := []string{theme.Between(theme.Chip("SXT")+"  "+theme.Accent("Quick connect"), theme.Muted(fmt.Sprintf("%d hosts ", n)), w), theme.Clip(" "+theme.Muted("Search  ")+theme.Text(theme.Label(m.filter)+"▏"), w), theme.Rule(w)}
+	for i := start; i < min(start+min(10, max(1, m.height-6)), n); i++ {
+		c := m.connections[m.filteredIndices[i]]
+		name := theme.Label(c.Name)
+		if c.Pinned {
+			name = "↑ " + name
 		}
-
-		// Pagination info
-		if len(m.filteredIndices) > maxVisible {
-			b.WriteString("\n")
-			b.WriteString(helpStyle.Render(fmt.Sprintf("Showing %d-%d of %d connections",
-				start+1, end, len(m.filteredIndices))))
+		if c.Favorite {
+			name = "★ " + name
+		}
+		if c.Options != nil && len(c.Options.Blocked) > 0 {
+			name = "! " + name
+		}
+		if labels := m.tags.For(c); len(labels) > 0 {
+			name += fmt.Sprintf("  ·  #%d %s", m.tags.Number(labels[0]), theme.Label(labels[0]))
+		}
+		host := theme.Label(fmt.Sprintf("%s@%s:%d", c.Username, c.Host, c.Port))
+		row := theme.Between(name, host+" ", max(0, w-2))
+		if i == m.cursor {
+			rows = append(rows, theme.Selection("› "+row, w))
+		} else {
+			rows = append(rows, theme.Text("  "+row))
 		}
 	}
-
-	b.WriteString("\n\n")
-	b.WriteString(helpStyle.Render("↑/↓: navigate • Enter: select • Esc/Ctrl+C: quit"))
-
-	return b.String()
+	if n == 0 {
+		rows = append(rows, theme.Muted("  No matches"))
+	}
+	rows = append(rows, theme.Hints(w, "↑↓", "Select", "Enter", "Connect", "Esc", "Cancel"))
+	return theme.Paint(theme.Chrome(strings.Join(rows, "\n")))
 }
 
+// Choice returns the confirmed profile, or nil if selection was canceled.
 func (m *SelectorModel) Choice() *config.SSHConnection {
 	return m.choice
 }

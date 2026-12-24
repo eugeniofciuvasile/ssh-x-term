@@ -1,5 +1,6 @@
 name: Build
 on:
+  pull_request:
   push:
     branches: [ "main" ]
   workflow_dispatch:
@@ -9,7 +10,36 @@ on:
         required: false
 
 jobs:
+  test:
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v4
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - name: Check formatting and module files
+        if: runner.os == 'Linux'
+        run: |
+          files=$(gofmt -l cmd internal pkg)
+          if [ -n "$files" ]; then
+            printf '%s\n' "$files"
+            exit 1
+          fi
+          go mod tidy -diff
+      - run: go vet ./...
+      - run: go test ./...
+      - if: runner.os == 'Linux'
+        run: go test -race ./...
+
   release:
+    needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write

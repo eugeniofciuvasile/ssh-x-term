@@ -12,18 +12,20 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 	sshclient "github.com/eugeniofciuvasile/ssh-x-term/internal/ssh"
-	"golang.org/x/crypto/ssh"
 )
 
 // TunnelStatus represents current operational state
 type TunnelStatus string
 
 const (
-	StatusStopped TunnelStatus = "stopped"
-	StatusActive  TunnelStatus = "active"
-	StatusError   TunnelStatus = "error"
+	StatusStarting TunnelStatus = "starting"
+	StatusStopped  TunnelStatus = "stopped"
+	StatusActive   TunnelStatus = "active"
+	StatusError    TunnelStatus = "error"
 )
 
 // RuntimeInfo contains real-time status and traffic statistics of a tunnel
@@ -56,7 +58,6 @@ type TrafficPacket struct {
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
 	config      config.TunnelConfig
-	connConfig  config.SSHConnection
 	status      TunnelStatus
 	sshClient   *sshclient.Client
 	listener    net.Listener
@@ -67,6 +68,7 @@ type activeTunnel struct {
 	startedAt   time.Time
 	lastError   string
 	packets     []TrafficPacket
+	inspecting  bool
 	packetMu    sync.RWMutex
 	mu          sync.RWMutex
 }
@@ -92,114 +94,127 @@ func GetEngine() *Engine {
 
 // StartTunnel starts forwarding for the given tunnel config
 func (e *Engine) StartTunnel(connConfig config.SSHConnection, tun config.TunnelConfig) error {
+	// Reserve the ID before any network work. The UI can keep reading
+	// snapshots while authentication and listener setup are in progress.
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	// If already running, return
-	if active, exists := e.tunnels[tun.ID]; exists {
-		active.mu.RLock()
-		status := active.status
-		active.mu.RUnlock()
-		if status == StatusActive {
+	if old := e.tunnels[tun.ID]; old != nil {
+		old.mu.RLock()
+		busy := old.status == StatusActive || old.status == StatusStarting
+		old.mu.RUnlock()
+		if busy {
+			e.mu.Unlock()
 			return nil
 		}
 	}
-
-	// 1. Port conflict check for Local and Dynamic tunnels
-	if tun.Type == config.TunnelTypeLocal || tun.Type == config.TunnelTypeDynamic {
-		bindHost := tun.BindHost
-		if bindHost == "" {
-			bindHost = "127.0.0.1"
-		}
-		check := CheckLocalPort(bindHost, tun.BindPort)
-		if !check.Available {
-			err := fmt.Errorf("local port %d is already in use", tun.BindPort)
-			e.tunnels[tun.ID] = &activeTunnel{
-				config:     tun,
-				connConfig: connConfig,
-				status:     StatusError,
-				lastError:  err.Error(),
-			}
-			return err
-		}
-	}
-
-	// 2. Connect SSH client
-	client, err := sshclient.NewClient(connConfig)
-	if err != nil {
-		e.tunnels[tun.ID] = &activeTunnel{
-			config:     tun,
-			connConfig: connConfig,
-			status:     StatusError,
-			lastError:  fmt.Sprintf("SSH connection failed: %v", err),
-		}
-		return fmt.Errorf("failed to connect SSH for tunnel %s: %w", tun.Name, err)
-	}
-
 	ctx, cancel := context.WithCancel(context.Background())
-	at := &activeTunnel{
-		config:     tun,
-		connConfig: connConfig,
-		status:     StatusActive,
-		sshClient:  client,
-		cancel:     cancel,
-		startedAt:  time.Now(),
-	}
-
+	at := &activeTunnel{config: tun, status: StatusStarting, cancel: cancel}
 	e.tunnels[tun.ID] = at
+	e.mu.Unlock()
 
-	// 3. Start listener depending on tunnel type
-	switch tun.Type {
-	case config.TunnelTypeLocal:
-		go e.runLocalForward(ctx, at)
-	case config.TunnelTypeRemote:
-		go e.runRemoteForward(ctx, at)
-	case config.TunnelTypeDynamic:
-		go e.runDynamicForward(ctx, at)
-	default:
+	fail := func(err error) error {
 		cancel()
-		_ = client.Close()
-		at.status = StatusError
-		at.lastError = "unknown tunnel type"
-		return errors.New("unknown tunnel type")
+		at.mu.Lock()
+		at.status, at.lastError = StatusError, err.Error()
+		at.mu.Unlock()
+		return err
 	}
-
+	bind := tun.BindHost
+	if bind == "" {
+		bind = "127.0.0.1"
+	}
+	addr := net.JoinHostPort(bind, strconv.Itoa(tun.BindPort))
+	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote && tun.Type != config.TunnelTypeDynamic {
+		return fail(errors.New("unknown tunnel type"))
+	}
+	if tun.Type != config.TunnelTypeRemote {
+		if check := CheckLocalPort(bind, tun.BindPort); !check.Available {
+			return fail(fmt.Errorf("cannot bind %s: %w", addr, check.Error))
+		}
+	}
+	client, err := sshclient.NewClientContext(ctx, connConfig)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fail(fmt.Errorf("SSH connection failed: %w", err))
+	}
+	if ctx.Err() != nil {
+		client.Close()
+		return ctx.Err()
+	}
+	stop := context.AfterFunc(ctx, func() { client.Close() })
+	var listener net.Listener
+	if tun.Type == config.TunnelTypeRemote {
+		listener, err = client.SSHClient().Listen("tcp", addr)
+	} else {
+		listener, err = net.Listen("tcp", addr)
+	}
+	stop()
+	if err != nil {
+		client.Close()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fail(fmt.Errorf("cannot bind %s: %w", addr, err))
+	}
+	at.mu.Lock()
+	if ctx.Err() != nil {
+		at.mu.Unlock()
+		listener.Close()
+		client.Close()
+		return ctx.Err()
+	}
+	at.listener, at.sshClient = listener, client
+	at.status, at.startedAt = StatusActive, time.Now()
+	at.mu.Unlock()
+	go func() {
+		defer listener.Close()
+		switch tun.Type {
+		case config.TunnelTypeLocal:
+			e.runLocalForward(ctx, at)
+		case config.TunnelTypeRemote:
+			e.runRemoteForward(ctx, at)
+		case config.TunnelTypeDynamic:
+			e.runDynamicForward(ctx, at)
+		}
+		if ctx.Err() == nil {
+			client.Close()
+			fail(errors.New("listener closed unexpectedly"))
+		}
+	}()
 	return nil
 }
 
 // StopTunnel terminates an active tunnel
 func (e *Engine) StopTunnel(tunnelID string) error {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	at, exists := e.tunnels[tunnelID]
-	if !exists {
-		return nil
-	}
-
-	at.mu.Lock()
-	defer at.mu.Unlock()
-
-	if at.cancel != nil {
-		at.cancel()
-	}
-	if at.listener != nil {
-		_ = at.listener.Close()
-	}
-	if at.sshClient != nil {
-		_ = at.sshClient.Close()
-	}
-
-	at.status = StatusStopped
-	at.activeConns = 0
+	at := e.tunnels[tunnelID]
 	delete(e.tunnels, tunnelID)
+	e.mu.Unlock()
+	if at != nil {
+		at.stop()
+	}
 	return nil
+}
+
+func (at *activeTunnel) stop() {
+	at.mu.Lock()
+	at.cancel()
+	listener, client := at.listener, at.sshClient
+	at.status = StatusStopped
+	at.mu.Unlock()
+	if listener != nil {
+		listener.Close()
+	}
+	if client != nil {
+		client.Close()
+	}
 }
 
 // ToggleTunnel toggles a tunnel on/off
 func (e *Engine) ToggleTunnel(connConfig config.SSHConnection, tun config.TunnelConfig) (bool, error) {
 	info := e.GetRuntimeInfo(tun.ID)
-	if info.Status == StatusActive {
+	if info.Status == StatusActive || info.Status == StatusStarting {
 		err := e.StopTunnel(tun.ID)
 		return false, err
 	}
@@ -233,65 +248,6 @@ func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 	}
 }
 
-// RecordPacket stores a sample of a live packet into the tunnel's circular buffer
-func (at *activeTunnel) RecordPacket(dir DataDirection, data []byte) {
-	at.packetMu.Lock()
-	defer at.packetMu.Unlock()
-
-	sampleLen := len(data)
-	if sampleLen > 512 {
-		sampleLen = 512
-	}
-	sample := make([]byte, sampleLen)
-	copy(sample, data[:sampleLen])
-
-	pkt := TrafficPacket{
-		Timestamp: time.Now(),
-		Direction: dir,
-		Length:    len(data),
-		Data:      sample,
-	}
-
-	if len(at.packets) >= 150 {
-		at.packets = append(at.packets[1:], pkt)
-	} else {
-		at.packets = append(at.packets, pkt)
-	}
-}
-
-// GetRecentPackets returns a copy of recently captured packets for inspection
-func (e *Engine) GetRecentPackets(tunnelID string) []TrafficPacket {
-	e.mu.RLock()
-	at, exists := e.tunnels[tunnelID]
-	e.mu.RUnlock()
-
-	if !exists {
-		return nil
-	}
-
-	at.packetMu.RLock()
-	defer at.packetMu.RUnlock()
-
-	res := make([]TrafficPacket, len(at.packets))
-	copy(res, at.packets)
-	return res
-}
-
-// ClearPackets empties the packet history buffer for a tunnel
-func (e *Engine) ClearPackets(tunnelID string) {
-	e.mu.RLock()
-	at, exists := e.tunnels[tunnelID]
-	e.mu.RUnlock()
-
-	if !exists {
-		return
-	}
-
-	at.packetMu.Lock()
-	at.packets = nil
-	at.packetMu.Unlock()
-}
-
 // ListAllRuntimes returns runtime info for all tracked tunnels
 func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 	e.mu.RLock()
@@ -317,57 +273,22 @@ func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 // StopAll terminates all active tunnels
 func (e *Engine) StopAll() {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	for _, at := range e.tunnels {
-		at.mu.Lock()
-		if at.cancel != nil {
-			at.cancel()
-		}
-		if at.listener != nil {
-			_ = at.listener.Close()
-		}
-		if at.sshClient != nil {
-			_ = at.sshClient.Close()
-		}
-		at.status = StatusStopped
-		at.mu.Unlock()
-	}
+	running := e.tunnels
 	e.tunnels = make(map[string]*activeTunnel)
+	e.mu.Unlock()
+	for _, at := range running {
+		at.stop()
+	}
 }
 
 // runLocalForward handles Local Port Forwarding (-L)
 func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
-	bindHost := at.config.BindHost
-	if bindHost == "" {
-		bindHost = "127.0.0.1"
-	}
-	localAddr := net.JoinHostPort(bindHost, strconv.Itoa(at.config.BindPort))
+	listener := at.listener
 	targetHost := at.config.TargetHost
 	if targetHost == "" {
 		targetHost = "127.0.0.1"
 	}
 	targetAddr := net.JoinHostPort(targetHost, strconv.Itoa(at.config.TargetPort))
-
-	listener, err := net.Listen("tcp", localAddr)
-	if err != nil {
-		at.mu.Lock()
-		at.status = StatusError
-		at.lastError = fmt.Sprintf("failed to bind %s: %v", localAddr, err)
-		at.mu.Unlock()
-		return
-	}
-
-	at.mu.Lock()
-	at.listener = listener
-	at.mu.Unlock()
-
-	defer listener.Close()
-
-	go func() {
-		<-ctx.Done()
-		_ = listener.Close()
-	}()
 
 	for {
 		clientConn, err := listener.Accept()
@@ -403,36 +324,12 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 
 // runRemoteForward handles Remote Port Forwarding (-R)
 func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
-	bindHost := at.config.BindHost
-	if bindHost == "" {
-		bindHost = "0.0.0.0"
-	}
-	remoteAddr := net.JoinHostPort(bindHost, strconv.Itoa(at.config.BindPort))
+	listener := at.listener
 	targetHost := at.config.TargetHost
 	if targetHost == "" {
 		targetHost = "127.0.0.1"
 	}
 	targetAddr := net.JoinHostPort(targetHost, strconv.Itoa(at.config.TargetPort))
-
-	listener, err := at.sshClient.SSHClient().Listen("tcp", remoteAddr)
-	if err != nil {
-		at.mu.Lock()
-		at.status = StatusError
-		at.lastError = fmt.Sprintf("failed remote listen on %s: %v", remoteAddr, err)
-		at.mu.Unlock()
-		return
-	}
-
-	at.mu.Lock()
-	at.listener = listener
-	at.mu.Unlock()
-
-	defer listener.Close()
-
-	go func() {
-		<-ctx.Done()
-		_ = listener.Close()
-	}()
 
 	for {
 		remoteConn, err := listener.Accept()
@@ -465,31 +362,7 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 
 // runDynamicForward handles Dynamic SOCKS5 Forwarding (-D)
 func (e *Engine) runDynamicForward(ctx context.Context, at *activeTunnel) {
-	bindHost := at.config.BindHost
-	if bindHost == "" {
-		bindHost = "127.0.0.1"
-	}
-	localAddr := net.JoinHostPort(bindHost, strconv.Itoa(at.config.BindPort))
-
-	listener, err := net.Listen("tcp", localAddr)
-	if err != nil {
-		at.mu.Lock()
-		at.status = StatusError
-		at.lastError = fmt.Sprintf("failed to bind SOCKS5 on %s: %v", localAddr, err)
-		at.mu.Unlock()
-		return
-	}
-
-	at.mu.Lock()
-	at.listener = listener
-	at.mu.Unlock()
-
-	defer listener.Close()
-
-	go func() {
-		<-ctx.Done()
-		_ = listener.Close()
-	}()
+	listener := at.listener
 
 	for {
 		clientConn, err := listener.Accept()

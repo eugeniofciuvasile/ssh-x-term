@@ -1,13 +1,13 @@
 package components
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
 )
 
+// RenameModal edits the display label of a single connection.
 type RenameModal struct {
 	textInput   textinput.Model
 	currentName string
@@ -18,6 +18,7 @@ type RenameModal struct {
 	height      int
 }
 
+// NewRenameModal creates a rename modal.
 func NewRenameModal(currentName, host string) *RenameModal {
 	ti := textinput.New()
 	ti.SetValue(currentName)
@@ -35,10 +36,12 @@ func NewRenameModal(currentName, host string) *RenameModal {
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (m *RenameModal) Init() tea.Cmd {
 	return textinput.Blink
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (m *RenameModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -66,66 +69,28 @@ func (m *RenameModal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// View renders the current state within the assigned terminal cells.
 func (m *RenameModal) View() string {
-	if m.canceled {
-		return ""
-	}
-
-	title := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(colorPrimary).
-		Render("✏ Rename Connection")
-
-	details := lipgloss.NewStyle().
-		Foreground(colorSubText).
-		Render(fmt.Sprintf("Current: %s (%s)", m.currentName, m.host))
-
-	prompt := lipgloss.NewStyle().
-		Foreground(colorInactive).
-		Render("Press Enter to confirm, Esc to cancel")
-
-	content := lipgloss.JoinVertical(lipgloss.Center,
-		title,
-		"\n",
-		details,
-		"\n",
-		m.textInput.View(),
-		"\n\n",
-		prompt,
-	)
-
-	// Wrap in a bordered box
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).
-		Align(lipgloss.Center).
-		Render(content)
-
-	// Center on screen
-	return lipgloss.Place(
-		m.width,
-		m.height,
-		lipgloss.Center,
-		lipgloss.Center,
-		box,
-	)
+	return formCard(m.width, m.height, "Rename   /   "+theme.Label(m.host), []string{"", formField(min(64, m.width-6), "Name", m.textInput, true), "", theme.Muted("Enter  Save     Esc  Cancel")}, "")
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (m *RenameModal) SetSize(width, height int) {
 	m.width = width
 	m.height = height
 }
 
+// IsConfirmed reports whether the user explicitly confirmed the action.
 func (m *RenameModal) IsConfirmed() bool {
 	return m.confirmed
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (m *RenameModal) IsCanceled() bool {
 	return m.canceled
 }
 
+// Value returns the current input for the parent action.
 func (m *RenameModal) Value() string {
 	return m.textInput.Value()
 }

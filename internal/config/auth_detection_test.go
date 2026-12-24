@@ -42,20 +42,18 @@ Host key-with-option
 		t.Fatalf("Failed to write test config: %v", err)
 	}
 
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t, tmpDir)
 
 	scm, err := NewSSHConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to create SSH config manager: %v", err)
 	}
 
-	if err := scm.parseSSHConfig(); err != nil {
+	if err := scm.Load(); err != nil {
 		t.Fatalf("Failed to parse SSH config: %v", err)
 	}
 
-	connections := scm.Config.Connections
+	connections := scm.ListConnections()
 	if len(connections) != 4 {
 		t.Fatalf("Expected 4 connections, got %d", len(connections))
 	}

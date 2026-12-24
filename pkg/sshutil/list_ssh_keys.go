@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// scanSSHKeys scans ~/.ssh and returns a sorted list of candidate private key paths.
+// ScanSSHKeys scans ~/.ssh and returns a sorted list of candidate private key paths.
 // It excludes files ending with .pub and common SSH config files.
 func ScanSSHKeys() []string {
 	home, err := os.UserHomeDir()

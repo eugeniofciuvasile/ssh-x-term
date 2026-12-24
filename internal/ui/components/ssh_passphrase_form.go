@@ -1,15 +1,16 @@
 package components
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
 	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
 )
 
+// SSHPassphraseForm collects a temporary private-key passphrase or SSH login password.
 type SSHPassphraseForm struct {
+	KeyFile    string
 	textInput  textinput.Model
 	Connection config.SSHConnection
 	submitted  bool
@@ -18,6 +19,7 @@ type SSHPassphraseForm struct {
 	height     int
 }
 
+// NewSSHPassphraseForm creates a masked SSH credential prompt.
 func NewSSHPassphraseForm(conn config.SSHConnection) *SSHPassphraseForm {
 	ti := textinput.New()
 	ti.Placeholder = "Key Passphrase or Password"
@@ -33,10 +35,12 @@ func NewSSHPassphraseForm(conn config.SSHConnection) *SSHPassphraseForm {
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (f *SSHPassphraseForm) Init() tea.Cmd {
 	return textinput.Blink
 }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (f *SSHPassphraseForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -58,56 +62,32 @@ func (f *SSHPassphraseForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return f, cmd
 }
 
+// View renders the current state within the assigned terminal cells.
 func (f *SSHPassphraseForm) View() string {
-	var content string
-
-	// Create a centered box
-	title := fmt.Sprintf("Authentication Required for '%s'", f.Connection.Name)
-	desc := fmt.Sprintf("Enter passphrase for key:\n%s", f.Connection.KeyFile)
-	if f.Connection.KeyFile == "" {
-		desc = fmt.Sprintf("Enter password for user '%s@%s':", f.Connection.Username, f.Connection.Host)
+	label, detail := "Password", f.Connection.Username+"@"+f.Connection.Host
+	if f.KeyFile != "" {
+		label, detail = "Passphrase", f.KeyFile
 	}
-
-	content = lipgloss.JoinVertical(lipgloss.Center,
-		sectionTitleStyle.Render(title),
-		"\n",
-		lipgloss.NewStyle().Foreground(colorSubText).Render(desc),
-		"\n",
-		f.textInput.View(),
-	)
-
-	// Border box
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).
-		Align(lipgloss.Center).
-		Render(content)
-
-	// Center on screen
-	return lipgloss.Place(
-		f.width,
-		max(f.height-3, 0),
-		lipgloss.Center,
-		lipgloss.Center,
-		formBox,
-	)
+	return formCard(f.width, f.height, "Authenticate   /   "+theme.Label(f.Connection.Name), []string{theme.Muted(theme.Label(detail)), "", formField(min(64, f.width-6), label, f.textInput, true), "", theme.Muted("Used for this connection only.")}, "")
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (f *SSHPassphraseForm) SetSize(width, height int) {
 	f.width = width
 	f.height = height
 }
 
+// IsSubmitted reports whether the form is ready for its parent to process.
 func (f *SSHPassphraseForm) IsSubmitted() bool {
 	return f.submitted
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (f *SSHPassphraseForm) IsCanceled() bool {
 	return f.canceled
 }
 
+// Value returns the current input for the parent action.
 func (f *SSHPassphraseForm) Value() string {
 	return f.textInput.Value()
 }

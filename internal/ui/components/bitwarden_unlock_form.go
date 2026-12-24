@@ -3,10 +3,13 @@ package components
 import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 )
 
+// BitwardenUnlockForm collects the master password for a locked vault.
 type BitwardenUnlockForm struct {
+	Account       config.BitwardenConfig
 	passwordInput textinput.Model
 	submitted     bool
 	canceled      bool
@@ -15,6 +18,7 @@ type BitwardenUnlockForm struct {
 	height        int
 }
 
+// NewBitwardenUnlockForm creates a Bitwarden unlock form.
 func NewBitwardenUnlockForm() *BitwardenUnlockForm {
 	ti := textinput.New()
 	ti.Placeholder = "Vault Password"
@@ -30,6 +34,7 @@ func NewBitwardenUnlockForm() *BitwardenUnlockForm {
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (f *BitwardenUnlockForm) Init() tea.Cmd {
 	return textinput.Blink
 }
@@ -62,70 +67,38 @@ func (f *BitwardenUnlockForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return f, cmd
 }
 
+// View shows the selected server and account alongside the unlock prompt.
 func (f *BitwardenUnlockForm) View() string {
-	if f.canceled {
-		return ""
-	}
-
-	// Build the core content box
-	content := lipgloss.JoinVertical(lipgloss.Center,
-		"Enter your Bitwarden vault password:",
-		"\n",
-		f.passwordInput.View(),
-	)
-
-	if f.errorMsg != "" {
-		content = lipgloss.JoinVertical(lipgloss.Center,
-			content,
-			"\n",
-			errorStyle.Render(f.errorMsg),
-		)
-	}
-
-	// Key Point 3: Calculate Layout using Place()
-	// We subtract 2 from height to account for the global header/footer
-	availableHeight := max(f.height-3, 0)
-
-	// Wrap in a nice border or container style if desired
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).            // Fixed width for the box
-		Align(lipgloss.Left). // Align text inside the box to the left
-		Render(content)
-
-	return lipgloss.Place(
-		f.width,
-		availableHeight,
-		lipgloss.Center,
-		lipgloss.Center,
-		formBox,
-	)
+	return vaultCredentialCard(f.width, f.height, f.Account, "Unlock Bitwarden", "Password", f.passwordInput, f.errorMsg)
 }
 
-// Key Point 4: Public SetSize method
+// SetSize updates the available cell dimensions after a terminal resize.
 func (f *BitwardenUnlockForm) SetSize(width, height int) {
 	f.width = width
 	f.height = height
 }
 
+// IsSubmitted reports whether the form is ready for its parent to process.
 func (f *BitwardenUnlockForm) IsSubmitted() bool {
 	return f.submitted
 }
 
+// IsCanceled reports whether the user dismissed this control.
 func (f *BitwardenUnlockForm) IsCanceled() bool {
 	return f.canceled
 }
 
+// Password returns the submitted master password for the immediate authentication step.
 func (f *BitwardenUnlockForm) Password() string {
 	return f.passwordInput.Value()
 }
 
+// SetError shows an authentication error in the form.
 func (f *BitwardenUnlockForm) SetError(msg string) {
 	f.errorMsg = msg
 }
 
+// ResetSubmitted allows the form to process another submission.
 func (f *BitwardenUnlockForm) ResetSubmitted() {
 	f.submitted = false
 }

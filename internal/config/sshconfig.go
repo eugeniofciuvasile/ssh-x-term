@@ -2,618 +2,275 @@ package config
 
 import (
 	"bufio"
-	"crypto/rand"
-	"encoding/hex"
+	"cmp"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
+	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
-	"time"
-
-	keyring "github.com/zalando/go-keyring"
 )
 
-const (
-	sshConfigFileName   = "config"
-	sshKeyringService   = "ssh-x-term"
-	sxtCommentPrefix    = "#sxt:"
-	migrationMarkerFile = ".migration_done"
-)
-
-// SSHConfigManager handles loading, parsing, and persisting SSH host configs and tunnels
-type SSHConfigManager struct {
-	ConfigPath string
-	Config     *Config
-}
-
-// NewSSHConfigManager initializes an SSHConfigManager targeting ~/.ssh/config
-func NewSSHConfigManager() (*SSHConfigManager, error) {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		log.Printf("Failed to get user home directory: %v", err)
-		return nil, err
+// ValidAlias limits discovery to literal destinations. No option arguments,
+// user prefixes, wildcard rules, negations or shell syntax.
+func ValidAlias(s string) bool {
+	if s == "" || s[0] == '-' {
+		return false
 	}
-
-	sshDir := filepath.Join(homeDir, ".ssh")
-	if err := os.MkdirAll(sshDir, 0700); err != nil {
-		log.Printf("Failed to create .ssh directory: %v", err)
-		return nil, err
-	}
-
-	configPath := filepath.Join(sshDir, sshConfigFileName)
-
-	return &SSHConfigManager{
-		ConfigPath: configPath,
-		Config:     NewConfig(),
-	}, nil
-}
-
-// parseSSHConfig parses the SSH config file and extracts connections
-func (scm *SSHConfigManager) parseSSHConfig() error {
-	file, err := os.Open(scm.ConfigPath)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+	for _, ch := range s {
+		if ch <= ' ' || strings.ContainsRune("!@*?\\/\"'`$;&|<>(){}#=,", ch) || ch == 127 {
+			return false
 		}
-		return err
 	}
-	defer file.Close()
+	return true
+}
 
-	scanner := bufio.NewScanner(file)
-	var currentConn *SSHConnection
-	var sxtMetadata map[string]string
-	var sxtTunnels []string
-	connections := []SSHConnection{}
+// splitDirective handles optional '=' and quoted paths for the discovery
+// subset. Semantic validation happens during resolution.
+func splitDirective(line string) (string, []string) {
+	i := strings.IndexAny(line, " \t=")
+	if i < 0 {
+		return strings.ToLower(line), nil
+	}
+	key := strings.ToLower(line[:i])
+	value := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line[i:]), "="))
+	var fields []string
+	var word strings.Builder
+	var quote byte
+	for i := 0; i < len(value); i++ {
+		b := value[i]
+		switch {
+		case b == '\\' && i+1 < len(value) && strings.ContainsRune("\\\"' \t", rune(value[i+1])):
+			i++
+			word.WriteByte(value[i])
+		case quote != 0:
+			if b == quote {
+				quote = 0
+			} else {
+				word.WriteByte(b)
+			}
+		case b == '"' || b == '\'':
+			quote = b
+		case b == '#' && word.Len() == 0:
+			return key, fields
+		case b == ' ' || b == '\t':
+			if word.Len() > 0 {
+				fields = append(fields, word.String())
+				word.Reset()
+			}
+		default:
+			word.WriteByte(b)
+		}
+	}
+	if word.Len() > 0 {
+		fields = append(fields, word.String())
+	}
+	return key, fields
+}
 
+func readMetadata(c *SSHConnection, key, value string) {
+	switch key {
+	case "id":
+		c.ID = value
+	case "name":
+		c.Name = value
+	case "notes":
+		c.Notes = value
+	case "public_key":
+		c.PublicKey = value
+	case "organization_id":
+		c.OrganizationID = value
+	case "use_password":
+		c.UsePassword = value == "true"
+	case "pinned":
+		c.Pinned = value == "true"
+	case "order":
+		c.Order, _ = strconv.Atoi(value)
+	case "tunnel":
+		var t TunnelConfig
+		if json.Unmarshal([]byte(value), &t) == nil {
+			c.Tunnels = append(c.Tunnels, t)
+		}
+	}
+}
+
+// Keep file order for first-value-wins while indexing literal Host blocks.
+// A large list of unrelated aliases should not require quadratic work.
+type sshRules struct {
+	dir, localUser string
+	files          int
+	root           *ruleFile
+	aliases        []string
+	metadata       map[string]SSHConnection
+	authSet        map[string]bool
+}
+
+type ruleFile struct {
+	general []*section
+	literal map[string][]*section
+}
+
+type section struct {
+	line      int
+	condition directive
+	fields    []directive
+}
+
+type directive struct {
+	key      string
+	args     []string
+	includes []*ruleFile
+}
+
+func parseRules(path string) (*sshRules, error) {
+	r := &sshRules{dir: filepath.Dir(path), metadata: make(map[string]SSHConnection), authSet: make(map[string]bool)}
+	if u, err := user.Current(); err == nil {
+		r.localUser = u.Username
+	}
+	file, err := r.read(path, 0)
+	if err != nil {
+		return nil, err
+	}
+	r.root = file
+	return r, nil
+}
+
+func aliasID(alias string) string {
+	sum := sha256.Sum256([]byte("openssh\x00" + strings.ToLower(alias)))
+	return fmt.Sprintf("ssh-%x", sum[:16])
+}
+
+func (r *sshRules) read(path string, depth int) (*ruleFile, error) {
+	if depth > 16 || r.files >= 4096 {
+		return nil, fmt.Errorf("SSH Include limit exceeded at %s", path)
+	}
+	file := &ruleFile{literal: make(map[string][]*section)}
+	info, err := os.Stat(path)
+	if depth == 0 && errors.Is(err, os.ErrNotExist) {
+		return file, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("expected a regular SSH configuration file at %s", path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	r.files++
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(nil, 1024*1024)
+	current := &section{}
+	file.general = append(file.general, current)
+	var meta SSHConnection
+	var authSet bool
+	lineNo := 0
 	for scanner.Scan() {
+		lineNo++
 		line := strings.TrimSpace(scanner.Text())
-
-		// Parse sxt metadata comments
-		if strings.HasPrefix(line, sxtCommentPrefix) {
-			metadata := strings.TrimPrefix(line, sxtCommentPrefix)
-			parts := strings.SplitN(metadata, "=", 2)
-			if len(parts) == 2 {
-				key := strings.TrimSpace(parts[0])
-				value := strings.TrimSpace(parts[1])
-				if key == "tunnel" {
-					sxtTunnels = append(sxtTunnels, value)
-				} else {
-					if sxtMetadata == nil {
-						sxtMetadata = make(map[string]string)
-					}
-					sxtMetadata[key] = value
+		if field, ok := strings.CutPrefix(line, "#sxt:"); ok {
+			if k, v, ok := strings.Cut(field, "="); ok {
+				readMetadata(&meta, strings.TrimSpace(k), strings.TrimSpace(v))
+				if strings.TrimSpace(k) == "use_password" {
+					authSet = true
 				}
 			}
 			continue
 		}
-
-		// Skip empty lines and regular comments
 		if line == "" || strings.HasPrefix(line, "#") {
-			// Reset metadata on empty line or regular comment if we're not in a Host block
-			if currentConn == nil {
-				sxtMetadata = nil
-				sxtTunnels = nil
-			}
 			continue
 		}
-
-		// Parse SSH config directives
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
+		key, args := splitDirective(line)
+		// Older SXT writers used the display name verbatim as the Host
+		// argument. Only collapse words when both pieces of SXT metadata
+		// identify the same label. Untagged "Host a b" remains two aliases.
+		legacy := key == "host" && meta.ID != "" && strings.Contains(meta.Name, " ") &&
+			strings.Join(args, " ") == strings.Join(strings.Fields(meta.Name), " ")
+		if legacy {
+			args = []string{meta.Name}
+		}
+		d := directive{key: key, args: args}
+		switch key {
+		case "host", "match":
+			current = &section{line: lineNo, condition: d}
+			if key == "host" {
+				for _, alias := range args {
+					if !legacy && !ValidAlias(alias) {
+						continue
+					}
+					lower := strings.ToLower(alias)
+					if _, ok := r.metadata[lower]; !ok {
+						r.aliases = append(r.aliases, alias)
+						r.metadata[lower] = meta
+						if authSet {
+							r.authSet[lower] = true
+						}
+					}
+					meta, authSet = SSHConnection{}, false
+				}
+			}
+			meta, authSet = SSHConnection{}, false
+			if key == "host" && len(args) == 1 && (legacy || ValidAlias(args[0])) {
+				lower := strings.ToLower(args[0])
+				file.literal[lower] = append(file.literal[lower], current)
+			} else {
+				file.general = append(file.general, current)
+			}
 			continue
-		}
-
-		keyword := strings.ToLower(fields[0])
-		value := strings.Join(fields[1:], " ")
-
-		if keyword == "host" {
-			// Save previous connection if exists
-			if currentConn != nil {
-				// If no explicit metadata about use_password
-				if sxtMetadata == nil || sxtMetadata["use_password"] == "" {
-					// Only force password auth if no key file AND UsePassword wasn't explicitly set to false
-					if currentConn.KeyFile == "" && currentConn.UsePassword {
-						currentConn.UsePassword = true
+		case "include":
+			for _, pattern := range args {
+				if strings.ContainsAny(pattern, "%$") || (strings.HasPrefix(pattern, "~") && !strings.HasPrefix(pattern, "~/")) {
+					d.key = "dynamic-include"
+					continue
+				}
+				if strings.HasPrefix(pattern, "~/") {
+					pattern = filepath.Join(filepath.Dir(r.dir), pattern[2:])
+				} else if !filepath.IsAbs(pattern) {
+					pattern = filepath.Join(r.dir, pattern)
+				}
+				paths, err := filepath.Glob(pattern)
+				if err != nil {
+					return nil, fmt.Errorf("invalid Include in %s:%d: %w", path, lineNo, err)
+				}
+				for _, child := range paths {
+					nested, err := r.read(child, depth+1)
+					if err != nil {
+						return nil, err
 					}
-				}
-				connections = append(connections, *currentConn)
-			}
-
-			// Start new connection - default to password auth unless key file is found
-			currentConn = &SSHConnection{
-				Port:        22,    // Default SSH port
-				HostPattern: value, // Store the Host pattern
-				UsePassword: true,  // Default to password auth
-				Tunnels:     []TunnelConfig{},
-			}
-
-			// Apply metadata to new connection
-			if sxtMetadata != nil {
-				if id, ok := sxtMetadata["id"]; ok {
-					currentConn.ID = id
-				}
-				if name, ok := sxtMetadata["name"]; ok {
-					currentConn.Name = name
-				}
-				if notes, ok := sxtMetadata["notes"]; ok {
-					currentConn.Notes = notes
-				}
-				if usePassword, ok := sxtMetadata["use_password"]; ok {
-					currentConn.UsePassword = usePassword == "true"
-				}
-				if publicKey, ok := sxtMetadata["public_key"]; ok {
-					currentConn.PublicKey = publicKey
-				}
-				if orgID, ok := sxtMetadata["organization_id"]; ok {
-					currentConn.OrganizationID = orgID
-				}
-				if pinned, ok := sxtMetadata["pinned"]; ok {
-					currentConn.Pinned = pinned == "true"
-				}
-				if order, ok := sxtMetadata["order"]; ok {
-					if o, err := strconv.Atoi(order); err == nil {
-						currentConn.Order = o
-					}
-				}
-			}
-
-			// Apply tunnel metadata if any
-			for _, tunJSON := range sxtTunnels {
-				var tun TunnelConfig
-				if err := json.Unmarshal([]byte(tunJSON), &tun); err == nil {
-					currentConn.Tunnels = append(currentConn.Tunnels, tun)
-				}
-			}
-
-			// Generate ID if not set
-			if currentConn.ID == "" {
-				currentConn.ID = generateID()
-			}
-
-			// Set name from Host pattern if not set
-			if currentConn.Name == "" {
-				currentConn.Name = value
-			}
-
-			// Reset metadata for next host
-			sxtMetadata = nil
-			sxtTunnels = nil
-
-		} else if currentConn != nil {
-			switch keyword {
-			case "hostname":
-				currentConn.Host = value
-			case "port":
-				if port, err := strconv.Atoi(value); err == nil {
-					currentConn.Port = port
-				}
-			case "user":
-				currentConn.Username = value
-			case "identityfile":
-				currentConn.KeyFile = value
-				currentConn.UsePassword = false // Has key file, not password auth
-			case "identitiesonly", "pubkeyauthentication":
-				// These options indicate key-based authentication
-				if value == "yes" {
-					currentConn.UsePassword = false
-				}
-			case "preferredauthentications":
-				// Check if password is preferred over publickey
-				if strings.Contains(strings.ToLower(value), "publickey") {
-					currentConn.UsePassword = false
+					d.includes = append(d.includes, nested)
 				}
 			}
 		}
+		current.fields = append(current.fields, d)
 	}
-
-	// Save last connection
-	if currentConn != nil {
-		for _, tunJSON := range sxtTunnels {
-			var tun TunnelConfig
-			if err := json.Unmarshal([]byte(tunJSON), &tun); err == nil {
-				currentConn.Tunnels = append(currentConn.Tunnels, tun)
-			}
-		}
-		// If no explicit metadata about use_password
-		if sxtMetadata == nil || sxtMetadata["use_password"] == "" {
-			// If no key file AND UsePassword wasn't explicitly set to false by config options
-			// then default to password auth
-			if currentConn.KeyFile == "" && currentConn.UsePassword {
-				currentConn.UsePassword = true
-			}
-		}
-		connections = append(connections, *currentConn)
-	}
-
 	if err := scanner.Err(); err != nil {
-		return err
+		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-
-	scm.Config.Connections = connections
-	return nil
+	return file, nil
 }
 
-// writeSSHConfig writes connections to SSH config file
-func (scm *SSHConfigManager) writeSSHConfig() error {
-	// Write new config with all entries properly tagged
-	file, err := os.OpenFile(scm.ConfigPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	writer := bufio.NewWriter(file)
-
-	// Write all connections with sxt metadata
-	for i := range scm.Config.Connections {
-		conn := &scm.Config.Connections[i]
-
-		// Ensure ID exists
-		if conn.ID == "" {
-			conn.ID = generateID()
-		}
-
-		// Store password if it exists
-		if conn.Password != "" {
-			keyring.Set(sshKeyringService, conn.ID, conn.Password)
-			conn.Password = "" // Don't keep in memory
-		}
-
-		// Store sudo password if it exists
-		if conn.SudoPassword != "" {
-			keyring.Set(sshKeyringService, "sudo:"+conn.ID, conn.SudoPassword)
-			conn.SudoPassword = "" // Don't keep in memory
-		}
-
-		// Write metadata comments
-		fmt.Fprintf(writer, "%sid=%s\n", sxtCommentPrefix, conn.ID)
-		if conn.Name != "" {
-			fmt.Fprintf(writer, "%sname=%s\n", sxtCommentPrefix, conn.Name)
-		}
-		if conn.Notes != "" {
-			fmt.Fprintf(writer, "%snotes=%s\n", sxtCommentPrefix, conn.Notes)
-		}
-		fmt.Fprintf(writer, "%suse_password=%t\n", sxtCommentPrefix, conn.UsePassword)
-		if conn.PublicKey != "" {
-			fmt.Fprintf(writer, "%spublic_key=%s\n", sxtCommentPrefix, conn.PublicKey)
-		}
-		if conn.OrganizationID != "" {
-			fmt.Fprintf(writer, "%sorganization_id=%s\n", sxtCommentPrefix, conn.OrganizationID)
-		}
-		if conn.Pinned {
-			fmt.Fprintf(writer, "%spinned=true\n", sxtCommentPrefix)
-		}
-		if conn.Order != 0 {
-			fmt.Fprintf(writer, "%sorder=%d\n", sxtCommentPrefix, conn.Order)
-		}
-
-		// Write tunnel metadata
-		for _, tun := range conn.Tunnels {
-			if tunBytes, err := json.Marshal(tun); err == nil {
-				fmt.Fprintf(writer, "%stunnel=%s\n", sxtCommentPrefix, string(tunBytes))
-			}
-		}
-
-		// Write SSH config
-		hostPattern := conn.HostPattern
-		if hostPattern == "" {
-			// Fallback to Name or Host if HostPattern not set
-			hostPattern = conn.Name
-			if hostPattern == "" {
-				hostPattern = conn.Host
-			}
-		}
-		fmt.Fprintf(writer, "Host %s\n", hostPattern)
-
-		if conn.Host != "" {
-			fmt.Fprintf(writer, "    HostName %s\n", conn.Host)
-		}
-		if conn.Port != 0 && conn.Port != 22 {
-			fmt.Fprintf(writer, "    Port %d\n", conn.Port)
-		}
-		if conn.Username != "" {
-			fmt.Fprintf(writer, "    User %s\n", conn.Username)
-		}
-		if conn.KeyFile != "" {
-			fmt.Fprintf(writer, "    IdentityFile %s\n", conn.KeyFile)
-		}
-
-		// Write OpenSSH port forward directives for enabled tunnels
-		for _, tun := range conn.Tunnels {
-			if tun.Enabled {
-				bindHost := tun.BindHost
-				if bindHost == "" {
-					bindHost = "127.0.0.1"
-				}
-				switch tun.Type {
-				case TunnelTypeLocal:
-					targetHost := tun.TargetHost
-					if targetHost == "" {
-						targetHost = "127.0.0.1"
-					}
-					fmt.Fprintf(writer, "    LocalForward %s:%d %s:%d\n", bindHost, tun.BindPort, targetHost, tun.TargetPort)
-				case TunnelTypeRemote:
-					targetHost := tun.TargetHost
-					if targetHost == "" {
-						targetHost = "127.0.0.1"
-					}
-					fmt.Fprintf(writer, "    RemoteForward %s:%d %s:%d\n", bindHost, tun.BindPort, targetHost, tun.TargetPort)
-				case TunnelTypeDynamic:
-					fmt.Fprintf(writer, "    DynamicForward %s:%d\n", bindHost, tun.BindPort)
-				}
-			}
-		}
-
-		fmt.Fprintf(writer, "\n")
-	}
-
-	return writer.Flush()
-}
-
-// AddConnection stores an SSH connection in the SSH config.
-func (scm *SSHConfigManager) AddConnection(conn SSHConnection) error {
-	// Generate ID if not set
-	if conn.ID == "" {
-		conn.ID = generateID()
-	}
-
-	// Handle password securely using keyring
-	if conn.Password != "" {
-		if err := keyring.Set(sshKeyringService, conn.ID, conn.Password); err != nil {
-			log.Printf("Failed to store password in keyring: %v", err)
-			return err
-		}
-		conn.Password = ""
-	}
-
-	// Handle sudo password securely using keyring
-	if conn.SudoPassword != "" {
-		if err := keyring.Set(sshKeyringService, "sudo:"+conn.ID, conn.SudoPassword); err != nil {
-			log.Printf("Failed to store sudo password in keyring: %v", err)
-			return err
-		}
-		conn.SudoPassword = ""
-	}
-
-	// Check if connection already exists
-	for i, existing := range scm.Config.Connections {
-		if existing.ID == conn.ID {
-			scm.Config.Connections[i] = conn
-			return scm.Save()
-		}
-	}
-
-	scm.Config.Connections = append(scm.Config.Connections, conn)
-	return scm.Save()
-}
-
-// EditConnection updates an existing SSH connection in the configuration.
-func (scm *SSHConfigManager) EditConnection(conn SSHConnection) error {
-	// Handle password securely using keyring
-	if conn.Password != "" {
-		if err := keyring.Set(sshKeyringService, conn.ID, conn.Password); err != nil {
-			log.Printf("Failed to store password in keyring: %v", err)
-			return err
-		}
-		conn.Password = ""
-	}
-
-	// Handle sudo password securely using keyring
-	if conn.SudoPassword != "" {
-		if err := keyring.Set(sshKeyringService, "sudo:"+conn.ID, conn.SudoPassword); err != nil {
-			log.Printf("Failed to store sudo password in keyring: %v", err)
-			return err
-		}
-		conn.SudoPassword = ""
-	}
-
-	for i, existing := range scm.Config.Connections {
-		if existing.ID == conn.ID {
-			scm.Config.Connections[i] = conn
-			return scm.Save()
-		}
-	}
-
-	log.Printf("Connection with ID %s not found for edit", conn.ID)
-	return errors.New("connection with ID " + conn.ID + " not found")
-}
-
-// DeleteConnection removes an SSH connection from the configuration and keyring.
-func (scm *SSHConfigManager) DeleteConnection(id string) error {
-	// Remove password from keyring
-	if err := keyring.Delete(sshKeyringService, id); err != nil {
-		log.Printf("Failed to delete password from keyring (may not exist): %v", err)
-	}
-
-	// Remove sudo password from keyring
-	if err := keyring.Delete(sshKeyringService, "sudo:"+id); err != nil {
-		log.Printf("Failed to delete sudo password from keyring (may not exist): %v", err)
-	}
-
-	for i, conn := range scm.Config.Connections {
-		if conn.ID == id {
-			scm.Config.Connections = append(scm.Config.Connections[:i], scm.Config.Connections[i+1:]...)
-			return scm.Save()
-		}
-	}
-
-	log.Printf("Connection with ID %s not found for deletion", id)
-	return errors.New("connection with ID " + id + " not found")
-}
-
-// GetConnection retrieves an SSH connection, including its password if stored.
-func (scm *SSHConfigManager) GetConnection(id string) (SSHConnection, bool) {
-	for _, conn := range scm.Config.Connections {
-		if conn.ID == id {
-			// Retrieve password or passphrase from keyring
-			// For key-based auth, use "passphrase:" prefix; for password auth, use ID directly
-			var keyringKey string
-			if conn.UsePassword {
-				keyringKey = id
-			} else {
-				keyringKey = "passphrase:" + id
-			}
-
-			password, err := keyring.Get(sshKeyringService, keyringKey)
-			if err != nil {
-				log.Printf("Failed to retrieve password from keyring (key: %s): %v", keyringKey, err)
-			} else {
-				conn.Password = password
-				log.Printf("Retrieved password from keyring for connection ID: %s (key: %s)", id, keyringKey)
-			}
-
-			// Retrieve sudo password from keyring
-			sudoPassword, err := keyring.Get(sshKeyringService, "sudo:"+id)
-			if err != nil {
-				log.Printf("Failed to retrieve sudo password from keyring (key: %s): %v", "sudo:"+id, err)
-			} else {
-				conn.SudoPassword = sudoPassword
-				log.Printf("Retrieved sudo password from keyring for connection ID: %s", id)
-			}
-
-			return conn, true
-		}
-	}
-	return SSHConnection{}, false
-}
-
-// ListConnections retrieves all SSH connections, excluding passwords for security.
-func (scm *SSHConfigManager) ListConnections() []SSHConnection {
-	return scm.Config.Connections
-}
-
-// Load loads the SSH connections from the SSH config file.
-func (scm *SSHConfigManager) Load() error {
-	err := scm.parseSSHConfig()
-	if err != nil {
-		return err
-	}
-
-	// Check if migration is needed (no marker file exists)
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-
-	sxtConfigDir := filepath.Join(homeDir, ".config", "ssh-x-term")
-	migrationMarkerPath := filepath.Join(sxtConfigDir, migrationMarkerFile)
-
-	if _, err := os.Stat(migrationMarkerPath); os.IsNotExist(err) {
-		// First load - perform migration
-		log.Println("First load detected, performing initial migration...")
-
-		// Create backup before migration
-		if _, err := os.Stat(scm.ConfigPath); err == nil && len(scm.Config.Connections) > 0 {
-			backupPath := fmt.Sprintf("%s.backup.%s", scm.ConfigPath, getTimestamp())
-			if err := copyFile(scm.ConfigPath, backupPath); err != nil {
-				log.Printf("Warning: failed to create backup: %v", err)
-			} else {
-				log.Printf("Created initial migration backup at: %s", backupPath)
-			}
-		}
-
-		// Try to recover passwords for all connections
-		for i := range scm.Config.Connections {
-			conn := &scm.Config.Connections[i]
-
-			// Ensure ID exists
-			if conn.ID == "" {
-				conn.ID = generateID()
-			}
-
-			// Try to recover password if not set
-			if conn.UsePassword && conn.Password == "" {
-				recoveredPassword := tryRecoverPassword(*conn)
-				if recoveredPassword != "" {
-					// Store password with proper ID
-					keyring.Set(sshKeyringService, conn.ID, recoveredPassword)
-					log.Printf("Recovered password for connection: %s", conn.Name)
-				}
-			}
-		}
-
-		// Save the migrated config
-		if err := scm.Save(); err != nil {
-			log.Printf("Warning: failed to save migrated config: %v", err)
-			return err
-		}
-
-		// Create the marker file
-		if err := os.MkdirAll(sxtConfigDir, 0755); err != nil {
-			log.Printf("Warning: failed to create config directory: %v", err)
-		} else {
-			markerContent := fmt.Sprintf("SSH config migration completed at: %s\n", time.Now().Format(time.RFC3339))
-			if err := os.WriteFile(migrationMarkerPath, []byte(markerContent), 0644); err != nil {
-				log.Printf("Warning: failed to create migration marker: %v", err)
-			} else {
-				log.Printf("Created migration marker at: %s", migrationMarkerPath)
-			}
-		}
-
-		log.Println("Initial migration completed successfully")
-	}
-
-	return nil
-}
-
-// Save saves the SSH connections to the SSH config file.
-func (scm *SSHConfigManager) Save() error {
-	return scm.writeSSHConfig()
-}
-
-// Helper function to generate unique ID
-func generateID() string {
-	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		// Fallback to timestamp-based ID if random fails
-		return fmt.Sprintf("sxt-%d", os.Getpid())
-	}
-	return fmt.Sprintf("sxt-%s", hex.EncodeToString(b))
-}
-
-// Helper function to get timestamp for backup files
-func getTimestamp() string {
-	// Format: YYYYMMDD-HHMMSS
-	return time.Now().Format("20060102-150405")
-}
-
-// tryRecoverPassword attempts to recover password from keyring using various strategies
-func tryRecoverPassword(conn SSHConnection) string {
-	// Try strategies in order of likelihood
-	strategies := []string{
-		conn.ID,          // Original ID
-		conn.HostPattern, // Host pattern
-		conn.Host,        // Hostname
-		fmt.Sprintf("%s@%s", conn.Username, conn.Host), // user@host
-	}
-
-	for _, id := range strategies {
-		if id == "" {
+func (f *ruleFile) apply(s *resolution) {
+	sections := slices.Concat(f.general, f.literal[strings.ToLower(s.alias)])
+	slices.SortFunc(sections, func(a, b *section) int { return cmp.Compare(a.line, b.line) })
+	for _, block := range sections {
+		if !s.matches(block.condition) {
 			continue
 		}
-		password, err := keyring.Get(sshKeyringService, id)
-		if err == nil && password != "" {
-			log.Printf("Recovered password for connection using ID: %s", id)
-			// Store with proper ID for future use
-			if conn.ID != "" && id != conn.ID {
-				keyring.Set(sshKeyringService, conn.ID, password)
+		for _, d := range block.fields {
+			if d.key == "include" {
+				for _, child := range d.includes {
+					child.apply(s)
+				}
+			} else {
+				s.set(d)
 			}
-			return password
 		}
 	}
-
-	return ""
-}
-
-// Helper function to copy file
-func copyFile(src, dst string) error {
-	input, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, input, 0600)
 }

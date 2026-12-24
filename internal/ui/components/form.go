@@ -1,18 +1,16 @@
 package components
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/eugeniofciuvasile/ssh-x-term/pkg/sshutil"
-
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/pkg/sshutil"
 )
 
 // ConnectionForm represents a form for creating/editing connections
@@ -37,8 +35,13 @@ type ConnectionForm struct {
 // list item type for key paths
 type keyItem string
 
-func (k keyItem) Title() string       { return string(k) }
+// Title returns the primary label for the row.
+func (k keyItem) Title() string { return string(k) }
+
+// Description returns the secondary text for the row.
 func (k keyItem) Description() string { return "" }
+
+// FilterValue returns the searchable label for this list item.
 func (k keyItem) FilterValue() string { return string(k) }
 
 // NewConnectionForm creates a new connection form
@@ -374,106 +377,7 @@ func (m *ConnectionForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// View renders the form
-func (m *ConnectionForm) View() string {
-	var b strings.Builder
-
-	// Title
-	title := "Add SSH Connection"
-	if m.editing {
-		title = "Edit SSH Connection"
-	}
-	b.WriteString(sectionTitleStyle.Render(title))
-	b.WriteString("\n\n")
-
-	// Helper for rendering labels
-	label := func(text string) string {
-		return lipgloss.NewStyle().Foreground(colorSubText).Render(text)
-	}
-
-	// Render standard inputs
-	b.WriteString(label("Name") + "\n")
-	b.WriteString(m.inputs[0].View() + "\n\n")
-
-	b.WriteString(label("Host") + "\n")
-	b.WriteString(m.inputs[1].View() + "\n\n")
-
-	b.WriteString(label("Port") + "\n")
-	b.WriteString(m.inputs[2].View() + "\n\n")
-
-	b.WriteString(label("Username") + "\n")
-	b.WriteString(m.inputs[3].View() + "\n\n")
-
-	// Auth method header
-	authMethod := "Using Password Authentication"
-	if !m.usePassword {
-		authMethod = "Using SSH Key Authentication"
-	}
-	authHint := lipgloss.NewStyle().Foreground(colorInactive).Render("(Ctrl+P to toggle)")
-	b.WriteString(fmt.Sprintf("%s %s\n", label(authMethod), authHint))
-
-	// Render conditional input
-	if m.usePassword {
-		b.WriteString(m.inputs[5].View()) // Password
-	} else {
-		// SSH Key input
-		b.WriteString(m.inputs[4].View())
-
-		// Render dropdown under SSH key input
-		if m.dropdownOpen {
-			dropdownBox := lipgloss.NewStyle().
-				MarginLeft(2).
-				Border(lipgloss.RoundedBorder()).
-				BorderForeground(lipgloss.Color("63")).
-				Padding(0, 1).
-				Render(m.keyList.View())
-			b.WriteString("\n" + dropdownBox)
-		}
-
-		// Also show key passphrase field if it's not empty or focused
-		b.WriteString("\n\n")
-		b.WriteString(label("Key Passphrase (optional)") + "\n")
-		b.WriteString(m.inputs[5].View())
-	}
-	b.WriteString("\n\n")
-
-	// Sudo password field
-	b.WriteString(label("Sudo / User Password (optional)") + "\n")
-	b.WriteString(m.inputs[6].View() + "\n\n")
-
-	// Render submit button (Index 8)
-	button := blurredButton
-	if m.focusIndex == 8 {
-		button = focusedButton
-	}
-	b.WriteString(button)
-
-	// Show error message if any
-	if m.errorMessage != "" {
-		b.WriteString("\n\n")
-		b.WriteString(errorStyle.Render(m.errorMessage))
-	}
-
-	// Wrap content in a bordered box (Left aligned content)
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(60).            // Fixed width for the box
-		Align(lipgloss.Left). // Align text inside the box to the left
-		Render(b.String())
-
-	// Center the box on the screen
-	availableHeight := max(m.height-3, 0)
-	return lipgloss.Place(
-		m.width,
-		availableHeight,
-		lipgloss.Center, // Horizontal Center
-		lipgloss.Center, // Vertical Center
-		formBox,
-	)
-}
-
+// SetSize updates the available cell dimensions after a terminal resize.
 func (m *ConnectionForm) SetSize(width, height int) {
 	m.width = width
 	m.height = height
@@ -516,7 +420,7 @@ func (m *ConnectionForm) validateForm() (bool, string) {
 	}
 
 	// If using key authentication, key path must not be empty
-	if !m.usePassword && strings.TrimSpace(m.inputs[4].Value()) == "" {
+	if !m.usePassword && len(m.connection.PrivateKey) == 0 && strings.TrimSpace(m.inputs[4].Value()) == "" {
 		return false, "SSH key path is required for key authentication"
 	}
 
@@ -546,8 +450,8 @@ func (m *ConnectionForm) updateConnection() {
 	m.connection.Port = port
 	m.connection.Username = m.inputs[3].Value()
 	m.connection.KeyFile = strings.TrimSpace(m.inputs[4].Value())
-	m.connection.Password = strings.TrimSpace(m.inputs[5].Value())
-	m.connection.SudoPassword = strings.TrimSpace(m.inputs[6].Value())
+	m.connection.Password = m.inputs[5].Value()
+	m.connection.SudoPassword = m.inputs[6].Value()
 	m.connection.UsePassword = m.usePassword
 }
 

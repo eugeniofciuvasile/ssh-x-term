@@ -10,8 +10,10 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
 	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/ui/theme"
 )
 
 // TunnelForm is a form for adding or editing a tunnel configuration
@@ -173,7 +175,7 @@ func (tf *TunnelForm) updatePortStatus() {
 
 	res := tunnel.CheckLocalPort(host, port)
 	if res.Available {
-		tf.portStatus = lipgloss.NewStyle().Foreground(lipgloss.Color("#50FA7B")).Render(fmt.Sprintf("✓ Port %d is available", port))
+		tf.portStatus = lipgloss.NewStyle().Foreground(theme.P.Good).Render(fmt.Sprintf("✓ Port %d is available", port))
 	} else if isPortInUseError(res.Error) {
 		next := tunnel.FindNextAvailablePort(host, port+1)
 		tf.portStatus = lipgloss.NewStyle().Foreground(colorError).Render(fmt.Sprintf("⚠ Port %d is in use! Next free: %d", port, next))
@@ -216,6 +218,10 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tf.tunnelType = config.TunnelTypeRemote
 			case config.TunnelTypeRemote:
 				tf.tunnelType = config.TunnelTypeDynamic
+				if tf.focusIndex == 3 || tf.focusIndex == 4 {
+					tf.focusIndex = 5
+					tf.updateFocus()
+				}
 			case config.TunnelTypeDynamic:
 				tf.tunnelType = config.TunnelTypeLocal
 			}
@@ -227,16 +233,17 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tf.autoStart = !tf.autoStart
 			return tf, nil
 
-		case "tab", "down":
-			tf.focusIndex = (tf.focusIndex + 1) % (len(tf.inputs) + 2) // +2 for Type and Submit button
+		case "tab", "down", "shift+tab", "up":
+			step := 1
+			if msg.String() == "shift+tab" || msg.String() == "up" {
+				step = -1
+			}
+			tf.focusIndex = (tf.focusIndex + step + len(tf.inputs) + 1) % (len(tf.inputs) + 1)
+			if tf.tunnelType == config.TunnelTypeDynamic && (tf.focusIndex == 3 || tf.focusIndex == 4) {
+				tf.focusIndex += 2 * step
+			}
 			tf.updateFocus()
 			return tf, nil
-
-		case "shift+tab", "up":
-			tf.focusIndex = (tf.focusIndex - 1 + len(tf.inputs) + 2) % (len(tf.inputs) + 2)
-			tf.updateFocus()
-			return tf, nil
-
 		case "enter":
 			// If on submit button or last input, submit form
 			if tf.focusIndex == len(tf.inputs)+1 || tf.focusIndex == len(tf.inputs) {
@@ -248,9 +255,7 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return tf, nil
 			}
 			// Move to next field
-			tf.focusIndex++
-			tf.updateFocus()
-			return tf, nil
+			return tf.Update(tea.KeyMsg{Type: tea.KeyTab})
 		}
 	}
 
@@ -303,116 +308,25 @@ func (tf *TunnelForm) validate() error {
 
 // View renders the centered card containing the interactive tunnel form
 func (tf *TunnelForm) View() string {
-	var sb strings.Builder
-
-	title := "Add Port Forwarding Tunnel"
+	w := min(64, tf.width-6)
+	title := "New tunnel"
 	if tf.editing {
-		title = "Edit Port Forwarding Tunnel"
+		title = "Edit tunnel"
 	}
-	sb.WriteString(formTitleStyle.Render(fmt.Sprintf("%s for %s", title, tf.Connection.Name)))
-	sb.WriteString("\n\n")
-
-	if tf.errorMessage != "" {
-		sb.WriteString(errorStyle.Render("Error: " + tf.errorMessage))
-		sb.WriteString("\n\n")
-	}
-
-	// 1. Name Input
-	sb.WriteString(lipgloss.NewStyle().Bold(true).Render("Tunnel Name:"))
-	sb.WriteString("\n")
-	sb.WriteString(tf.inputs[0].View())
-	sb.WriteString("\n\n")
-
-	// 2. Tunnel Type Selector
-	sb.WriteString(lipgloss.NewStyle().Bold(true).Render("Tunnel Type (Press Ctrl+T to cycle):"))
-	sb.WriteString("\n")
-	typeLocal := "[ Local (-L) ]"
-	typeRemote := "[ Remote (-R) ]"
-	typeDynamic := "[ Dynamic SOCKS5 (-D) ]"
-
-	switch tf.tunnelType {
-	case config.TunnelTypeLocal:
-		typeLocal = focusedStyle.Bold(true).Render("► [ Local (-L) ] ◄")
-	case config.TunnelTypeRemote:
-		typeRemote = focusedStyle.Bold(true).Render("► [ Remote (-R) ] ◄")
-	case config.TunnelTypeDynamic:
-		typeDynamic = focusedStyle.Bold(true).Render("► [ Dynamic SOCKS5 (-D) ] ◄")
-	}
-	sb.WriteString(fmt.Sprintf("%s  %s  %s\n\n", typeLocal, typeRemote, typeDynamic))
-
-	// 3. Bind Host & Port
-	sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,
-		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Bold(true).Render("Bind Host:"),
-			tf.inputs[1].View(),
-		),
-		"   ",
-		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Bold(true).Render("Bind Port:"),
-			tf.inputs[2].View(),
-		),
-		"   ",
-		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Bold(true).Render("Port Status:"),
-			tf.portStatus,
-		),
-	))
-	sb.WriteString("\n\n")
-
-	// 4. Target Host & Port (Disabled for Dynamic SOCKS5)
+	field := func(i int, label string) string { return formField(w, label, tf.inputs[i], tf.focusIndex == i) }
+	rows := []string{field(0, "Name"), "", theme.Chip(strings.ToUpper(string(tf.tunnelType))) + "  " + theme.Muted("Ctrl+T  Change type"), "", field(1, "Bind host"), field(2, "Bind port"), "  " + tf.portStatus}
 	if tf.tunnelType != config.TunnelTypeDynamic {
-		sb.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,
-			lipgloss.JoinVertical(lipgloss.Left,
-				lipgloss.NewStyle().Bold(true).Render("Target Host:"),
-				tf.inputs[3].View(),
-			),
-			"   ",
-			lipgloss.JoinVertical(lipgloss.Left,
-				lipgloss.NewStyle().Bold(true).Render("Target Port:"),
-				tf.inputs[4].View(),
-			),
-		))
-		sb.WriteString("\n\n")
-	} else {
-		sb.WriteString(lipgloss.NewStyle().Foreground(colorSubText).Render("Target: Dynamic (Clients specify destination via SOCKS5 protocol)\n\n"))
+		rows = append(rows, field(3, "Target host"), field(4, "Target port"))
 	}
-
-	// 5. Auto Start Checkbox
-	autoStartCheck := "[ ] Auto-start when connecting to host"
+	rows = append(rows, field(5, "Notes"), "")
+	auto := "[ ]"
 	if tf.autoStart {
-		autoStartCheck = "[✓] Auto-start when connecting to host"
+		auto = "[✓]"
 	}
-	sb.WriteString(lipgloss.NewStyle().Foreground(colorAccent).Render(autoStartCheck + " (Press Ctrl+A to toggle)"))
-	sb.WriteString("\n\n")
-
-	// 6. Notes
-	sb.WriteString(lipgloss.NewStyle().Bold(true).Render("Notes:"))
-	sb.WriteString("\n")
-	sb.WriteString(tf.inputs[5].View())
-	sb.WriteString("\n\n")
-
-	// Submit button
-	btn := blurredButton
-	if tf.focusIndex == len(tf.inputs)+1 || tf.focusIndex == len(tf.inputs) {
-		btn = focusedButton
+	button := blurredButton
+	if tf.focusIndex == len(tf.inputs) {
+		button = focusedButton
 	}
-	sb.WriteString("\n")
-	sb.WriteString(btn)
-
-	// Wrap content in a bordered box matching other forms
-	formBox := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(colorPrimary).
-		Padding(1, 3).
-		Width(64).
-		Align(lipgloss.Left).
-		Render(sb.String())
-
-	return lipgloss.Place(
-		tf.width,
-		tf.height,
-		lipgloss.Center,
-		lipgloss.Center,
-		formBox,
-	)
+	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"), "", button)
+	return formCard(tf.width, tf.height, title+"   /   "+theme.Label(tf.Connection.Name), rows, tf.errorMessage)
 }

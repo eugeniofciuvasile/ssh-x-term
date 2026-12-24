@@ -5,7 +5,16 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zalando/go-keyring"
 )
+
+func isolatedHome(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	keyring.MockInit()
+}
 
 func TestSSHConfigParsing(t *testing.T) {
 	// Create a temporary directory for testing
@@ -45,9 +54,7 @@ Host regularhost
 	}
 
 	// Override home directory for testing
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t, tmpDir)
 
 	// Create SSH config manager
 	scm, err := NewSSHConfigManager()
@@ -128,9 +135,7 @@ func TestSSHConfigWriting(t *testing.T) {
 	}
 
 	// Override home directory for testing
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t, tmpDir)
 
 	// Create SSH config manager
 	scm, err := NewSSHConfigManager()
@@ -211,11 +216,9 @@ Host managed1
 	}
 
 	// Override home directory for testing
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t, tmpDir)
 
-	// Load and save to trigger rewrite
+	// An explicit application save must also leave the import unchanged.
 	scm, err := NewSSHConfigManager()
 	if err != nil {
 		t.Fatalf("Failed to create SSH config manager: %v", err)
@@ -229,145 +232,158 @@ Host managed1
 		t.Fatalf("Failed to save SSH config: %v", err)
 	}
 
-	// Read the file and verify all entries have sxt metadata now
-	data, err := os.ReadFile(configPath)
+	assertFile(t, configPath, configContent)
+}
+
+func assertFile(t *testing.T, path, want string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("Failed to read config file: %v", err)
+		t.Fatal(err)
 	}
-
-	content := string(data)
-
-	// Count Host entries
-	hostCount := 0
-	sxtIDCount := 0
-	for _, line := range strings.Split(content, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "Host ") {
-			hostCount++
-		}
-		if strings.HasPrefix(strings.TrimSpace(line), "#sxt:id=") {
-			sxtIDCount++
-		}
-	}
-
-	if hostCount != 2 {
-		t.Errorf("Expected 2 Host entries, got %d", hostCount)
-	}
-
-	if sxtIDCount != 2 {
-		t.Errorf("Expected 2 entries with sxt:id, got %d. All entries should have metadata after save.", sxtIDCount)
-	}
-
-	// Verify backup was created
-	backupFiles, err := filepath.Glob(configPath + ".backup.*")
-	if err != nil {
-		t.Fatalf("Failed to glob backup files: %v", err)
-	}
-	if len(backupFiles) == 0 {
-		t.Error("Expected backup file to be created")
+	if string(b) != want {
+		t.Errorf("%s changed unexpectedly", path)
 	}
 }
 
-func TestSSHConfigFirstTimeLoadExistingEntries(t *testing.T) {
-	// Simulate a user's existing SSH config without any sxt metadata
-	tmpDir := t.TempDir()
-	sshDir := filepath.Join(tmpDir, ".ssh")
-	if err := os.MkdirAll(sshDir, 0700); err != nil {
-		t.Fatalf("Failed to create .ssh directory: %v", err)
+func TestFirstLoadIsReadOnly(t *testing.T) {
+	home := t.TempDir()
+	isolatedHome(t, home)
+	m, err := NewSSHConfigManager()
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	configPath := filepath.Join(sshDir, "config")
-	configContent := `Host server1
-    HostName 192.168.1.100
-    Port 2222
-    User admin
-
-Host server2
-    HostName example.com
-    User testuser
-    IdentityFile ~/.ssh/id_rsa
-
-Host github.com
-    User git
-    IdentityFile ~/.ssh/github_key
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".ssh")); !os.IsNotExist(err) {
+		t.Fatal("read created .ssh")
+	}
+	dir := filepath.Join(home, ".ssh", "config.d")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "one.conf")
+	const include = "Host extra\r\n HostName extra.example.org\r\n"
+	const src = `# owner notes
+Include "config.d/*.conf"
+Host app second
+  HostName app.example.org
+  User ops
+  ProxyJump relay
+  ServerAliveInterval 60
+  IdentityFile "~/.ssh/a key"
+  IdentityFile ~/.ssh/other
+Match exec "exit 1"
+  User other
+Host * !second
+  Port 2222
+Host app
+  User later
+Host relay
+  HostName relay.example.org
+  User ops
 `
-
-	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
-		t.Fatalf("Failed to write test config: %v", err)
-	}
-
-	// Override home directory
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
-
-	// First load
-	scm, err := NewSSHConfigManager()
-	if err != nil {
-		t.Fatalf("Failed to create SSH config manager: %v", err)
-	}
-
-	if err := scm.Load(); err != nil {
-		t.Fatalf("Failed to load SSH config: %v", err)
-	}
-
-	connections := scm.ListConnections()
-	if len(connections) != 3 {
-		t.Errorf("Expected 3 connections, got %d", len(connections))
-	}
-
-	// First save - should create metadata for all entries
-	if err := scm.Save(); err != nil {
-		t.Fatalf("Failed to save SSH config: %v", err)
-	}
-
-	// Verify backup was created
-	backupFiles1, err := filepath.Glob(configPath + ".backup.*")
-	if err != nil {
-		t.Fatalf("Failed to glob backup files: %v", err)
-	}
-	if len(backupFiles1) != 1 {
-		t.Errorf("Expected 1 backup file after first save, got %d", len(backupFiles1))
-	}
-
-	// Verify migration marker was created
-	markerPath := filepath.Join(tmpDir, ".config", "ssh-x-term", ".migration_done")
-	if _, err := os.Stat(markerPath); os.IsNotExist(err) {
-		t.Error("Migration marker file was not created")
-	}
-
-	// Second load - verify no duplicates
-	scm2, err := NewSSHConfigManager()
-	if err != nil {
-		t.Fatalf("Failed to create second SSH config manager: %v", err)
-	}
-
-	if err := scm2.Load(); err != nil {
-		t.Fatalf("Failed to load SSH config second time: %v", err)
-	}
-
-	connections2 := scm2.ListConnections()
-	if len(connections2) != 3 {
-		t.Errorf("Expected 3 connections after reload, got %d (duplicates detected!)", len(connections2))
-	}
-
-	// Second save - should NOT create another backup (migration already done)
-	if err := scm2.Save(); err != nil {
-		t.Fatalf("Failed to save SSH config second time: %v", err)
-	}
-
-	backupFiles2, err := filepath.Glob(configPath + ".backup.*")
-	if err != nil {
-		t.Fatalf("Failed to glob backup files after second save: %v", err)
-	}
-	if len(backupFiles2) != 1 {
-		t.Errorf("Expected still 1 backup file after second save, got %d (should not create more backups after migration)", len(backupFiles2))
-	}
-
-	// Verify all have IDs
-	for _, conn := range connections2 {
-		if conn.ID == "" {
-			t.Errorf("Connection %s has no ID", conn.Name)
+	for p, data := range map[string]string{path: include, m.ConfigPath: src} {
+		if err := os.WriteFile(p, []byte(data), 0600); err != nil {
+			t.Fatal(err)
 		}
+	}
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Dir(m.statePath)); !os.IsNotExist(err) {
+		t.Fatal("read created SXT files")
+	}
+	got := m.ListConnections()
+	if len(got) != 4 {
+		t.Fatalf("unexpected hosts: %+v", got)
+	}
+	for i, want := range []string{"extra", "app", "second", "relay"} {
+		if got[i].HostPattern != want || got[i].Options == nil {
+			t.Errorf("host %d = %+v", i, got[i])
+		}
+	}
+	app := got[1]
+	if app.Username != "ops" || app.KeyFile != "~/.ssh/a key" {
+		t.Fatalf("unexpected hints: %+v", app)
+	}
+	app.Name = "Pinned app"
+	if err := m.EditConnection(app); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetPinned(app.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.DeleteConnection(got[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	visible := m.ListConnections()
+	if len(visible) != 3 || !visible[1].Pinned || visible[1].ID != app.ID || visible[1].Name != app.Name {
+		t.Fatalf("reloaded: %+v", visible)
+	}
+	assertFile(t, m.ConfigPath, src)
+	assertFile(t, path, include)
+	entries, err := os.ReadDir(filepath.Dir(m.ConfigPath))
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("unexpected SSH writes %v %v", entries, err)
+	}
+}
+
+func TestLocalSecretsAndStaleWrites(t *testing.T) {
+	isolatedHome(t, t.TempDir())
+	m, _ := NewSSHConfigManager()
+	other, _ := NewSSHConfigManager()
+	if err := other.Load(); err != nil {
+		t.Fatal(err)
+	}
+	c := SSHConnection{ID: "one", Name: "first", Password: "test-passphrase", SudoPassword: "test-sudo", Tunnels: []TunnelConfig{{Name: "t"}}}
+	if err := m.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(m.statePath)
+	if err != nil || strings.Contains(string(data), "test-") {
+		t.Fatal("missing or unsafe profile file")
+	}
+	got, ok := m.GetConnection(c.ID)
+	if !ok || got.Password != c.Password || got.SudoPassword != c.SudoPassword {
+		t.Fatal("keyring roundtrip failed")
+	}
+	got.Tunnels[0].Name = "mutated"
+	if m.ListConnections()[0].Tunnels[0].Name != "t" {
+		t.Fatal("shared mutable state")
+	}
+	if err := other.AddConnection(SSHConnection{ID: "other"}); err == nil {
+		t.Fatal("stale writer succeeded")
+	}
+	assertFile(t, m.statePath, string(data))
+	if err := m.DeleteConnection(c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := keyring.Get(keyringService, "passphrase:one"); err != keyring.ErrNotFound {
+		t.Fatal("passphrase not removed")
+	}
+}
+
+func TestVaultLayoutDoesNotEditItems(t *testing.T) {
+	isolatedHome(t, t.TempDir())
+	b, _ := NewBitwardenManager(&BitwardenConfig{})
+	b.items = map[string]SSHConnection{"a": {ID: "a", Password: "secret"}, "b": {ID: "b"}}
+	if err := b.SetPinned("b", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.SaveOrder([]SSHConnection{b.items["b"], b.items["a"]}); err != nil {
+		t.Fatal(err)
+	}
+	b.items["b"] = SSHConnection{ID: "b"}
+	if err := b.loadPreferences(); err != nil {
+		t.Fatal(err)
+	}
+	if !b.items["b"].Pinned || b.items["a"].Order != 1 {
+		t.Fatal("lost vault layout")
 	}
 }
 
@@ -378,9 +394,7 @@ func TestSSHTunnelsConfig(t *testing.T) {
 		t.Fatalf("Failed to create .ssh directory: %v", err)
 	}
 
-	originalHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t, tmpDir)
 
 	scm, err := NewSSHConfigManager()
 	if err != nil {
@@ -459,4 +473,75 @@ func TestSSHTunnelsConfig(t *testing.T) {
 	if loaded.Tunnels[2].Name != "Remote Webhook" || loaded.Tunnels[2].Type != TunnelTypeRemote || loaded.Tunnels[2].TargetPort != 3000 {
 		t.Errorf("Unexpected tunnel 2: %+v", loaded.Tunnels[2])
 	}
+}
+
+func TestLegacySourcesStayReadOnly(t *testing.T) {
+	home := t.TempDir()
+	isolatedHome(t, home)
+	m, _ := NewSSHConfigManager()
+	legacy := filepath.Join(filepath.Dir(m.statePath), "ssh-x-term.json")
+	const data = `{"connections":[{"id":"old","name":"legacy","host":"old.example","port":22,"use_password":true}]}`
+	for path, body := range map[string]string{legacy: data, m.ConfigPath: "#sxt:id=tagged\nHost=work\n User admin\n HostName primary.example\n"} {
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := keyring.Set(keyringService, "old", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := m.GetConnection("old"); !ok || !c.Imported || c.Password != "secret" {
+		t.Fatal("missing legacy credential")
+	}
+	if c, ok := m.GetConnection("tagged"); !ok || c.Options == nil || c.HostPattern != "work" {
+		t.Fatal("missing simple tagged connection")
+	}
+	if err := m.DeleteConnection("old"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := keyring.Get(keyringService, "old"); err != nil || v != "secret" {
+		t.Fatal("hiding a source deleted its secret")
+	}
+	assertFile(t, legacy, data)
+}
+
+func TestRefuseDamagedState(t *testing.T) {
+	isolatedHome(t, t.TempDir())
+	m, _ := NewSSHConfigManager()
+	if err := os.MkdirAll(filepath.Dir(m.statePath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range []string{"", `{"version":42}`, `{"version":1,"profiles":[{"id":"same"},{"id":"same"}]}`} {
+		if err := os.WriteFile(m.statePath, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Load(); err == nil {
+			t.Fatal("loaded invalid state")
+		}
+		if err := m.Save(); err == nil {
+			t.Fatal("replaced invalid state")
+		}
+		assertFile(t, m.statePath, data)
+	}
+}
+
+func TestIncludeCycle(t *testing.T) {
+	isolatedHome(t, t.TempDir())
+	m, _ := NewSSHConfigManager()
+	if err := os.MkdirAll(filepath.Dir(m.ConfigPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const data = "Include config\n"
+	if err := os.WriteFile(m.ConfigPath, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Load(); err == nil {
+		t.Fatal("expected include limit")
+	}
+	assertFile(t, m.ConfigPath, data)
 }

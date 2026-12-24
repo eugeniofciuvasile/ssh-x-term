@@ -1,8 +1,16 @@
 # Migration Guide
 
-This document outlines the migration process between different versions of SSH-X-Term.
+**Current checkout** • Read the [read-only import and upgrade guide](docs/OPENSSH_COMPATIBILITY.md) first. SXT now keeps its own profiles, no longer migrates user SSH files on launch and uses its native Go SSH client for all connections. The version-specific notes below describe historical releases.
 
 ---
+
+## Upgrading to the workspace build
+
+1. Back up your SSH config, included files and SXT-owned application data. Review [data ownership and rollback](docs/OPENSSH_COMPATIBILITY.md#data-ownership-and-rollback).
+2. Run `sxt -i` for a read-only count and `sxt -G alias` to inspect routing before connecting. Startup no longer requires a migration marker.
+3. Confirm the host keys for all endpoints, including jumps. Review unsupported directives before rollout.
+4. The workspace opens locally by default. Change startup, mouse reporting, popup preferences and shortcuts with **,**. Existing version 1 settings receive defaults for missing fields.
+5. The embedded shell forwards Escape to the remote program. **Ctrl+]** then **h** returns to Hosts, **Ctrl+]** then **x** closes a pane. See [controls](docs/CONTROLS.md).
 
 ## Version 2.0 - Pure Go SSH Client (February 2026)
 

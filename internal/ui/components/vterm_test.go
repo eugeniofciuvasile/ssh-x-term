@@ -59,10 +59,10 @@ func TestVTerminalResize(t *testing.T) {
 	vt.Write([]byte("Test"))
 	vt.Resize(40, 12)
 
-	// After resize, the buffer should be cleared
+	// Resizing keeps visible content and the cursor when they fit.
 	x, y := vt.GetCursorPosition()
-	if x != 0 || y != 0 {
-		t.Errorf("Expected cursor at (0, 0) after resize, got (%d, %d)", x, y)
+	if x != 4 || y != 0 || !strings.Contains(vt.Render(), "Test") {
+		t.Errorf("lost screen contents or cursor after resize at (%d,%d)", x, y)
 	}
 }
 

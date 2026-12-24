@@ -1,0 +1,22 @@
+# Synthetic destinations for offline inspection with -G.
+Host edge
+    HostName bastion.example.invalid
+    User gateway
+    Port 2222
+
+Host app app-alt
+    HostName app.example.invalid
+    User deploy
+    ProxyJump edge
+    IdentityFile ~/.ssh/%r_ed25519
+    IdentityFile ~/.ssh/backup
+    IdentitiesOnly yes
+    LocalForward 15432 db.example.invalid:5432
+
+Match originalhost app user reader
+    Port 2200
+
+Host * !edge
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ConnectTimeout 8

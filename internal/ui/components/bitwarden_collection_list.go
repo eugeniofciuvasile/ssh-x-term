@@ -1,22 +1,27 @@
 package components
 
 import (
-	"fmt"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 )
 
 type collectionItem struct {
 	collection config.Collection
 }
 
+// FilterValue returns the searchable label for this list item.
 func (i collectionItem) FilterValue() string { return i.collection.Name }
-func (i collectionItem) Title() string       { return i.collection.Name }
+
+// Title returns the primary label for the row.
+func (i collectionItem) Title() string { return i.collection.Name }
+
+// Description returns the secondary text for the row.
 func (i collectionItem) Description() string { return "" }
 
+// BitwardenCollectionList presents the collections of the selected organization.
 type BitwardenCollectionList struct {
 	list                  list.Model
 	collections           []config.Collection
@@ -24,18 +29,21 @@ type BitwardenCollectionList struct {
 	highlightedCollection *config.Collection
 }
 
+// NewBitwardenCollectionList creates a Bitwarden collection list.
 func NewBitwardenCollectionList(collections []config.Collection) *BitwardenCollectionList {
 	items := make([]list.Item, len(collections))
 	for i, col := range collections {
 		items[i] = collectionItem{collection: col}
 	}
-	l := list.New(items, list.NewDefaultDelegate(), 60, 20)
-	l.Title = "Collections"
+	delegate := list.NewDefaultDelegate()
+	delegate.SetHeight(1)
+	delegate.SetSpacing(0)
+	l := list.New(items, delegate, 60, 20)
+	l.SetShowTitle(false)
 	l.SetShowStatusBar(false)
-	l.SetFilteringEnabled(true)
-	l.Styles.Title = titleStyle
-	l.Styles.PaginationStyle = paginationStyle
-	l.Styles.HelpStyle = helpStyle
+	l.SetShowHelp(false)
+	l.SetShowPagination(false)
+	l.DisableQuitKeybindings()
 
 	var highlighted *config.Collection
 	if len(collections) > 0 {
@@ -49,8 +57,10 @@ func NewBitwardenCollectionList(collections []config.Collection) *BitwardenColle
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (cl *BitwardenCollectionList) Init() tea.Cmd { return nil }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (cl *BitwardenCollectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
@@ -85,21 +95,22 @@ func (cl *BitwardenCollectionList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return cl, cmd
 }
 
+// View renders the current state within the assigned terminal cells.
 func (cl *BitwardenCollectionList) View() string {
-	if len(cl.collections) == 0 {
-		return fmt.Sprintf("\n%s\n\n  No collections found.\n\n", titleStyle.Render("Collections"))
-	}
-	return cl.list.View()
+	return vaultList(cl.list, "collections")
 }
 
+// SelectedCollection returns the confirmed collection, or nil while browsing.
 func (cl *BitwardenCollectionList) SelectedCollection() *config.Collection {
 	return cl.selectedCollection
 }
 
+// HighlightedCollection returns the collection at the current cursor position.
 func (cl *BitwardenCollectionList) HighlightedCollection() *config.Collection {
 	return cl.highlightedCollection
 }
 
+// SetCollections replaces the collection list after a refresh.
 func (cl *BitwardenCollectionList) SetCollections(collections []config.Collection) {
 	cl.collections = collections
 	items := make([]list.Item, len(collections))
@@ -109,8 +120,10 @@ func (cl *BitwardenCollectionList) SetCollections(collections []config.Collectio
 	cl.list.SetItems(items)
 }
 
+// List returns the underlying list for coordinated navigation and filtering.
 func (cl *BitwardenCollectionList) List() *list.Model { return &cl.list }
 
+// Reset clears the pending selection before returning to this screen.
 func (cl *BitwardenCollectionList) Reset() {
 	cl.selectedCollection = nil
 	cl.list.Select(0)
@@ -121,6 +134,7 @@ func (cl *BitwardenCollectionList) Reset() {
 	}
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (cl *BitwardenCollectionList) SetSize(width, height int) {
 	if width <= 0 {
 		width = 60

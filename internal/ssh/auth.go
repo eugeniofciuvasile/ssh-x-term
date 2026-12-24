@@ -1,0 +1,210 @@
+package ssh
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/zalando/go-keyring"
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/agent"
+	"golang.org/x/term"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
+)
+
+const keyringService = "ssh-x-term"
+
+// PassphraseRequiredError requests a passphrase for an encrypted private key.
+type PassphraseRequiredError struct{ KeyFile string }
+
+// Error describes the required input without returning credential material.
+func (e *PassphraseRequiredError) Error() string { return "passphrase required for " + e.KeyFile }
+
+// PasswordRequiredError requests a login password for an interactive connection.
+type PasswordRequiredError struct{ Connection config.SSHConnection }
+
+// Error describes the required input without returning credential material.
+func (e *PasswordRequiredError) Error() string {
+	return fmt.Sprintf("password required for %s@%s", e.Connection.Username, e.Connection.Host)
+}
+
+func expandHome(path string) string {
+	if strings.HasPrefix(path, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, path[2:])
+		}
+	}
+	return path
+}
+
+func cached(c config.SSHConnection, prefix string) string {
+	if c.OneTime || c.ID == "" {
+		return ""
+	}
+	value, _ := keyring.Get(keyringService, prefix+c.ID)
+	return value
+}
+
+// SSH invokes these callbacks after host verification. Keep the agent socket
+// open until the handshake completes, then release it even on failure.
+func authMethods(c config.SSHConnection, o *config.SSHOptions) ([]ssh.AuthMethod, func()) {
+	var socket net.Conn
+	var needsKey *PassphraseRequiredError
+	pub := ssh.PublicKeysCallback(func() ([]ssh.Signer, error) {
+		var available []ssh.Signer
+		agentPath := o.IdentityAgent
+		if agentPath == "" || agentPath == "SSH_AUTH_SOCK" {
+			agentPath = os.Getenv("SSH_AUTH_SOCK")
+		}
+		if agentPath != "" && agentPath != "none" && len(c.PrivateKey) == 0 {
+			var err error
+			socket, err = net.DialTimeout("unix", expandHome(agentPath), 2*time.Second)
+			if err == nil {
+				socket.SetDeadline(time.Now().Add(10 * time.Second))
+				available, _ = agent.NewClient(socket).Signers()
+			}
+		}
+		var signers []ssh.Signer
+		files := o.IdentityFiles
+		if len(files) == 0 {
+			files = []string{"~/.ssh/id_ed25519", "~/.ssh/id_ecdsa", "~/.ssh/id_rsa"}
+		}
+		if len(c.PrivateKey) > 0 {
+			files = []string{"vault key"}
+		}
+		for _, name := range files {
+			if name == "none" {
+				continue
+			}
+			data := c.PrivateKey
+			if len(data) == 0 {
+				var err error
+				data, err = os.ReadFile(expandHome(name))
+				if err != nil {
+					continue
+				}
+			}
+			signer, err := ssh.ParsePrivateKey(data)
+			var encrypted *ssh.PassphraseMissingError
+			if errors.As(err, &encrypted) {
+				pass := c.Passphrase
+				if pass == "" && !c.UsePassword {
+					pass = c.Password
+				}
+				if pass == "" {
+					pass = cached(c, "passphrase:")
+				}
+				if pass != "" {
+					signer, err = ssh.ParsePrivateKeyWithPassphrase(data, []byte(pass))
+				}
+				if err != nil && !o.BatchMode && needsKey == nil {
+					needsKey = &PassphraseRequiredError{KeyFile: name}
+				}
+			}
+			if err == nil {
+				signers = append(signers, signer)
+				continue
+			}
+			// An IdentityFile may be a public key selecting an agent identity.
+			key, _, _, _, _ := ssh.ParseAuthorizedKey(data)
+			if encrypted != nil && encrypted.PublicKey != nil {
+				key = encrypted.PublicKey
+			}
+			if key != nil {
+				for _, candidate := range available {
+					if bytes.Equal(candidate.PublicKey().Marshal(), key.Marshal()) {
+						signers = append(signers, candidate)
+						break
+					}
+				}
+			}
+		}
+		if !o.IdentitiesOnly {
+			signers = append(signers, available...)
+		}
+		if len(signers) == 0 && needsKey != nil {
+			return nil, needsKey
+		}
+		return signers, nil
+	})
+	password := ssh.PasswordCallback(func() (string, error) {
+		if needsKey != nil {
+			return "", needsKey
+		}
+		pass := c.LoginPassword
+		if pass == "" && c.UsePassword {
+			pass = c.Password
+		}
+		if pass == "" {
+			pass = cached(c, "")
+		}
+		if pass == "" {
+			if o.BatchMode {
+				return "", errors.New("BatchMode requires a non-interactive credential")
+			}
+			return "", &PasswordRequiredError{Connection: c}
+		}
+		return pass, nil
+	})
+	order := o.Preferred
+	if len(order) == 0 {
+		order = []string{"publickey", "password"}
+	}
+	var methods []ssh.AuthMethod
+	for _, kind := range order {
+		switch kind {
+		case "publickey":
+			if o.PublicKeyAuth {
+				methods = append(methods, pub)
+			}
+		case "password":
+			if o.PasswordAuth {
+				methods = append(methods, password)
+			}
+		}
+	}
+	return methods, func() {
+		if socket != nil {
+			socket.Close()
+		}
+	}
+}
+
+func interactiveClient(c config.SSHConnection) (*Client, error) {
+	for range 3 {
+		client, err := NewClient(c)
+		if err == nil {
+			return client, nil
+		}
+		var key *PassphraseRequiredError
+		var password *PasswordRequiredError
+		if !errors.As(err, &key) && !errors.As(err, &password) {
+			return nil, err
+		}
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return nil, err
+		}
+		if key != nil {
+			fmt.Fprintf(os.Stderr, "Passphrase for %s: ", key.KeyFile)
+		} else {
+			fmt.Fprintf(os.Stderr, "Password for %s@%s: ", c.Username, c.Host)
+		}
+		value, err := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Fprintln(os.Stderr)
+		if err != nil {
+			return nil, err
+		}
+		if key != nil {
+			c.Passphrase = string(value)
+		} else {
+			c.LoginPassword = string(value)
+		}
+	}
+	return nil, errors.New("SSH authentication failed")
+}

@@ -1,22 +1,27 @@
 package components
 
 import (
-	"fmt"
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 )
 
 type organizationItem struct {
 	organization config.Organization
 }
 
+// FilterValue returns the searchable label for this list item.
 func (i organizationItem) FilterValue() string { return i.organization.Name }
-func (i organizationItem) Title() string       { return i.organization.Name }
+
+// Title returns the primary label for the row.
+func (i organizationItem) Title() string { return i.organization.Name }
+
+// Description returns the secondary text for the row.
 func (i organizationItem) Description() string { return "" }
 
+// BitwardenOrganizationList presents organizations alongside the personal vault action.
 type BitwardenOrganizationList struct {
 	list           list.Model
 	organizations  []config.Organization
@@ -24,24 +29,21 @@ type BitwardenOrganizationList struct {
 	highlightedOrg *config.Organization
 }
 
+// NewBitwardenOrganizationList creates a Bitwarden organization list.
 func NewBitwardenOrganizationList(organizations []config.Organization) *BitwardenOrganizationList {
 	items := make([]list.Item, len(organizations))
 	for i, org := range organizations {
 		items[i] = organizationItem{organization: org}
 	}
-	l := list.New(items, list.NewDefaultDelegate(), 60, 20)
-	l.Title = "Organizations"
+	delegate := list.NewDefaultDelegate()
+	delegate.SetHeight(1)
+	delegate.SetSpacing(0)
+	l := list.New(items, delegate, 60, 20)
+	l.SetShowTitle(false)
 	l.SetShowStatusBar(false)
-	l.SetFilteringEnabled(true)
-	// Use the same styles as connection list
-	l.Styles.Title = titleStyle
-	l.Styles.PaginationStyle = paginationStyle
-	l.Styles.HelpStyle = helpStyle
-	l.AdditionalFullHelpKeys = func() []key.Binding {
-		return []key.Binding{
-			key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open personal vault")),
-		}
-	}
+	l.SetShowHelp(false)
+	l.SetShowPagination(false)
+	l.DisableQuitKeybindings()
 
 	var highlighted *config.Organization
 	if len(organizations) > 0 {
@@ -55,8 +57,10 @@ func NewBitwardenOrganizationList(organizations []config.Organization) *Bitwarde
 	}
 }
 
+// Init returns the initial Bubble Tea command for this component.
 func (cl *BitwardenOrganizationList) Init() tea.Cmd { return nil }
 
+// Update handles a Bubble Tea event and returns any follow-up command.
 func (cl *BitwardenOrganizationList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
@@ -91,21 +95,22 @@ func (cl *BitwardenOrganizationList) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return cl, cmd
 }
 
+// View renders the current state within the assigned terminal cells.
 func (cl *BitwardenOrganizationList) View() string {
-	if len(cl.organizations) == 0 {
-		return fmt.Sprintf("\n%s\n\n  No organizations found.\n\n", titleStyle.Render("Organizations"))
-	}
-	return cl.list.View()
+	return vaultList(cl.list, "organizations")
 }
 
+// SelectedOrganization returns the confirmed organization, or nil while browsing.
 func (cl *BitwardenOrganizationList) SelectedOrganization() *config.Organization {
 	return cl.selectedOrg
 }
 
+// HighlightedOrganization returns the organization at the current cursor position.
 func (cl *BitwardenOrganizationList) HighlightedOrganization() *config.Organization {
 	return cl.highlightedOrg
 }
 
+// SetOrganizations replaces the organization list after a refresh.
 func (cl *BitwardenOrganizationList) SetOrganizations(organizations []config.Organization) {
 	cl.organizations = organizations
 	items := make([]list.Item, len(organizations))
@@ -115,8 +120,10 @@ func (cl *BitwardenOrganizationList) SetOrganizations(organizations []config.Org
 	cl.list.SetItems(items)
 }
 
+// List returns the underlying list for coordinated navigation and filtering.
 func (cl *BitwardenOrganizationList) List() *list.Model { return &cl.list }
 
+// Reset clears the pending selection before returning to this screen.
 func (cl *BitwardenOrganizationList) Reset() {
 	cl.selectedOrg = nil
 	cl.list.Select(0)
@@ -127,6 +134,7 @@ func (cl *BitwardenOrganizationList) Reset() {
 	}
 }
 
+// SetSize updates the available cell dimensions after a terminal resize.
 func (cl *BitwardenOrganizationList) SetSize(width, height int) {
 	if width <= 0 {
 		width = 60

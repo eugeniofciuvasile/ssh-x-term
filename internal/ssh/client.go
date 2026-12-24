@@ -1,229 +1,185 @@
 package ssh
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"log"
 	"net"
-	"os"
-	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
-	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
-	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/internal/config"
 )
 
-const (
-	keyringService          = "ssh-x-term"
-	keyringPassphrasePrefix = "passphrase:"
-)
-
-// PassphraseRequiredError indicates that a passphrase is needed to decrypt the SSH key
-type PassphraseRequiredError struct {
-	KeyFile string
-}
-
-func (e *PassphraseRequiredError) Error() string {
-	return fmt.Sprintf("passphrase required for encrypted key: %s", e.KeyFile)
-}
-
-// PasswordRequiredError indicates that a password is needed for authentication
-type PasswordRequiredError struct {
-	Connection config.SSHConnection
-}
-
-func (e *PasswordRequiredError) Error() string {
-	return fmt.Sprintf("password required for connection: %s@%s", e.Connection.Username, e.Connection.Host)
-}
-
-// Client represents an SSH client connection
+// Client owns the final transport and any private jump connections used to reach it.
 type Client struct {
-	conn *ssh.Client
+	conn  *ssh.Client
+	jumps []*ssh.Client
 }
 
-// NewClient creates a new SSH client from a connection configuration
-func NewClient(connConfig config.SSHConnection) (*Client, error) {
-	log.Printf("[NewClient] Starting connection for user=%s host=%s port=%d keyFile=%q",
-		connConfig.Username, connConfig.Host, connConfig.Port, connConfig.KeyFile)
+// NewClient verifies and authenticates a destination and its configured jump hosts.
+func NewClient(c config.SSHConnection) (*Client, error) {
+	return NewClientContext(context.Background(), c)
+}
 
-	// If password-based authentication is enabled, retrieve the password from the keyring
-	if connConfig.UsePassword && connConfig.Password == "" {
-		password, err := keyring.Get(keyringService, connConfig.ID)
+// NewClientContext bounds the whole jump chain by ctx and applies the
+// configured timeout to each dial and handshake. The caller owns a returned
+// client independently of ctx and must close it when finished.
+func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, error) {
+	var chain []config.SSHConnection
+	if c.Options != nil {
+		if len(c.Options.Blocked) > 0 {
+			return nil, fmt.Errorf("%s: %s", c.HostPattern, strings.Join(c.Options.Blocked, ", "))
+		}
+		chain = c.Options.Jumps
+	}
+	client := &Client{}
+	for _, hop := range chain {
+		next, err := dialEndpoint(ctx, hop, client.conn)
 		if err != nil {
-			log.Printf("Failed to retrieve password from keyring for connection ID %s: %v", connConfig.ID, err)
-			// Return PasswordRequiredError so UI can prompt for password
-			return nil, &PasswordRequiredError{Connection: connConfig}
-		}
-		connConfig.Password = password
-	}
-
-	// Prepare Auth Methods
-	var authMethods []ssh.AuthMethod
-	var agentAuthAvailable bool
-
-	// 1. SSH Agent Support (Attempt this first for keys)
-	if socket := os.Getenv("SSH_AUTH_SOCK"); socket != "" && !connConfig.UsePassword {
-		// Only use SSH Agent for non-password connections
-		log.Printf("[NewClient] SSH_AUTH_SOCK found: %s (will attempt agent auth)", socket)
-		if conn, err := net.Dial("unix", socket); err == nil {
-			agentClient := agent.NewClient(conn)
-			authMethods = append(authMethods, ssh.PublicKeysCallback(agentClient.Signers))
-			agentAuthAvailable = true
-			log.Printf("[NewClient] Added SSH agent auth method")
-		} else {
-			log.Printf("[NewClient] Failed to connect to SSH agent: %v", err)
-		}
-	} else {
-		if socket != "" && connConfig.UsePassword {
-			log.Printf("[NewClient] SSH_AUTH_SOCK found but skipping agent auth (UsePassword=true)")
-		} else {
-			log.Printf("[NewClient] No SSH_AUTH_SOCK found")
-		}
-	}
-
-	// 2. Identity File (Key File) Support
-	keyFile := connConfig.KeyFile
-
-	// Only process key files if NOT using password authentication
-	if !connConfig.UsePassword {
-		// Expand tilde in key file path
-		if keyFile != "" && keyFile[0] == '~' {
-			homeDir, err := os.UserHomeDir()
-			if err == nil {
-				keyFile = filepath.Join(homeDir, keyFile[2:]) // Skip "~/"
+			client.Close()
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
 			}
-		}
-
-		// If no key file specified, try default key location
-		if keyFile == "" {
-			homeDir, err := os.UserHomeDir()
-			if err == nil {
-				keyFile = filepath.Join(homeDir, ".ssh", "id_rsa")
-				log.Printf("[NewClient] Using default key file: %s", keyFile)
+			// A missing jump credential cannot be answered with a destination secret.
+			var change *HostKeyChange
+			if errors.As(err, &change) {
+				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, change)
 			}
+			return nil, fmt.Errorf("jump %s (%s@%s): %v", hop.HostPattern, hop.Username, hop.Host, err)
 		}
-
-		if keyFile != "" {
-			log.Printf("[NewClient] Reading key file: %s", keyFile)
-			keyBytes, err := os.ReadFile(keyFile)
-			if err != nil {
-				log.Printf("[NewClient] Failed to read key file %s: %v", keyFile, err)
-				// Don't fail - SSH agent might have the key
-			} else {
-				// Try standard key parsing
-				signer, err := ssh.ParsePrivateKey(keyBytes)
-
-				// If that fails (e.g., encrypted key), try with passphrase if provided in Password field
-				if err != nil {
-					log.Printf("[NewClient] ParsePrivateKey failed: %v (type: %T)", err, err)
-					if _, ok := err.(*ssh.PassphraseMissingError); ok {
-						log.Printf("[NewClient] Key is encrypted (PassphraseMissingError)")
-						// Key is encrypted. Do we have a "password" (acting as passphrase)?
-						if connConfig.Password != "" {
-							log.Printf("[NewClient] Attempting to parse with provided passphrase")
-							signer, err = ssh.ParsePrivateKeyWithPassphrase(keyBytes, []byte(connConfig.Password))
-							if err != nil {
-								log.Printf("[NewClient] Failed to parse encrypted key with provided passphrase: %v", err)
-								// Passphrase was wrong - return error so it can be re-prompted
-								if !agentAuthAvailable {
-									return nil, &PassphraseRequiredError{KeyFile: keyFile}
-								}
-								log.Printf("[NewClient] Will rely on SSH agent if available")
-							} else {
-								log.Printf("[NewClient] Successfully parsed key with passphrase")
-							}
-						} else {
-							// No passphrase provided - check keyring for cached passphrase
-							log.Printf("[NewClient] No passphrase provided, checking keyring for connection ID: %s", connConfig.ID)
-							cachedPassphrase, err := keyring.Get(keyringService, keyringPassphrasePrefix+connConfig.ID)
-							if err == nil && cachedPassphrase != "" {
-								log.Printf("[NewClient] Found cached passphrase in keyring, attempting to use it")
-								signer, err = ssh.ParsePrivateKeyWithPassphrase(keyBytes, []byte(cachedPassphrase))
-								if err != nil {
-									log.Printf("[NewClient] Cached passphrase is invalid: %v", err)
-									// Cached passphrase is wrong - need to prompt for new one
-									if !agentAuthAvailable {
-										return nil, &PassphraseRequiredError{KeyFile: keyFile}
-									}
-									log.Printf("[NewClient] Will rely on SSH agent if available")
-								} else {
-									log.Printf("[NewClient] Successfully parsed key with cached passphrase")
-								}
-							} else {
-								// No cached passphrase - but SSH agent might have the key
-								log.Printf("[NewClient] No cached passphrase found, will rely on SSH agent if available")
-								// Only fail if SSH agent is also not available
-								if !agentAuthAvailable {
-									return nil, &PassphraseRequiredError{KeyFile: keyFile}
-								}
-							}
-						}
-					} else {
-						log.Printf("[NewClient] Failed to parse private key (not a passphrase issue): %v", err)
-					}
-				} else {
-					log.Printf("[NewClient] Key parsed successfully (no passphrase needed)")
-				}
-
-				if signer != nil {
-					authMethods = append(authMethods, ssh.PublicKeys(signer))
-					log.Printf("[NewClient] Added public key auth method")
-				}
-			}
+		if client.conn != nil {
+			client.jumps = append(client.jumps, client.conn)
 		}
-	} else {
-		log.Printf("[NewClient] UsePassword=true, skipping key file authentication")
+		client.conn = next
 	}
-
-	// 3. Password Authentication
-	if connConfig.UsePassword && connConfig.Password != "" {
-		authMethods = append(authMethods, ssh.Password(connConfig.Password))
-		log.Printf("[NewClient] Added password auth method")
-	}
-
-	log.Printf("[NewClient] Total auth methods: %d", len(authMethods))
-
-	// Create SSH client configuration
-	sshConfig := &ssh.ClientConfig{
-		User:            connConfig.Username,
-		Auth:            authMethods,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), // Note: In production, consider using a more secure approach
-		Timeout:         10 * time.Second,
-	}
-
-	// Connect to the SSH server
-	addr := fmt.Sprintf("%s:%d", connConfig.Host, connConfig.Port)
-	log.Printf("[NewClient] Attempting to connect to %s", addr)
-	conn, err := ssh.Dial("tcp", addr, sshConfig)
+	target, err := dialEndpoint(ctx, c, client.conn)
 	if err != nil {
-		log.Printf("[NewClient] Failed to connect to SSH server %s: %v", addr, err)
-		return nil, fmt.Errorf("failed to connect to SSH server: %w", err)
+		client.Close()
+		return nil, err
 	}
-
-	log.Printf("[NewClient] Successfully connected to %s", addr)
-	return &Client{conn: conn}, nil
+	if client.conn != nil {
+		client.jumps = append(client.jumps, client.conn)
+	}
+	client.conn = target
+	return client, nil
 }
 
-// Close closes the SSH client connection
+func dialEndpoint(ctx context.Context, c config.SSHConnection, parent *ssh.Client) (*ssh.Client, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	o := c.Options
+	if o == nil {
+		o = &config.SSHOptions{Network: "tcp", ConnectTimeout: 10, PublicKeyAuth: !c.UsePassword, PasswordAuth: c.UsePassword}
+		if c.KeyFile != "" {
+			o.IdentityFiles = []string{c.KeyFile}
+		}
+	}
+	if len(o.Blocked) > 0 {
+		return nil, fmt.Errorf("unsupported SSH options: %s", strings.Join(o.Blocked, ", "))
+	}
+	trust, err := hostVerifier(o)
+	if err != nil {
+		return nil, err
+	}
+	if c.ID != "" {
+		pins, err := config.LoadHostPins()
+		if err != nil {
+			return nil, fmt.Errorf("read profile host fingerprints: %w", err)
+		}
+		trust.pin, err = pins.Get(c)
+		if err != nil {
+			return nil, err
+		}
+	}
+	auth, cleanup := authMethods(c, o)
+	defer cleanup()
+	if len(auth) == 0 {
+		return nil, errors.New("no supported SSH authentication methods enabled")
+	}
+	addr := net.JoinHostPort(strings.TrimSuffix(strings.TrimPrefix(c.Host, "["), "]"), strconv.Itoa(c.Port))
+	cfg := &ssh.ClientConfig{User: c.Username, HostKeyCallback: trust.verify, HostKeyAlgorithms: trust.algorithms(addr), Auth: auth}
+	if o.ConnectTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(o.ConnectTimeout)*time.Second)
+		defer cancel()
+	}
+	var raw net.Conn
+	if parent == nil {
+		raw, err = (&net.Dialer{}).DialContext(ctx, o.Network, addr)
+	} else {
+		raw, err = parent.DialContext(ctx, o.Network, addr)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("dial %s: %w", addr, err)
+	}
+	// SSH channel connections don't implement deadlines. Close the pending
+	// connection on timeout, including during key exchange and authentication.
+	stop := context.AfterFunc(ctx, func() { raw.Close() })
+	conn, chans, reqs, err := ssh.NewClientConn(raw, addr, cfg)
+	if !stop() || ctx.Err() != nil {
+		raw.Close()
+		return nil, fmt.Errorf("SSH handshake %s: %w", addr, ctx.Err())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("SSH handshake %s: %w", addr, err)
+	}
+	client := ssh.NewClient(conn, chans, reqs)
+	if o.ServerAliveInterval > 0 {
+		go keepAlive(client, time.Duration(o.ServerAliveInterval)*time.Second, o.ServerAliveCountMax)
+	}
+	return client, nil
+}
+
+func keepAlive(c *ssh.Client, interval time.Duration, limit int) {
+	done := make(chan struct{})
+	go func() { c.Wait(); close(done) }()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			var timeout *time.Timer
+			if limit > 0 {
+				timeout = time.AfterFunc(interval*time.Duration(limit), func() { c.Close() })
+			}
+			_, _, err := c.SendRequest("keepalive@openssh.com", true, nil)
+			if timeout != nil {
+				timeout.Stop()
+			}
+			if err != nil {
+				c.Close()
+				return
+			}
+		}
+	}
+}
+
+// Close releases the destination transport and its private jump connections.
 func (c *Client) Close() error {
+	var err error
 	if c.conn != nil {
-		return c.conn.Close()
+		err = c.conn.Close()
 	}
-	return nil
+	for i := len(c.jumps) - 1; i >= 0; i-- {
+		err = errors.Join(err, c.jumps[i].Close())
+	}
+	return err
 }
 
-// NewSession creates a new SSH session
+// NewSession opens a session channel on the authenticated endpoint.
 func (c *Client) NewSession() (*ssh.Session, error) {
 	if c.conn == nil {
-		log.Print("Attempted to create session on nil SSH connection")
-		return nil, fmt.Errorf("SSH client not connected")
+		return nil, errors.New("SSH client not connected")
 	}
-
 	return c.conn.NewSession()
 }
 
-// SSHClient returns the underlying *ssh.Client
-func (c *Client) SSHClient() *ssh.Client {
-	return c.conn
-}
+// SSHClient returns the underlying endpoint for forwarding operations.
+func (c *Client) SSHClient() *ssh.Client { return c.conn }

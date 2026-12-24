@@ -1,40 +1,47 @@
 # Contributing to SSH-X-Term
 
-Thank you for your interest in contributing!  
-SSH-X-Term is an open-source project and welcomes contributions of all kinds.
+SXT is an interactive Go application. Start with the [user guide](README.md), [package map](IMPLEMENTATION.md) and [event flow](FLOW.md). The [roadmap](docs/UX_ROADMAP.md) records design work and the original baseline. Check the user guide and tests for shipped behavior.
 
-> By contributing, you agree any code or documentation you submit is your own work and does not create any liability for the maintainers regarding credential or password safety.
+## Build and try a change
 
-## How to Contribute
+Use Go 1.25 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH echo service and in-memory SFTP. No production host, Bitwarden account, SSH program, tmux session or system credential store is needed for routine tests. The loopback tests need permission to bind a local socket.
 
-- **Bug Reports & Feature Requests:**  
-  Please use [GitHub Issues](https://github.com/eugeniofciuvasile/ssh-x-term/issues) for bugs, suggestions, or feature requests.
+```sh
+go mod download
+go build -o sxt-review ./cmd/sxt
+./sxt-review -F docs/review.sshconfig -G reader@app
+go test ./...
+go test -race ./...
+go vet ./...
+go mod verify
+```
 
-- **Pull Requests:**  
-  1. Fork the repo and create your branch from `main`.
-  2. Make your changes, following the style of existing code.
-  3. Write concise, meaningful commit messages.
-  4. Add or update tests as appropriate.
-  5. Open a pull request with a clear description of your changes.
+Use a race-enabled Go toolchain and a C compiler for the race run. For interactive testing, use a temporary home and a disposable test account. Keep personal profiles, keys, vault exports, captured data and binaries out of commits.
 
-- **Coding Guidelines:**  
-  - Write concise comments at the top of functions and switch blocks.
-  - Use Bubble Tea-compatible log helpers for visible feedback.
-  - For security, never log or store plaintext secrets.
+## Find the right module
 
-- **Development Prerequisites:**  
-  - Go 1.24+
-  - Bitwarden CLI (`bw`)
-  - sshpass (Unix) or plink.exe (Windows)
-  - tmux (recommended for best experience)
+| Change | Entry point | Focused checks |
+| --- | --- | --- |
+| SSH configuration | [Parsing](internal/config/sshconfig.go) and [resolution](internal/config/resolve.go) | `go test ./internal/config` |
+| Session lifecycle or transfer cancellation | [SSH client](internal/ssh/client.go) and [session routing](internal/ui/sessions.go) | `go test -race ./internal/ssh ./internal/ui` |
+| Actions and pointer navigation | [Bindings](internal/ui/shortcuts.go), [pointer handling](internal/ui/mouse.go), [hints](internal/ui/hints.go) | `go test ./internal/ui/...` |
+| Layout and terminal rendering | [Theme](internal/ui/theme), [components](internal/ui/components) | `go test ./internal/ui/components ./internal/ui/theme` |
+| Tunnel lifecycle and inspection | [Engine](internal/tunnel/engine.go) and [inspection](internal/tunnel/inspection.go) | `go test -race ./internal/tunnel` |
 
-- **Testing:**  
-  Please test your changes on your OS and, if possible, across both Unix and Windows environments.
+Read package documentation locally with `go doc ./internal/ui`, `go doc -all ./internal/config` or `go doc ./internal/ssh.NewClientContext`.
 
-## Code of Conduct
+## Review checklist
 
-By participating, you agree to abide by the [Contributor Covenant Code of Conduct](https://www.contributor-covenant.org/).
+1. Reproduce the behavior using fictional aliases. Add a regression test covering the failing case and the expected result.
+2. Keep views read-only. Move filesystem, SSH and provider work into commands. Capture the target before launching a worker and handle cancellation, stale replies and resource ownership.
+3. For interactive changes, test keyboard-only operation, mouse disabled, reduced motion, narrow and wide layouts, Unicode labels and cancellation. Keep destructive operations deliberate.
+4. For storage changes, test first run, legacy IDs, unknown data versions and concurrent edits. The original SSH config and includes must stay byte-identical.
+5. Format with `gofmt -w cmd internal pkg`. Run `go mod tidy -diff`, `go vet ./...`, `go test ./...` and `go test -race ./...`. Update GoDoc, the controls guide and compatibility notes when relevant.
 
----
+## Submit a pull request
 
-Thank you for making SSH-X-Term better!
+Fork the repository, branch from main and send a focused pull request with motivation, before/after behavior, tests run and any compatibility impact. Include sanitized screenshots for UI changes. Pushing to main can publish a release. See the [maintainer guide](PUBLISHING.md) before touching release workflows.
+
+Use [GitHub Issues](https://github.com/eugeniofciuvasile/ssh-x-term/issues) for ordinary bugs and suggestions. Share sensitive reports privately with maintainers. Avoid posting raw logs, terminal recordings, server addresses or clipboard contents. Follow the [Contributor Covenant](https://www.contributor-covenant.org/).
+
+By contributing you agree that the submission is your own work and does not create liability for maintainers regarding credential or password safety.

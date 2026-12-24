@@ -1,94 +1,23 @@
-# Terminal Color Support
+# Terminal appearance and alignment
 
-## Overview
+Choose a palette under **Hosts → , → General → Theme**. Left and right preview, Enter saves and Esc discards. Ctrl+T on Hosts cycles the palette and saves immediately. The palette applies to the workspace. A remote application controls its own escape sequences.
 
-The SSH-X-Term terminal emulator now fully supports ANSI/VT100 color escape sequences, allowing colored output from SSH sessions to be displayed correctly within the Bubble Tea UI.
+The [palette registry](internal/ui/theme/palettes.go) provides 13 dark and seven light choices. Lip Gloss selects a color profile for the output terminal. Color availability can vary between terminal emulators, tmux and redirected output. Focus indicators and textual status labels remain useful when colors are unavailable.
 
-## Supported Features
+## Fixing uneven dividers
 
-### Color Modes
+The same icon can occupy different numbers of cells in a terminal and a multiplexer. The default safe mode normalizes common presentation selectors and joined icons in display labels. Use plain mode to replace application borders with ASCII and escape non-ASCII labels. Unicode mode preserves the original presentation. These choices do not rewrite stored names, input credentials or remote output.
 
-1. **8-Color Mode (Standard Colors)**
-   - Foreground: ESC[30-37m (black, red, green, yellow, blue, magenta, cyan, white)
-   - Background: ESC[40-47m
-
-2. **16-Color Mode (Bright Colors)**
-   - Bright Foreground: ESC[90-97m
-   - Bright Background: ESC[100-107m
-
-3. **256-Color Mode**
-   - Foreground: ESC[38;5;Nm (where N is 0-255)
-   - Background: ESC[48;5;Nm
-
-### Text Attributes
-
-- **Bold**: ESC[1m / ESC[22m (not bold)
-- **Reverse Video**: ESC[7m / ESC[27m (not reverse)
-- **Reset**: ESC[0m (resets all attributes)
-
-## Implementation Details
-
-### Data Structure
-
-The terminal buffer stores each cell as a `cell` structure containing:
-- `char`: The character (rune)
-- `attrs`: Cell attributes (colors, bold, reverse)
-
-```go
-type cell struct {
-    char  rune
-    attrs cellAttrs
-}
-
-type cellAttrs struct {
-    fgColor int  // -1 for default, 0-255 for colors
-    bgColor int  // -1 for default, 0-255 for colors
-    bold    bool
-    reverse bool
-}
+```sh
+SXT_GLYPHS=plain sxt
+SXT_THEME=paper sxt
+SXT_REDUCED_MOTION=1 sxt
 ```
 
-### Rendering
+Use Settings to make these preferences persistent. Environment values take precedence at startup. The [controls guide](docs/CONTROLS.md) explains the settings file.
 
-The `Render()` function applies ANSI color codes based on stored attributes:
-- Colors are applied only when attributes change (optimization)
-- End-of-line resets attributes to default
-- Cursor position uses reverse video
+## Renderer contract
 
-## Examples
+Use the shared [theme primitives](internal/ui/theme/theme.go) for clipping, alignment and keyboard hints. Measure cells rather than bytes. Pass untrusted labels through `theme.Label` and keep raw text for actual operations. A panel includes its borders in the assigned dimensions. A popup overlays the completed frame and preserves the command area.
 
-### Shell Prompts
-```bash
-PS1='\[\e[32m\]\u\[\e[0m\]@\[\e[34m\]\h\[\e[0m\]:\[\e[36m\]\w\[\e[0m\]\$ '
-```
-This creates a colored prompt like: `user@host:~/path$` with green username, blue hostname, and cyan path.
-
-### ls with Colors
-When using `ls --color=auto`, directories appear in blue, executables in green, etc.
-
-### Syntax Highlighting
-Tools like `bat`, `diff --color`, `grep --color` will display colored output correctly.
-
-### Build Output
-Build systems and CI tools that use colors (like npm, cargo, go test -v) will display properly.
-
-## Testing
-
-Run the test suite to verify color support:
-```bash
-go test ./internal/ui/components -v -run TestVTerminalColor
-```
-
-## Technical Notes
-
-- The SSH session requests a `xterm-256color` PTY, enabling full color support from the remote shell
-- Color attributes are stored per-cell in the buffer, preserving them through scrollback
-- The implementation optimizes by only emitting color codes when attributes change
-- RGB color mode (ESC[38;2;R;G;Bm) is parsed but not fully implemented (simplified to 256-color)
-
-## Compatibility
-
-The color implementation is compatible with:
-- Standard ANSI/VT100 terminals
-- xterm-256color
-- Modern terminal emulators (Terminal.app, iTerm2, GNOME Terminal, Windows Terminal, etc.)
+Exercise widths around 72 columns for the file browser and 106 columns for host details. Check light and dark colors, glyph modes, combining text and resize transitions. Run `go test ./internal/ui/...` for the layout and input fixtures.
