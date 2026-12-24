@@ -1,0 +1,117 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
+)
+
+// Keep only the reviewed definition and identity here. Fetch credentials
+// from the current provider's snapshot only when the operator confirms.
+type listenerPrompt struct {
+	key, gateway, server string
+	rule                 config.TunnelConfig
+}
+
+func (m *Model) requestToggle(c config.SSHConnection, t config.TunnelConfig) tea.Cmd {
+	key := c.TunnelKey(t.ID)
+	engine := tunnel.GetEngine()
+	state := engine.GetRuntimeInfo(key).Status
+	if state == tunnel.StatusActive || state == tunnel.StatusStarting {
+		// A stop must never turn into a start if the listener exits in between.
+		return func() tea.Msg {
+			return components.TunnelChange{ID: key, Err: engine.StopTunnel(key)}
+		}
+	}
+	if tunnel.ListenerFor(c.Host, t).RequiresApproval() {
+		m.alerts.popup = nil
+		m.listenerPrompt = &listenerPrompt{key: key, server: c.Host, gateway: c.Name, rule: t}
+		return nil
+	}
+	return m.startTunnel(c, t, tunnel.LoopbackOnly)
+}
+
+func (m *Model) startTunnel(
+	c config.SSHConnection,
+	t config.TunnelConfig,
+	p tunnel.StartPolicy,
+) tea.Cmd {
+	ctx := m.lifetime
+	return func() tea.Msg {
+		err := tunnel.GetEngine().StartTunnel(ctx, c, t, p)
+		return components.TunnelChange{ID: c.TunnelKey(t.ID), Err: err}
+	}
+}
+
+func (p *listenerPrompt) body(w int) string {
+	side := "This computer"
+	if p.rule.Type == config.TunnelTypeRemote {
+		side = p.gateway + " (SSH server)"
+	}
+	endpoint := tunnel.ListenerFor(p.server, p.rule).Address()
+	target := fmt.Sprintf("%s · port %d", p.rule.TargetHost, p.rule.TargetPort)
+	if p.rule.TargetHost == "" {
+		target = fmt.Sprintf("127.0.0.1 · port %d", p.rule.TargetPort)
+	}
+	if p.rule.Type == config.TunnelTypeDynamic {
+		target = "SOCKS5 · clients select destinations"
+	}
+	rows := []string{
+		"Tunnel    " + p.rule.Name + " · " + string(p.rule.Type),
+		"Listener  " + side,
+		"Bind      " + endpoint,
+		"Gateway   " + p.server,
+		"Service   " + target,
+		"",
+		"Other devices may be able to connect. Start once?",
+	}
+	for i, row := range rows {
+		rows[i] = ansi.Wrap(theme.Label(row), max(1, min(64, w-6)), "")
+	}
+	return strings.Join(rows, "\n")
+}
+
+func (p *listenerPrompt) fits(w, h int) bool {
+	return w >= 32 && lipgloss.Height(p.body(w))+4 <= h
+}
+
+func (p *listenerPrompt) view(w, h int) string {
+	body := p.body(w)
+	if !p.fits(w, h) {
+		body = "Enlarge the terminal to review. Esc cancels."
+	}
+	return theme.Card(w, h, "Review network access", body)
+}
+
+func (m *Model) listenerKey(k tea.KeyMsg) tea.Cmd {
+	p := m.listenerPrompt
+	switch k.String() {
+	case "esc", "n", "ctrl+c":
+		m.listenerPrompt = nil
+	case "y":
+		if k.Paste || !p.fits(m.width, m.height-2) {
+			return nil
+		}
+		m.listenerPrompt = nil
+		for _, c := range m.connectionList.Connections {
+			if c.TunnelKey(p.rule.ID) != p.key || c.Host != p.server || c.Name != p.gateway {
+				continue
+			}
+			for _, current := range c.Tunnels {
+				if current == p.rule {
+					return m.startTunnel(c, current, tunnel.ApprovedOnce)
+				}
+			}
+		}
+		m.problem("Tunnels", "The route changed. Review it again before starting.")
+	}
+	return nil
+}

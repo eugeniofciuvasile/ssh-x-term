@@ -92,7 +92,7 @@ func (m *Model) openDashboardRoute(c config.SSHConnection, index int, key string
 		if index < 0 || index >= len(c.Tunnels) {
 			return nil
 		}
-		return components.ToggleTunnel(c, c.Tunnels[index])
+		return m.requestToggle(c, c.Tunnels[index])
 	}
 	m.dashboard = nil
 	m.currentTunnelConn = &c

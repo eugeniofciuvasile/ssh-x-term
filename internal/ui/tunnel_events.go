@@ -25,7 +25,8 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.tunnelForm.Init()
 
 	case components.TunnelEditRequestMsg:
-		status := tunnel.GetEngine().GetRuntimeInfo(msg.Tunnel.ID).Status
+		key := msg.Connection.TunnelKey(msg.Tunnel.ID)
+		status := tunnel.GetEngine().GetRuntimeInfo(key).Status
 		if status == tunnel.StatusActive || status == tunnel.StatusStarting {
 			m.problem("Tunnels", "Stop the tunnel before editing its route.")
 			return m, nil
@@ -61,7 +62,13 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		m.success("Tunnels", "Tunnel settings saved")
 		return m, m.tunnelManager.Init()
 	case components.TunnelToggleMsg:
-		return m, components.ToggleTunnel(msg.Connection, msg.Tunnel)
+		key := msg.Connection.TunnelKey(msg.Tunnel.ID)
+		if m.listenerPrompt != nil || m.currentTunnelConn == nil ||
+			(m.state != StateTunnelManager && m.state != StateTunnelGraph) ||
+			m.currentTunnelConn.TunnelKey(msg.Tunnel.ID) != key {
+			return m, nil
+		}
+		return m, m.requestToggle(msg.Connection, msg.Tunnel)
 	case components.TunnelChange:
 		if errors.Is(msg.Err, context.Canceled) {
 			return m, nil
@@ -107,7 +114,7 @@ func (m *Model) saveTunnels(conn config.SSHConnection, index int, removeID strin
 		err := backend.EditConnection(conn)
 		if err == nil {
 			if removeID != "" {
-				_ = tunnel.GetEngine().StopTunnel(removeID)
+				_ = tunnel.GetEngine().StopTunnel(conn.TunnelKey(removeID))
 			}
 			if vault, ok := backend.(*config.BitwardenManager); ok {
 				if updated, ok := vault.GetConnection(conn.ID); ok {

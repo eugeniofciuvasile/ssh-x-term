@@ -117,6 +117,8 @@ func (m *Model) View() string {
 	switch {
 	case m.alerts.open:
 		body = m.historyView()
+	case m.listenerPrompt != nil:
+		body = m.listenerPrompt.view(w, h-2)
 	case m.state == StateBitwardenConfig:
 		body = m.bitwardenForm.View()
 	case m.tagMenu != nil:

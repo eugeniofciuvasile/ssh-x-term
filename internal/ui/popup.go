@@ -88,7 +88,8 @@ func (item notification) badge() string {
 
 // popupRect keeps rendering and mouse targets aligned above the panel border and footer.
 func (m *Model) popupRect() rect {
-	if m.alerts.popup == nil || m.alerts.open || m.width < 18 || m.height < 8 {
+	if m.listenerPrompt != nil || m.alerts.popup == nil || m.alerts.open ||
+		m.width < 18 || m.height < 8 {
 		return rect{}
 	}
 	phase := restPhase

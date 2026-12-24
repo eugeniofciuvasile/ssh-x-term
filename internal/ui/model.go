@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -43,6 +44,9 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
+	lifetime          context.Context
+	shutdown          context.CancelFunc
+	listenerPrompt    *listenerPrompt
 	dashboard         *components.TunnelOverview
 	vaultProfile      *config.BitwardenProfile
 	connectAfterSetup bool
@@ -94,7 +98,12 @@ func NewModel() *Model {
 	s := spinner.New()
 	s.Style = theme.Ink(theme.P.Accent)
 	s.Spinner = spinner.Dot
-	return &Model{settings: config.DefaultSettings(), current: config.DefaultSettings(),
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Model{
+		lifetime:       ctx,
+		shutdown:       cancel,
+		settings:       config.DefaultSettings(),
+		current:        config.DefaultSettings(),
 		state:          StateConnectionList,
 		connectionList: components.NewConnectionList(nil),
 		width:          defaultWidth,

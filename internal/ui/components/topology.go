@@ -17,7 +17,7 @@ func (tg *TunnelGraphView) View() string {
 		return theme.Card(w, h, "Topology", "No tunnels configured.")
 	}
 	t := tg.Tunnels[tg.selectedIdx]
-	rt := tg.engine.GetRuntimeInfo(t.ID)
+	rt := tg.engine.GetRuntimeInfo(tg.Connection.TunnelKey(t.ID))
 	nav := theme.Between(
 		theme.Chip(strings.ToUpper(string(t.Type)))+"  "+theme.Text(theme.Label(t.Name)),
 		theme.Muted(fmt.Sprintf("‹  %d / %d  › ", tg.selectedIdx+1, len(tg.Tunnels))),

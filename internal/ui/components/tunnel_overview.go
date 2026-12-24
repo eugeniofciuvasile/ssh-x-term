@@ -14,6 +14,7 @@ import (
 )
 
 type overviewRoute struct {
+	key     string
 	shared  string
 	gateway routeHost
 	tunnel  config.TunnelConfig
@@ -36,6 +37,7 @@ type TunnelOverview struct {
 // NewTunnelOverview selects the first route for the highlighted host if present.
 func NewTunnelOverview(hosts []config.SSHConnection, hostID string) *TunnelOverview {
 	d := &TunnelOverview{hostCount: len(hosts), services: indexServiceNames(hosts)}
+	byPort := make(map[int][]int)
 	for _, c := range hosts {
 		host := routeProfile(c, nil)
 		if c.ID == hostID || d.suggested.id == "" {
@@ -46,9 +48,27 @@ func NewTunnelOverview(hosts []config.SSHConnection, hostID string) *TunnelOverv
 		}
 		for index, t := range c.Tunnels {
 			t.Notes = ""
-			d.routes = append(d.routes, overviewRoute{
-				gateway: host, tunnel: t, index: index, shared: sharedListener(c.Tunnels, index),
-			})
+			r := overviewRoute{
+				key: c.TunnelKey(t.ID), gateway: host, tunnel: t, index: index,
+			}
+			bind := tunnel.ListenerFor(host.host, t)
+			for _, i := range byPort[t.BindPort] {
+				other := &d.routes[i]
+				existing := tunnel.ListenerFor(other.gateway.host, other.tunnel)
+				if !bind.Overlaps(existing) {
+					continue
+				}
+				if other.shared == "" {
+					other.shared = sharedWarning(existing, t.Name+" ("+host.name+")")
+				}
+				r.shared = sharedWarning(bind, other.tunnel.Name+" ("+other.gateway.name+")")
+				// A wildcard may overlap multiple distinct addresses.
+				if !bind.RequiresApproval() {
+					break
+				}
+			}
+			byPort[t.BindPort] = append(byPort[t.BindPort], len(d.routes))
+			d.routes = append(d.routes, r)
 		}
 	}
 	return d
@@ -165,7 +185,7 @@ func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 		nodes, links := d.services.scene(r.gateway, t)
 		frame := -d.frame - 2
 		state := "Preview"
-		if d.runtimes[t.ID].Status == tunnel.StatusActive {
+		if d.runtimes[r.key].Status == tunnel.StatusActive {
 			state, frame = "Live", d.frame
 		}
 		routeTitle = state + " · " + strings.ToUpper(string(t.Type)) + " · " + theme.Label(t.Name)
@@ -234,7 +254,7 @@ func (d *TunnelOverview) table(w int, l overviewLayout) string {
 	for i := l.start; i < min(len(d.routes), l.start+max(1, l.table-3)); i++ {
 		r := d.routes[i]
 		t := r.tunnel
-		state := tunnelStatus(d.runtimes[t.ID])
+		state := tunnelStatus(d.runtimes[r.key])
 		line := row(theme.Label(r.gateway.name), theme.Label(t.Name), state, string(t.Type),
 			theme.Label(address(t.BindHost, t.BindPort)))
 		if i == d.index {

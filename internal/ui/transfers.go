@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -292,6 +293,10 @@ func (m *Model) requestQuit() tea.Cmd {
 
 // Close cancels the active copy and releases file and shell clients on application exit.
 func (m *Model) Close() {
+	if m.shutdown != nil {
+		m.shutdown()
+	}
+	tunnel.GetEngine().StopAll()
 	if m.bitwardenManager != nil {
 		m.bitwardenManager.Close()
 	}

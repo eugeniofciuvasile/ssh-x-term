@@ -2,7 +2,6 @@ package components
 
 import (
 	"fmt"
-	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -168,25 +167,19 @@ func (tf *TunnelForm) updatePortStatus() {
 		return
 	}
 
-	if tf.tunnelType == config.TunnelTypeRemote {
-		tf.portStatus = lipgloss.NewStyle().
-			Foreground(colorSubText).
-			Render("Remote bind checked on activation")
-		return
-	}
-
 	host := tf.inputs[1].Value()
-	if host == "" {
+	if host == "" || strings.EqualFold(host, "localhost") {
 		host = "127.0.0.1"
 	}
-
-	if !canProbeLocalBindHost(host) {
-		tf.portStatus = lipgloss.NewStyle().
-			Foreground(colorSubText).
-			Render("Finish host to check port")
+	binding := tunnel.ListenerFor("", config.TunnelConfig{BindHost: host, BindPort: port})
+	if binding.RequiresApproval() {
+		tf.portStatus = theme.Ink(theme.P.Gold).Render("Review required at start · no auto-start")
 		return
 	}
-
+	if tf.tunnelType == config.TunnelTypeRemote {
+		tf.portStatus = theme.Muted("Remote bind checked on activation")
+		return
+	}
 	res := tunnel.CheckLocalPort(host, port)
 	if res.Available {
 		tf.portStatus = lipgloss.NewStyle().
@@ -202,16 +195,6 @@ func (tf *TunnelForm) updatePortStatus() {
 			Foreground(colorError).
 			Render("Cannot bind to this host")
 	}
-}
-
-func canProbeLocalBindHost(host string) bool {
-	host = strings.TrimSpace(host)
-	if host == "" || strings.EqualFold(host, "localhost") {
-		return true
-	}
-
-	_, err := netip.ParseAddr(host)
-	return err == nil
 }
 
 func isPortInUseError(err error) bool {
@@ -339,6 +322,10 @@ func (tf *TunnelForm) validate() error {
 		return fmt.Errorf("invalid bind port number (1-65535)")
 	}
 
+	bind := tunnel.ListenerFor("", config.TunnelConfig{BindHost: tf.inputs[1].Value()})
+	if tf.autoStart && bind.RequiresApproval() {
+		return fmt.Errorf("disable auto-start with Ctrl+A or use a loopback listener")
+	}
 	if tf.tunnelType != config.TunnelTypeDynamic {
 		if tf.customTarget && strings.TrimSpace(tf.inputs[3].Value()) == "" {
 			return fmt.Errorf("enter a target address")

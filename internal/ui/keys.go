@@ -10,6 +10,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.alerts.open {
 		return m, m.notificationKey(msg)
 	}
+	if m.listenerPrompt != nil {
+		return m, m.listenerKey(msg)
+	}
 	if (m.state != StateSSHTerminal || m.layouts != nil || m.queue.visible) && !m.capturing() {
 		switch msg.Type {
 		case tea.KeyF8:

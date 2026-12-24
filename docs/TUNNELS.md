@@ -86,3 +86,28 @@ pulse or spark illustrates direction and does not indicate a real packet,
 collision or error. Inspection stays off until you explicitly enable it on a
 single graph. Use reduced motion or plain glyphs in Settings for simpler
 rendering. Small windows use a compact route summary.
+
+## Listener approval and conflicts
+
+Loopback listeners can start automatically when a saved profile explicitly enables
+auto-start. SXT treats a blank host and `localhost` as `127.0.0.1`. Every other
+non-loopback address, including private LAN addresses, hostnames, `0.0.0.0` and
+`::`, requires review on each start. The form skips port probes for those addresses.
+Disable auto-start before saving an exposed listener.
+
+The manager, overview and individual topology use the same confirmation screen.
+Check the machine, bind address and destination, then press **y** to start once.
+**Esc** or **n** cancels. Approval is discarded on cancellation, a changed route or
+exit. Stopping a tunnel needs no approval. Imported auto-start requests for
+non-loopback listeners are skipped and reported in Notifications.
+
+The overview flags overlapping saved listeners across loaded profiles. Local
+forwards and SOCKS5 share the local port space. Remote listeners are compared
+on the same normalized gateway hostname or IP. The engine reserves a binding
+while it starts, including against other providers' running tunnels. Checks
+avoid DNS lookups, so distinct hostnames resolving to one address can still
+conflict. IPv6 wildcard binds are treated conservatively. The host operating
+system and SSH server make the final bind decision.
+
+Closing SXT cancels pending starts and closes active listeners and their
+forwarded sockets. Loss of SSH transport stops the corresponding local listener.

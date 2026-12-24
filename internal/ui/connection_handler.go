@@ -29,10 +29,11 @@ func (m *Model) handleSelectedConnection(conn *config.SSHConnection) tea.Cmd {
 	connection := *conn
 	for _, tun := range connection.Tunnels {
 		if tun.AutoStart && tun.Enabled {
-			cmds = append(cmds, func() tea.Msg {
-				err := tunnel.GetEngine().StartTunnel(connection, tun)
-				return components.TunnelChange{ID: tun.ID, Err: err}
-			})
+			if tunnel.ListenerFor(connection.Host, tun).RequiresApproval() {
+				m.problem("Tunnels", tun.Name+" needs approval. Start it manually from Tunnels.")
+				continue
+			}
+			cmds = append(cmds, m.startTunnel(connection, tun, tunnel.LoopbackOnly))
 		}
 	}
 	m.connectionList.Reset()

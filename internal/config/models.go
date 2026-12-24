@@ -3,6 +3,7 @@ package config
 import (
 	"cmp"
 	"slices"
+	"strconv"
 )
 
 // SSHConnection represents a saved SSH connection configuration.
@@ -128,4 +129,11 @@ func (c SSHConnection) WorkspaceID() string {
 		return c.vaultScope + ":" + c.ID
 	}
 	return c.ID
+}
+
+// TunnelKey scopes a runtime handle to the provider, account and profile.
+// Length-prefixing the profile keeps arbitrary imported IDs unambiguous.
+func (c SSHConnection) TunnelKey(id string) string {
+	profile := c.profileKey()
+	return strconv.Itoa(len(profile)) + ":" + profile + id
 }

@@ -66,7 +66,7 @@ func TestPlannerSavesOnChosenGateway(t *testing.T) {
 		if tun.Name != "Metrics" || tun.TargetPort != 8080 || tun.BindHost != "127.0.0.1" {
 			t.Fatal("wrong service or bind")
 		}
-		if tunnel.GetEngine().GetRuntimeInfo(tun.ID).Status != tunnel.StatusStopped {
+		if tunnel.GetEngine().GetRuntimeInfo(c.TunnelKey(tun.ID)).Status != tunnel.StatusStopped {
 			t.Fatal("preview opened a listener")
 		}
 	}

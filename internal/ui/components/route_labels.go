@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -82,17 +83,16 @@ func routeLegend(kind config.TunnelType) string {
 // sharedListener warns about duplicate definitions on this SSH profile.
 // A saved duplicate alone is not proof of a running listener or a bind error.
 func sharedListener(tunnels []config.TunnelConfig, index int) string {
-	t := tunnels[index]
-	bind := address(t.BindHost, t.BindPort)
-	remote := t.Type == config.TunnelTypeRemote
+	bind := tunnel.ListenerFor("current", tunnels[index])
 	for i, other := range tunnels {
-		if i == index || remote != (other.Type == config.TunnelTypeRemote) {
-			continue
-		}
-		if bind == address(other.BindHost, other.BindPort) {
-			return fmt.Sprintf("Shared listener %s with %s · run one at a time",
-				theme.Label(bind), theme.Label(other.Name))
+		if i != index && bind.Overlaps(tunnel.ListenerFor("current", other)) {
+			return sharedWarning(bind, other.Name)
 		}
 	}
 	return ""
+}
+
+func sharedWarning(bind tunnel.Binding, other string) string {
+	return fmt.Sprintf("Shared listener %s with %s · run one at a time",
+		theme.Label(bind.Address()), theme.Label(other))
 }

@@ -31,6 +31,12 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if p := m.listenerPrompt; p != nil {
+		if !p.fits(m.width, m.height-2) {
+			return hint("Esc", "Cancel")
+		}
+		return hint("Esc", "Cancel", "y", "Start once")
+	}
 	if m.state == StateBitwardenConfig {
 		return hint(
 			"Tab", "Next",

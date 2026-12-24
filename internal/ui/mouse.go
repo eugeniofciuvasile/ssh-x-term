@@ -60,6 +60,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if delta != 0 {
 		m.pointer.last = ""
 	}
+	if m.listenerPrompt != nil && !m.alerts.open && y != m.height-1 {
+		return nil
+	}
 	if r := m.popupRect(); x >= r.x && x < r.x+r.w && y >= r.y && y < r.y+r.h {
 		if !click {
 			return nil

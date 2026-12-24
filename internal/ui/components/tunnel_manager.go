@@ -188,14 +188,6 @@ type TunnelChange struct {
 	Err error
 }
 
-// ToggleTunnel returns a command to start or stop one tunnel outside the UI thread.
-func ToggleTunnel(conn config.SSHConnection, t config.TunnelConfig) tea.Cmd {
-	return func() tea.Msg {
-		_, err := tunnel.GetEngine().ToggleTunnel(conn, t)
-		return TunnelChange{t.ID, err}
-	}
-}
-
 func address(host string, port int) string {
 	if host == "" {
 		host = "127.0.0.1"
@@ -282,7 +274,7 @@ func (tm *TunnelManager) View() string {
 	}
 	for i := start; i < min(start+visible, len(tm.Tunnels)); i++ {
 		tun := tm.Tunnels[i]
-		runtime := tm.engine.GetRuntimeInfo(tun.ID)
+		runtime := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(tun.ID))
 		line := theme.Fit(theme.Label(tun.Name), nameW-1) + " " + theme.Fit(string(tun.Type), 10)
 		if routeW > 0 {
 			line += theme.Fit(route(tun), routeW-1) + " "
@@ -294,7 +286,7 @@ func (tm *TunnelManager) View() string {
 		}
 		rows = append(rows, line+tunnelStatus(runtime))
 	}
-	rt := tm.engine.GetRuntimeInfo(t.ID)
+	rt := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(t.ID))
 	foot := fmt.Sprintf(
 		"%d clients    ↑ %s    ↓ %s",
 		rt.ActiveConns,

@@ -96,12 +96,12 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tg.frame++
 		}
 		if len(tg.Tunnels) > 0 && !tg.paused {
-			id := tg.Tunnels[tg.selectedIdx].ID
+			id := tg.runtimeKey()
 			tg.traffic.sample(time.Now(), id, tg.engine.GetRuntimeInfo(id))
 		}
 		if len(tg.Tunnels) > 0 && tg.mode != ViewModeTopology && !tg.paused {
-			tg.engine.SetInspection(tg.Tunnels[tg.selectedIdx].ID, true)
-			pkts := tg.engine.GetRecentPackets(tg.Tunnels[tg.selectedIdx].ID)
+			tg.engine.SetInspection(tg.runtimeKey(), true)
+			pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 			var latest time.Time
 			if len(pkts) > 0 {
 				latest = pkts[len(pkts)-1].Timestamp
@@ -130,8 +130,8 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if tg.mode == ViewModeTopology {
 				tg.mode = ViewModeHexDump
 				if len(tg.Tunnels) > 0 {
-					tg.engine.SetInspection(tg.Tunnels[tg.selectedIdx].ID, true)
-					pkts := tg.engine.GetRecentPackets(tg.Tunnels[tg.selectedIdx].ID)
+					tg.engine.SetInspection(tg.runtimeKey(), true)
+					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 					tg.updateViewportContent(pkts)
 					tg.viewport.GotoBottom()
 				}
@@ -144,8 +144,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, key.NewBinding(key.WithKeys("y", "Y", "ctrl+y"))):
 			// Copy all raw captured packets (Hex or ASCII) to system clipboard
 			if len(tg.Tunnels) > 0 {
-				tun := tg.Tunnels[tg.selectedIdx]
-				pkts := tg.engine.GetRecentPackets(tun.ID)
+				pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 				if len(pkts) > 0 {
 					var sb strings.Builder
 					for _, p := range pkts {
@@ -189,7 +188,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tg.mode = ViewModeHexDump
 			}
 			if len(tg.Tunnels) > 0 {
-				pkts := tg.engine.GetRecentPackets(tg.Tunnels[tg.selectedIdx].ID)
+				pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 				tg.updateViewportContent(pkts)
 			}
 			return tg, nil
@@ -197,7 +196,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, key.NewBinding(key.WithKeys("c", "C"))):
 			// Clear capture buffer
 			if len(tg.Tunnels) > 0 {
-				tg.engine.ClearPackets(tg.Tunnels[tg.selectedIdx].ID)
+				tg.engine.ClearPackets(tg.runtimeKey())
 				tg.updateViewportContent(nil)
 			}
 			return tg, nil
@@ -213,8 +212,8 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tg.selectedIdx = (tg.selectedIdx - 1 + len(tg.Tunnels)) % len(tg.Tunnels)
 				tg.traffic = trafficSeries{}
 				if tg.mode != ViewModeTopology {
-					tg.engine.SetInspection(tg.Tunnels[tg.selectedIdx].ID, true)
-					pkts := tg.engine.GetRecentPackets(tg.Tunnels[tg.selectedIdx].ID)
+					tg.engine.SetInspection(tg.runtimeKey(), true)
+					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 					tg.updateViewportContent(pkts)
 					tg.viewport.GotoBottom()
 				}
@@ -227,8 +226,8 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tg.selectedIdx = (tg.selectedIdx + 1) % len(tg.Tunnels)
 				tg.traffic = trafficSeries{}
 				if tg.mode != ViewModeTopology {
-					tg.engine.SetInspection(tg.Tunnels[tg.selectedIdx].ID, true)
-					pkts := tg.engine.GetRecentPackets(tg.Tunnels[tg.selectedIdx].ID)
+					tg.engine.SetInspection(tg.runtimeKey(), true)
+					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 					tg.updateViewportContent(pkts)
 					tg.viewport.GotoBottom()
 				}
@@ -238,7 +237,10 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, key.NewBinding(key.WithKeys(" ", "enter"))):
 			if len(tg.Tunnels) > 0 && tg.selectedIdx < len(tg.Tunnels) {
 				tun := tg.Tunnels[tg.selectedIdx]
-				return tg, ToggleTunnel(tg.Connection, tun)
+				connection := tg.Connection
+				return tg, func() tea.Msg {
+					return TunnelToggleMsg{Connection: connection, Tunnel: tun}
+				}
 			}
 			return tg, nil
 		}
@@ -363,7 +365,11 @@ func (tg *TunnelGraphView) StopInspection() {
 	if tg.mode == ViewModeTopology || len(tg.Tunnels) == 0 {
 		return
 	}
-	tg.engine.SetInspection(tg.Tunnels[tg.selectedIdx].ID, false)
+	tg.engine.SetInspection(tg.runtimeKey(), false)
 	tg.lastPacket = time.Time{}
 	tg.viewport.SetContent("")
+}
+
+func (tg *TunnelGraphView) runtimeKey() string {
+	return tg.Connection.TunnelKey(tg.Tunnels[tg.selectedIdx].ID)
 }
