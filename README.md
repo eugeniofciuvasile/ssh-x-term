@@ -8,8 +8,7 @@
   </picture>
   <br>
   <a href="https://github.com/eugeniofciuvasile/ssh-x-term/releases">
-    <img alt="Latest release"
-      src="https://img.shields.io/github/v/release/eugeniofciuvasile/ssh-x-term">
+    <img alt="Latest release" src="https://img.shields.io/github/v/release/eugeniofciuvasile/ssh-x-term">
   </a>
   <a href="https://www.npmjs.com/package/ssh-x-term">
     <img alt="npm version" src="https://img.shields.io/npm/v/ssh-x-term">
@@ -21,10 +20,20 @@
     <img alt="Chocolatey version" src="https://img.shields.io/chocolatey/v/ssh-x-term">
   </a>
   <a href="https://github.com/eugeniofciuvasile/ssh-x-term/actions">
-    <img alt="Build status"
-      src="https://github.com/eugeniofciuvasile/ssh-x-term/actions/workflows/go.yml/badge.svg">
+    <img alt="Build status" src="https://github.com/eugeniofciuvasile/ssh-x-term/actions/workflows/go.yml/badge.svg">
+  </a>
+  <br>
+  <a href="https://github.com/eugeniofciuvasile/ssh-x-term/releases">
+    <img alt="GitHub downloads" src="https://img.shields.io/github/downloads/eugeniofciuvasile/ssh-x-term/total?label=GitHub%20downloads&color=blue">
+  </a>
+  <a href="https://www.npmjs.com/package/ssh-x-term">
+    <img alt="npm downloads" src="https://img.shields.io/npm/dt/ssh-x-term?label=npm%20downloads&color=CB3837">
+  </a>
+  <a href="https://community.chocolatey.org/packages/ssh-x-term">
+    <img alt="Chocolatey downloads" src="https://img.shields.io/chocolatey/dt/ssh-x-term?label=Chocolatey%20downloads&color=80B5E3">
   </a>
 </p>
+
 
 ---
 
