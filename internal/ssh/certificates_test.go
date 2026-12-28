@@ -35,9 +35,14 @@ func TestCertificateAgentAndDiscovery(t *testing.T) {
 	}
 	identity := filepath.Join(t.TempDir(), "example")
 	path := identity + "-cert.pub"
-	write := func(kind uint32, until uint64) *ssh.Certificate {
+	write := func(kind uint32, principal string, until uint64) *ssh.Certificate {
 		t.Helper()
-		cert := &ssh.Certificate{Key: signers[0].PublicKey(), CertType: kind, ValidBefore: until}
+		cert := &ssh.Certificate{
+			Key:             signers[0].PublicKey(),
+			CertType:        kind,
+			ValidPrincipals: []string{principal},
+			ValidBefore:     until,
+		}
 		if err := cert.SignCert(rand.Reader, ca); err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +51,7 @@ func TestCertificateAgentAndDiscovery(t *testing.T) {
 		}
 		return cert
 	}
-	cert := write(ssh.UserCert, ssh.CertTimeInfinity)
+	cert := write(ssh.UserCert, "reader", ssh.CertTimeInfinity)
 	for _, files := range [][]string{nil, {path + ".missing", path}} {
 		got, err := certificateSigners(files, []string{identity}, nil, signers)
 		if err != nil || len(got) != 1 ||
@@ -66,11 +71,11 @@ func TestCertificateAgentAndDiscovery(t *testing.T) {
 	if _, err := loadUserCertificate(path, []ssh.Signer{ca}); err == nil {
 		t.Fatal("mismatched signer")
 	}
-	write(ssh.HostCert, ssh.CertTimeInfinity)
+	write(ssh.HostCert, "app.example.invalid", ssh.CertTimeInfinity)
 	if _, err := loadUserCertificate(path, signers); err == nil {
 		t.Fatal("host certificate used for login")
 	}
-	write(ssh.UserCert, 1)
+	write(ssh.UserCert, "reader", 1)
 	if _, err := loadUserCertificate(path, signers); err == nil {
 		t.Fatal("expired certificate")
 	}
