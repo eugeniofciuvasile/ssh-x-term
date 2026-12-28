@@ -74,6 +74,14 @@ Homebrew and Chocolatey run separately. Follow each workflow through completion.
 5. Check `sxt --version`, `sxt --help`, `sxt -i` and offline alias resolution. Confirm the
    package pages render their documentation and link to the intended release.
 
+## Release diagnostics
+
+The [release event summary](.github/workflows/debug-release.yml) uses no repository
+token permissions. It reads the local event file with jq. Check that the summary
+contains only the event action, repository name, release ID, tag, draft and prerelease
+flags, and creation and publication dates. Leave free-form titles, notes and the
+full event payload out of the logs. The publishing workflow has separate permissions.
+
 ## Partial releases and rollback
 
 If publishing stops after a tag push, inspect the existing tag, commit, assets and registry

@@ -1,21 +1,23 @@
 package ui
 
 import (
-	"crypto/sha256"
+	"crypto/rand"
+	"crypto/subtle"
 	"sync"
 	"time"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
+	"golang.org/x/crypto/argon2"
 )
 
-// credentialClipboard remembers only a short-lived digest. The timer never
-// captures the credential and cannot clear a later SXT credential copy.
+// credentialClipboard tracks only the latest expiring copy. A timer captures
+// the generation number and never retains the plaintext credential.
 type credentialClipboard struct {
 	mu         sync.Mutex
 	generation uint64
-	tracked    bool
-	digest     [sha256.Size]byte
+	salt       [16]byte
+	verifier   []byte
 	read       func() (string, error)
 	write      func(string) error
 }
@@ -26,19 +28,40 @@ func newCredentialClipboard() *credentialClipboard {
 
 type clipboardExpiry struct{ failed bool }
 
+// Use the same Argon2id parameters for writing and checking a temporary copy.
+// The memory cost is in KiB. No verifier or salt is written to disk.
+func clipboardVerifier(value string, salt []byte) []byte {
+	data := []byte(value)
+	defer clear(data)
+	return argon2.IDKey(data, salt, 2, 19*1024, 1, 32)
+}
+
+// Call with the clipboard lock held.
+func (c *credentialClipboard) forget() {
+	clear(c.salt[:])
+	clear(c.verifier)
+	c.verifier = nil
+}
+
 func (c *credentialClipboard) copy(value string, ttl time.Duration) (tea.Cmd, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	var salt [16]byte
+	var verifier []byte
+	if ttl > 0 {
+		rand.Read(salt[:])
+		verifier = clipboardVerifier(value, salt[:])
+	}
 	if err := c.write(value); err != nil {
+		clear(verifier)
 		return nil, err
 	}
+	c.forget()
 	c.generation++
-	c.tracked = ttl > 0
-	c.digest = [sha256.Size]byte{}
-	if !c.tracked {
+	if ttl <= 0 {
 		return nil, nil
 	}
-	c.digest = sha256.Sum256([]byte(value))
+	c.salt, c.verifier = salt, verifier
 	id := c.generation
 	return tea.Tick(ttl, func(time.Time) tea.Msg {
 		return clipboardExpiry{failed: c.clear(id) != nil}
@@ -51,21 +74,28 @@ func (c *credentialClipboard) copy(value string, ttl time.Duration) (tea.Cmd, er
 func (c *credentialClipboard) clear(id uint64) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.tracked || id != 0 && c.generation != id {
+	if c.verifier == nil || id != 0 && c.generation != id {
 		return nil
 	}
+	defer c.forget()
 	current, err := c.read()
 	if err != nil {
 		return err
 	}
-	if sha256.Sum256([]byte(current)) == c.digest {
-		if err := c.write(""); err != nil {
-			return err
-		}
+	candidate := clipboardVerifier(current, c.salt[:])
+	defer clear(candidate)
+	if subtle.ConstantTimeCompare(candidate, c.verifier) != 1 {
+		return nil
 	}
-	c.tracked = false
-	c.digest = [sha256.Size]byte{}
-	return nil
+	// Another application may have copied something during key derivation.
+	latest, err := c.read()
+	if err != nil {
+		return err
+	}
+	if current != latest {
+		return nil
+	}
+	return c.write("")
 }
 
 func (m *Model) writeCredential(value string) (tea.Cmd, error) {

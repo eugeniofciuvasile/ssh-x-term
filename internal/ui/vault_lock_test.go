@@ -115,10 +115,10 @@ func TestCredentialExpiryPreservesNewClipboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := runCommand(t, alarm).(clipboardExpiry)
-	if result.failed || value != "" || c.tracked {
+	if result.failed || value != "" || c.verifier != nil {
 		t.Fatal("credential was not cleared")
 	}
-	if cmd, err := c.copy("off", 0); err != nil || cmd != nil || c.tracked {
+	if cmd, err := c.copy("off", 0); err != nil || cmd != nil || c.verifier != nil {
 		t.Fatal("timer still enabled")
 	}
 	c.copy("keep", time.Minute)
