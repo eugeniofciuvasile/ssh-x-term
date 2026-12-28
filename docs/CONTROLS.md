@@ -201,9 +201,11 @@ passwords and key passphrases copied from Hosts or the dialog. The default is 30
 Other choices are Off, 15, 60 and 120 seconds. With expiry enabled SXT also attempts to
 clear the current credential on a local vault lock or normal exit.
 
-SXT compares the clipboard with a temporary digest and clears it only when the text still
-matches. Clipboard comparison and clearing are separate OS operations. These checks are
-best effort and cannot erase history tools, remote selections or synchronized copies.
+SXT compares the clipboard with a temporary, independently salted verifier. It reads
+the clipboard again before clearing it to preserve text copied during the comparison.
+If a clipboard operation fails, check the clipboard and clear the credential manually.
+These checks are best effort. Reading and clearing are separate OS operations and cannot
+erase clipboard history, remote selections or synchronized copies.
 Ordinary message copies, packet samples and selected terminal text have no expiry timer.
 
 Keep credentials and packet samples out of support messages.

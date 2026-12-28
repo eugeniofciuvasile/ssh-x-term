@@ -132,5 +132,8 @@ Shutdown cancels delayed starts, closes listener transports and releases SFTP jo
 
 The [vault idle clock](internal/ui/vault_lock.go) tracks user actions separately from
 rendering and asynchronous messages. Locking disposes of the adapter and ignores replies
-from that instance. The [clipboard timer](internal/ui/credential_clipboard.go) compares
-only a short-lived digest and a copy generation. Clipboard history remains outside SXT.
+from that instance. The [clipboard timer](internal/ui/credential_clipboard.go) tracks
+a generation number. Each expiring copy uses a fresh 16-byte salt and a temporary
+Argon2id verifier. The clipboard owner clears that data after a replacement or expiry
+attempt. A final read checks for changes during comparison. The clipboard provider
+offers no atomic compare-and-clear operation. Clipboard history remains outside SXT.
