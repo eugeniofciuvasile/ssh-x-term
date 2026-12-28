@@ -1,3 +1,24 @@
+# SSH-X-Term 3.1.1
+
+This maintenance release updates the native SSH and terminal dependencies. Your
+saved hosts, keyring entries, shortcuts and workspaces carry over from 3.1.0.
+
+## Changes
+
+- Update `golang.org/x/crypto` to v0.62.0 and `golang.org/x/term` to v0.49.0,
+  together with `x/sys` v0.51.0 and `x/text` v0.45.0.
+- Give the test certificates explicit user and host principals so the updated SSH
+  library can sign them. SXT continues to verify host keys on each connection.
+
+## Upgrade
+
+Use your existing package manager or download the binary for your platform.
+**Source builds now require Go 1.26 or newer.** To install with Go, run
+`go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.1`.
+
+Run `sxt --version` to verify the update. See the [upgrade guide](MIGRATION.md)
+or [watch the workspace tour](media/tour-full.gif?raw=true).
+
 # SSH-X-Term 3.1.0
 
 This release improves credential clipboard expiry and makes the workspace tour easier

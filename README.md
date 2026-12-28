@@ -12,7 +12,7 @@
 [![npm downloads](https://img.shields.io/npm/dt/ssh-x-term?label=npm%20downloads&color=CB3837)](https://www.npmjs.com/package/ssh-x-term)
 [![Chocolatey downloads](https://img.shields.io/chocolatey/dt/ssh-x-term?label=Chocolatey%20downloads&color=80B5E3)](https://community.chocolatey.org/packages/ssh-x-term)
 
-**SSH-X-Term 3.1.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+**SSH-X-Term 3.1.1** brings SSH sessions, SFTP transfers and tunnels into one terminal
 workspace. Find a host by tag, open shells side by side and keep working while files
 transfer. The native Go client runs without a system SSH or SFTP executable.
 
@@ -65,7 +65,7 @@ If a package update is still pending, use the matching GitHub release or the sou
 ### npm
 
 ```sh
-npm install -g ssh-x-term@3.1.0
+npm install -g ssh-x-term@3.1.1
 ```
 
 ### Homebrew on macOS and Linux
@@ -77,7 +77,7 @@ brew install eugeniofciuvasile/tap/ssh-x-term
 ### Chocolatey on Windows x64
 
 ```powershell
-choco install ssh-x-term --version=3.1.0 -y
+choco install ssh-x-term --version=3.1.1 -y
 ```
 
 ### Go install
@@ -85,7 +85,7 @@ choco install ssh-x-term --version=3.1.0 -y
 Use Go 1.26 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
-go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0
+go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.1
 ```
 
 ### Standalone binaries

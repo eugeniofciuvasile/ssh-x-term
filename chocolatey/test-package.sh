@@ -2,7 +2,7 @@
 # Run from a checkout using Git Bash or Linux with PowerShell 7.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=${1:-3.1.0}
+version=${1:-3.1.1}
 binary=${2:-dist/ssh-x-term-windows-amd64.exe}
 target=${3:-dist/chocolatey-$version}
 if [[ ! -s $binary ]]; then

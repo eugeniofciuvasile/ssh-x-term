@@ -1,4 +1,4 @@
-# SSH-X-Term 3.1.0 release checklist
+# SSH-X-Term 3.1.1 release checklist
 
 Use this checklist to see which SSH, SFTP, tunnel and interface changes have been
 tested locally and which checks still need a specific device, account or operating system.

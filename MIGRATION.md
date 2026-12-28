@@ -1,12 +1,18 @@
-# Upgrade to SSH-X-Term 3.1.0
+# Upgrade to SSH-X-Term 3.1.1
 
 Read [native SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) and the
 [release notes](CHANGELOG.md) before upgrading. Keep the current executable available
 until the new version has passed your own connection checks.
 
+## From 3.1.0
+
+Upgrade through the same package channel. No changes to profiles, SSH configuration,
+stored credentials or shortcuts are required. Building from source or using `go install`
+requires Go 1.26 or newer. Prebuilt binaries do not require a separate Go installation.
+
 ## From 3.0.0
 
-Install 3.1.0 using the same channel, restart SXT and check `sxt --version`.
+Install 3.1.1 using the same channel, restart SXT and check `sxt --version`.
 No profile migration or keyring changes are required. The clipboard timeout setting
 is preserved. Expiring copies now use a fresh, temporary comparison value and SXT
 checks for newer clipboard contents again before clearing.
@@ -33,7 +39,7 @@ checks for newer clipboard contents again before clearing.
 | SXT tries to launch inside tmux | The workspace runs directly. Use **o** on Hosts to change the new-window default. |
 | **s** opens the two-pane file manager | Files uses its own authenticated SFTP connection. **/** filters locally and **Ctrl+F** starts a recursive search while filtering. |
 | **Enter** in the tunnel form | Advances through fields and submits on Save. **Ctrl+S** saves from any field. |
-| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0`. |
+| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.1`. |
 
 ## What changes from v2
 

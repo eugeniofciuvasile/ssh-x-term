@@ -1,6 +1,6 @@
 # Distribution
 
-SXT 3.1.0 uses the same `sxt` command across distribution channels. Verify that
+SXT 3.1.1 uses the same `sxt` command across distribution channels. Verify that
 `sxt --version` reports the expected version before connecting.
 
 | Platform | Release asset suffixes | Distribution |
@@ -38,7 +38,7 @@ Older releases may lack attestations.
 ## Install from source
 
 The Go module uses the major-version suffix `/v3`. Install the command with
-`go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0`.
+`go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.1`.
 Use `go install ./cmd/sxt` in a checkout to test unpublished work. Library consumers can import
 `github.com/eugeniofciuvasile/ssh-x-term/v3/pkg/sshutil`.
 

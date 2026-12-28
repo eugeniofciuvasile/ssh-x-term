@@ -1,7 +1,7 @@
 # Maintainer release checklist
 
 Pull requests and pushes to main run validation. Publishing requires an explicit **Build**
-workflow dispatch on main with the reviewed tag, such as `v3.1.0`. The tag must match the
+workflow dispatch on main with the reviewed tag, such as `v3.1.1`. The tag must match the
 package metadata. Run the [workflow](.github/workflows/go.yml) from the reviewed checkout.
 Do not create a tag before the workflow runs.
 
@@ -17,7 +17,7 @@ Each command that stages files expects a new output directory. Review the
 
 ```sh
 go mod download
-python3 scripts/check-release.py v3.1.0
+python3 scripts/check-release.py v3.1.1
 python3 scripts/record-demo.py --verify
 python3 scripts/test-go-install.py
 go vet ./...
@@ -25,37 +25,37 @@ go test ./...
 go test -race ./...
 node --test scripts/installer.test.js
 node scripts/release-markdown.js
-scripts/build-release.sh v3.1.0 dist/release-3.1.0
-dist/release-3.1.0/ssh-x-term-linux-amd64 --version
-dist/release-3.1.0/ssh-x-term-linux-amd64 -F docs/review.sshconfig -G reader@app
+scripts/build-release.sh v3.1.1 dist/release-3.1.1
+dist/release-3.1.1/ssh-x-term-linux-amd64 --version
+dist/release-3.1.1/ssh-x-term-linux-amd64 -F docs/review.sshconfig -G reader@app
 ```
 
 Review the five checksums. Rehearse the packaging steps in disposable directories.
 
 ```sh
-node scripts/prepare-npm.js v3.1.0 dist/npm-3.1.0 dist/release-3.1.0/SHA256SUMS
-(cd dist/npm-3.1.0 && npm pack --ignore-scripts)
-scripts/render-formula.sh 3.1.0 dist/release-3.1.0 > dist/ssh-x-term.rb
+node scripts/prepare-npm.js v3.1.1 dist/npm-3.1.1 dist/release-3.1.1/SHA256SUMS
+(cd dist/npm-3.1.1 && npm pack --ignore-scripts)
+scripts/render-formula.sh 3.1.1 dist/release-3.1.1 > dist/ssh-x-term.rb
 ruby -c dist/ssh-x-term.rb
-bash chocolatey/test-package.sh 3.1.0 dist/release-3.1.0/ssh-x-term-windows-amd64.exe
+bash chocolatey/test-package.sh 3.1.1 dist/release-3.1.1/ssh-x-term-windows-amd64.exe
 ```
 
 Review the [release checklist](docs/RELEASE_CHECKLIST.md), including real
 login flows and recovery from interrupted transfers. Follow the [migration guide](MIGRATION.md)
 with disposable data. Keep private user data out of release artifacts.
 
-## Dispatch v3.1.0
+## Dispatch v3.1.1
 
 Merge the reviewed PR first and wait for **Build** to pass on the merged commit.
 Check that `main` contains the new manual release workflow. The previous workflow used
-different release rules. Confirm that GitHub, npm and Chocolatey have no v3.1.0 release
+different release rules. Confirm that GitHub, npm and Chocolatey have no v3.1.1 release
 and that the [package channels](README_PUBLISHING.md) are configured.
 
 The following command starts **public publication** from the current tip of `main`.
 Run it once, after approval. Do not push a tag separately.
 
 ```sh
-gh workflow run go.yml --repo eugeniofciuvasile/ssh-x-term --ref main -f manual_version=v3.1.0
+gh workflow run go.yml --repo eugeniofciuvasile/ssh-x-term --ref main -f manual_version=v3.1.1
 ```
 
 Open the run URL or use `gh run list --workflow go.yml --event workflow_dispatch --limit 3`

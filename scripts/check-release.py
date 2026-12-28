@@ -19,7 +19,16 @@ def verify(requested=None):
     tag = "v" + version
     if requested is not None and tag != requested:
         raise SystemExit(f"Expected {tag}, got {requested!r}")
-    module = (ROOT / "go.mod").read_text().splitlines()[0]
+    go_mod = (ROOT / "go.mod").read_text()
+    module = go_mod.splitlines()[0]
+    minimum = re.search(r"^go (\d+\.\d+(?:\.\d+)?)$", go_mod, re.MULTILINE)
+    if not minimum:
+        raise SystemExit("Expected a minimum Go version in go.mod")
+    go_version = minimum.group(1).removesuffix(".0")
+    for guide in ("README.md", "CONTRIBUTING.md"):
+        versions = re.findall(r"Go ([\d.]+) or newer", (ROOT / guide).read_text())
+        if set(versions) != {go_version}:
+            raise SystemExit(f"{guide} must specify Go {go_version} or newer")
     spec = ET.parse(ROOT / "chocolatey/ssh-x-term.nuspec")
     checks = {
         "go.mod": module == "module github.com/eugeniofciuvasile/ssh-x-term/v3",
