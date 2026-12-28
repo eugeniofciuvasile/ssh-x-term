@@ -522,7 +522,7 @@ def main():
         "--verify", action="store_true", help="Validate existing GIF and MP4 files"
     )
     actions.add_argument(
-        "--readme-gifs", action="store_true", help="Refresh GIFs from the existing tour.mp4"
+        "--readme-gifs", action="store_true", help="Refresh the poster and GIFs from the existing tour.mp4"
     )
     actions.add_argument(
         "--check", action="store_true", help="Exercise demo screens without encoding"

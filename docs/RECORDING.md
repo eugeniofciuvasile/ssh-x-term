@@ -1,9 +1,9 @@
 # Recording the workspace tour
 
-The README uses a [compact GIF](../media/tour-mobile.gif) on small screens and a
-[wide GIF](../media/tour.gif) on screens at least 700 pixels wide. Both link to the
-[full 87-second GIF](../media/tour-full.gif?raw=true). The complete animation loads
-only when opened. All three use fictional hosts from the same recording.
+The [README](../README.md#workspace-tour) displays a static dashboard frame with a
+play label. Selecting the image opens the [compact 20-second GIF](../media/tour-mobile.gif?raw=true).
+The [wide preview](../media/tour.gif?raw=true) and [full 87-second GIF](../media/tour-full.gif?raw=true)
+also open on request. The README itself loads no animated tour or video.
 
 [Watch the chaptered MP4](../media/tour.mp4) for higher resolution and seekable chapters.
 
@@ -41,10 +41,10 @@ python3 scripts/record-demo.py --verify --out /tmp/sxt-preview
 ```
 
 The full check exercises the CLI and walks through the tour without encoding.
-The second command writes `tour.mp4`, `tour.gif`, `tour-mobile.gif` and `tour-full.gif`
+The second command writes `tour.mp4`, `tour.gif`, `tour-mobile.gif`, `tour-full.gif` and `workspace.png`
 to the chosen directory. Omit `--out` to replace the files in `media/`.
 
-To refresh only the mobile preview and full animation from the existing chaptered MP4,
+To refresh the static poster, mobile preview and full animation from the existing chaptered MP4,
 run `python3 scripts/record-demo.py --readme-gifs`. This does not start an SSH server or
 capture the screen. The scene list in [demo_media.py](../scripts/demo_media.py) selects
 close views by chapter, time offset and crop rectangle. Check the framing after any
@@ -56,7 +56,7 @@ Run `python3 scripts/record-demo.py --verify` to check the README files without 
 The [media exporter](../scripts/demo_media.py) checks full decoding, dimensions, video
 codec, chapter count, looping and the shorter GIF duration.
 
-Review both previews at phone and desktop widths and open the full GIF. In the MP4, seek to each
+Check the poster at phone and desktop widths. Follow its link and open the full GIF. In the MP4, seek to each
 chapter. Check that the progress bar and keyboard labels stay visible. Look for misplaced
 terminal borders, stale prompts, incomplete transfers and any identifying information.
 Keep private previews under `dist/`. Only the reviewed tour assets belong in `media/`.

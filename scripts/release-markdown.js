@@ -10,8 +10,6 @@ const raw = repository.replace('github.com', 'raw.githubusercontent.com') + '/' 
 
 function renderMarkdown(markdown) {
     return markdown
-        .replace(/(srcset|src|href)="\.\/(logo\.svg|media\/[^"?]+)(?:\?raw=true)?"/g,
-            (_, attr, file) => attr + '="' + raw + file + '"')
         .replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, file) => {
             const target = file.startsWith('media/')
                 ? raw + file.replace(/\?raw=true$/, '')

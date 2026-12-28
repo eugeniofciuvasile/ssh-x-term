@@ -161,7 +161,27 @@ def verify_file(path, codec, width, height):
     return duration
 
 
+def tour_poster(source, chapters, output):
+    """Use one dashboard frame so README clients load no animation until a tap."""
+    start = float(chapters[7]["start_time"]) + 5.8
+    filters = [
+        "trim=end_frame=1",
+        "scale=1024:-2:flags=lanczos",
+        "crop=1024:528:0:0",
+        "pad=1024:616:0:0:color=0x192b3b",
+        "drawbox=x=0:y=528:w=1024:h=4:color=0x55e6c1:t=fill",
+        "drawtext=font='DejaVu Sans':text='▶':fontcolor=0x55e6c1:fontsize=42:x=32:y=555",
+        "drawtext=font='JetBrains Mono':text='Play tour':fontcolor=0xf4f8fc:fontsize=40:x=100:y=554",
+        "drawtext=font='JetBrains Mono':text='20 sec':fontcolor=0x88d9fe:fontsize=36:x=w-tw-34:y=559",
+        "split[v][p];[p]palettegen=reserve_transparent=0[c];[v][c]paletteuse=dither=none",
+    ]
+    ffmpeg("-ss", str(start), "-i", source, "-vf", ",".join(filters), "-frames:v", "1", output)
+
+
 def verify_readme_gifs(directory, duration):
+    poster = probe(directory / "workspace.png")["streams"][0]
+    if (poster["codec_name"], poster["width"], poster["height"]) != ("png", 1024, 616):
+        raise ValueError("Invalid README poster")
     mobile = verify_file(directory / "tour-mobile.gif", "gif", 720, 540)
     full = verify_file(directory / "tour-full.gif", "gif", 800, 450)
     if abs(full - duration) > 0.3 or not 0 < mobile < full:
@@ -176,11 +196,12 @@ def readme_gifs(directory):
         raise ValueError("Expected the 13-chapter workspace recording")
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
+        tour_poster(source, info["chapters"], work / "workspace.png")
         mobile_preview(source, info["chapters"], work)
         encode_gif(source, work / "tour-full.gif", "fps=5,scale=800:-2:flags=lanczos")
         verify_readme_gifs(work, float(info["format"]["duration"]))
-        for path in work.glob("*.gif"):
-            path.replace(directory / path.name)
+        for name in ("tour-mobile.gif", "tour-full.gif", "workspace.png"):
+            (work / name).replace(directory / name)
 
 
 def verify_tour(directory, name, count):

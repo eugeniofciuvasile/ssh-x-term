@@ -50,13 +50,14 @@ test('registry README points to tagged assets and documents', async t => {
     execFileSync(process.execPath, [script, tag, target, manifest]);
     const readme = await fs.readFile(path.join(target, 'README.md'), 'utf8');
     const raw = 'https://raw.githubusercontent.com/eugeniofciuvasile/ssh-x-term/' + tag;
-    assert.ok(readme.includes('srcset="' + raw + '/media/tour.gif"'));
-    assert.ok(readme.includes('src="' + raw + '/media/tour-mobile.gif"'));
-    assert.ok(readme.includes('href="' + raw + '/media/tour-full.gif"'));
-    assert.ok(readme.includes('](' + raw + '/media/tour-full.gif)'));
-    assert.ok(!readme.includes('.mp4'));
+    assert.ok(readme.includes('](' + raw + '/media/logo.png)'));
+    assert.ok(readme.includes('](' + raw + '/media/workspace.png)](' + raw + '/media/tour-mobile.gif)'));
+    for (const name of ['tour-mobile', 'tour-full', 'tour']) {
+        assert.ok(readme.includes('](' + raw + '/media/' + name + '.gif)'));
+    }
+    assert.ok(!/<(?:picture|source|img|video)\b|!\[[^\]]*\]\([^)]*\.gif|\.mp4/i.test(readme));
     for (const source of ['GitHub', 'npm', 'Chocolatey']) {
-        assert.ok(readme.includes('alt="' + source + ' downloads"'));
+        assert.ok(readme.includes('![' + source + ' downloads]('));
     }
     assert.ok(!readme.includes('/dist/'));
     assert.deepEqual((await fs.readdir(target)).sort(), [
