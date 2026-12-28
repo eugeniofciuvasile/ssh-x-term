@@ -20,7 +20,7 @@ python3 scripts/check-spec-coverage.py
 
 ## Build and try a change
 
-Use Go 1.25 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH
+Use Go 1.26 or newer. The test suite uses temporary homes, in-memory keyrings, a loopback SSH
 echo service and in-memory SFTP. No production host, Bitwarden account, SSH program, tmux
 session or system credential store is needed for routine tests. The loopback tests need
 permission to bind a local socket.

@@ -26,7 +26,7 @@ transfer. The native Go client runs without a system SSH or SFTP executable.
 
 ## First run
 
-Build with Go 1.25 or newer. The example uses fictional destinations. You can inspect the
+Build with Go 1.26 or newer. The example uses fictional destinations. You can inspect the
 resolved settings without contacting a server.
 
 ```sh
@@ -82,7 +82,7 @@ choco install ssh-x-term --version=3.1.0 -y
 
 ### Go install
 
-Use Go 1.25 or newer. Ensure the Go binary directory is on PATH.
+Use Go 1.26 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
 go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0
