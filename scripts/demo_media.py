@@ -1,9 +1,20 @@
-"""Export a seekable video and a short preview from the same private capture."""
+"""Export a seekable recording, responsive previews and a full GIF for the README."""
 
 import json
 import subprocess as sp
 import tempfile
 from pathlib import Path
+
+# Times are relative to the embedded chapters. The crops are measured in
+# terminal pixels on the original 1536 by 864 recording.
+SCENES = [
+    (1, 1.1, 3.2, "Filter hosts", "Tab", "576:344:0:0"),
+    (3, 1.6, 2.5, "Connect with SSH", "Enter", "720:460:0:0"),
+    (7, 0.4, 2.3, "Browse remote files", "s   Tab", "752:480:766:44"),
+    (7, 3.4, 3.3, "Pause and resume", "p", "768:308:0:0"),
+    (8, 2.7, 4.5, "Monitor tunnels", "T", "1504:482:16:124"),
+    (12, 0.4, 4.1, "Choose a theme", "Settings", "756:544:762:44"),
+]
 
 
 def ffmpeg(*args):
@@ -64,7 +75,11 @@ def looping_preview(source, output, clips):
     """Sample short highlights at natural speed using one palette across the loop."""
     selection = "+".join(f"between(t,{start:.3f},{end:.3f})" for start, end in clips)
     filters = f"fps=10,select='{selection}',setpts=N/10/TB,scale=1024:-2:flags=lanczos"
-    palette = source.with_suffix(".png")
+    encode_gif(source, output, filters)
+
+
+def encode_gif(source, output, filters):
+    palette = output.with_suffix(".png")
     ffmpeg(
         "-i",
         source,
@@ -85,31 +100,99 @@ def looping_preview(source, output, clips):
         "0",
         output,
     )
+    palette.unlink()
+
+
+def mobile_preview(source, chapters, work):
+    """Frame the relevant part of each screen and add legible keyboard hints."""
+    clips = []
+    for index, (chapter, offset, duration, title, key, crop) in enumerate(SCENES, 1):
+        start = float(chapters[chapter - 1]["start_time"]) + offset
+        path = work / f"{index}.mkv"
+        style = "drawtext=font='JetBrains Mono\\:style=Bold':fontsize=30:y=23"
+        filters = [
+            "fps=10",
+            f"crop={crop}",
+            "scale=720:460:force_original_aspect_ratio=decrease:flags=lanczos",
+            "setsar=1",
+            "pad=720:540:(ow-iw)/2:80+(460-ih)/2:color=0x0e1822",
+            "drawbox=x=0:y=0:w=720:h=76:color=0x192b3b:t=fill",
+            f"drawbox=x=0:y=76:w={720 * index // len(SCENES)}:h=4:color=0x55e6c1:t=fill",
+            f"{style}:x=22:text='{index:02}':fontcolor=0x55e6c1",
+            f"{style}:x=86:text='{title}':fontcolor=0xf4f8fc",
+            f"{style}:x=w-tw-22:text='{key}':fontcolor=0x88d9fe",
+        ]
+        ffmpeg(
+            "-ss",
+            str(start),
+            "-i",
+            source,
+            "-t",
+            str(duration),
+            "-vf",
+            ",".join(filters),
+            "-c:v",
+            "ffv1",
+            path,
+        )
+        clips.append(f"file '{path.name}'")
+    playlist = work / "clips.txt"
+    playlist.write_text("\n".join(clips))
+    reel = work / "reel.mkv"
+    ffmpeg("-f", "concat", "-i", playlist, "-c", "copy", reel)
+    encode_gif(reel, work / "tour-mobile.gif", "fps=10")
+
+
+def verify_file(path, codec, width, height):
+    """Check the format, frame size and full playback, including GIF loop metadata."""
+    info = probe(path)
+    streams = [s for s in info["streams"] if s["codec_type"] != "data"]
+    if len(streams) != 1 or streams[0]["codec_name"] != codec:
+        raise ValueError(f"Unexpected media streams in {path}")
+    if (streams[0]["width"], streams[0]["height"]) != (width, height):
+        raise ValueError(f"Unexpected dimensions in {path}")
+    if codec == "gif":
+        with path.open("rb") as file:
+            if b"NETSCAPE2.0\x03\x01\x00\x00" not in file.read(4096):
+                raise ValueError(f"Missing infinite loop in {path}")
+    ffmpeg("-i", path, "-map", "0:v:0", "-f", "null", "-")
+    duration = float(info["format"]["duration"])
+    print(f"{path.name}  {duration:.1f}s  {path.stat().st_size / 2**20:.1f} MiB")
+    return duration
+
+
+def verify_readme_gifs(directory, duration):
+    mobile = verify_file(directory / "tour-mobile.gif", "gif", 720, 540)
+    full = verify_file(directory / "tour-full.gif", "gif", 800, 450)
+    if abs(full - duration) > 0.3 or not 0 < mobile < full:
+        raise ValueError("Unexpected duration for the full tour or phone preview")
+
+
+def readme_gifs(directory):
+    """Build the phone preview and complete animation from the chaptered video."""
+    source = directory / "tour.mp4"
+    info = probe(source)
+    if len(info["chapters"]) != 13:
+        raise ValueError("Expected the 13-chapter workspace recording")
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+        work = Path(tmp)
+        mobile_preview(source, info["chapters"], work)
+        encode_gif(source, work / "tour-full.gif", "fps=5,scale=800:-2:flags=lanczos")
+        verify_readme_gifs(work, float(info["format"]["duration"]))
+        for path in work.glob("*.gif"):
+            path.replace(directory / path.name)
 
 
 def verify_tour(directory, name, count):
-    """Reject missing chapters, unexpected streams and unreadable frames."""
-    durations = {}
-    for ext, codec, width in (("mp4", "h264", 1536), ("gif", "gif", 1024)):
-        path = directory / f"{name}.{ext}"
-        info = probe(path)
-        streams = [s for s in info["streams"] if s["codec_type"] != "data"]
-        if len(streams) != 1 or streams[0]["codec_name"] != codec:
-            raise ValueError(f"Unexpected media streams in {path}")
-        video = streams[0]
-        if video["width"] != width or video["height"] != width * 9 // 16:
-            raise ValueError(f"Unexpected dimensions in {path}")
-        if ext == "mp4" and len(info["chapters"]) != count:
-            raise ValueError(f"Missing video chapter in {path}")
-        if ext == "gif" and b"NETSCAPE2.0\x03\x01\x00\x00" not in path.read_bytes():
-            raise ValueError(f"Missing infinite loop in {path}")
-        ffmpeg("-i", path, "-map", "0:v:0", "-f", "null", "-")
-        durations[ext] = float(info["format"]["duration"])
-        print(
-            f"{path.name}  {durations[ext]:.1f}s  {path.stat().st_size / 2**20:.1f} MiB"
-        )
-    if not 0 < durations["gif"] < durations["mp4"]:
+    video = directory / f"{name}.mp4"
+    if len(probe(video)["chapters"]) != count:
+        raise ValueError(f"Missing video chapter in {video}")
+    duration = verify_file(video, "h264", 1536, 864)
+    preview = verify_file(directory / f"{name}.gif", "gif", 1024, 576)
+    if not 0 < preview < duration:
         raise ValueError("Expected a shortened GIF preview")
+    if name == "tour":
+        verify_readme_gifs(directory, duration)
 
 
 def export_tour(base, directory, name, count):
@@ -124,6 +207,8 @@ def export_tour(base, directory, name, count):
         stage = Path(tmp)
         chapter_video(source, stage / f"{name}.mp4", chapters, duration)
         looping_preview(source, stage / f"{name}.gif", clips)
+        if name == "tour":
+            readme_gifs(stage)
         verify_tour(stage, name, count)
         for file in stage.iterdir():
             file.replace(directory / file.name)
