@@ -1,8 +1,11 @@
 # Recording the workspace tour
 
-[Watch the MP4](../media/tour.mp4) or [open the looping preview](../media/tour.gif).
-The silent video has 13 seekable chapters with keyboard hints. The GIF takes short
-excerpts from the same capture. Both use a build from source and fictional data.
+The README uses a [compact GIF](../media/tour-mobile.gif) on small screens and a
+[wide GIF](../media/tour.gif) on screens at least 700 pixels wide. Both link to the
+[full 87-second GIF](../media/tour-full.gif?raw=true). The complete animation loads
+only when opened. All three use fictional hosts from the same recording.
+
+[Watch the chaptered MP4](../media/tour.mp4) for higher resolution and seekable chapters.
 
 ## Chapters
 
@@ -28,7 +31,7 @@ The video contains these chapter markers. Timing may vary by a few seconds on a 
 
 The recorder runs on Linux with Go, Python 3.10 or later, tmux, Kitty, Xvfb, xvfb-run, xauth,
 JetBrains Mono, ffprobe and FFmpeg. FFmpeg needs X11 capture, an H.264 encoder (libx264 or libopenh264),
-GIF and the palette filters. Build dependencies are the same as for SXT. Run from the repository
+GIF, the palette filters, FFV1 and the drawtext filter. Build dependencies are the same as for SXT. Run from the repository
 root.
 
 ```sh
@@ -37,11 +40,15 @@ python3 scripts/record-demo.py --out /tmp/sxt-preview
 python3 scripts/record-demo.py --verify --out /tmp/sxt-preview
 ```
 
-The full check also runs help, version, inventory, offline resolution, quick pick,
-direct ID, alias and alternate-user commands against the isolated fixtures. It checks
-that the imported SSH file stays byte-identical and walks the tour without encoding. The second command writes `tour.mp4` and
-`tour.gif` to the chosen directory. Omit `--out` to replace the two README assets in `media/`.
-Both files are checked before replacement.
+The full check exercises the CLI and walks through the tour without encoding.
+The second command writes `tour.mp4`, `tour.gif`, `tour-mobile.gif` and `tour-full.gif`
+to the chosen directory. Omit `--out` to replace the files in `media/`.
+
+To refresh only the mobile preview and full animation from the existing chaptered MP4,
+run `python3 scripts/record-demo.py --readme-gifs`. This does not start an SSH server or
+capture the screen. The scene list in [demo_media.py](../scripts/demo_media.py) selects
+close views by chapter, time offset and crop rectangle. Check the framing after any
+layout or chapter changes.
 
 ## Review the outputs
 
@@ -49,10 +56,10 @@ Run `python3 scripts/record-demo.py --verify` to check the README files without 
 The [media exporter](../scripts/demo_media.py) checks full decoding, dimensions, video
 codec, chapter count, looping and the shorter GIF duration.
 
-Review the first frame and a complete loop at README width. In the MP4, seek to each
+Review both previews at phone and desktop widths and open the full GIF. In the MP4, seek to each
 chapter. Check that the progress bar and keyboard labels stay visible. Look for misplaced
 terminal borders, stale prompts, incomplete transfers and any identifying information.
-Keep private previews under `dist/`. Only the approved GIF and video belong in `media/`.
+Keep private previews under `dist/`. Only the reviewed tour assets belong in `media/`.
 
 ## Tunnel review
 
@@ -90,4 +97,6 @@ for terminal keys, `type` for text and `wait` for asynchronous results. Keep key
 sync with the current bindings. The terminal dimensions, font and chapter bar are configured in
 `record`. The output is a 1536 × 864 H.264 video with fast start and a 1024 × 576 GIF
 at 10 frames per second. Call `preview(seconds)` at the end of a scene to keep the
-preceding interval in the GIF. Excerpts play at their original speed.
+preceding interval in the wide preview. The phone preview uses 720 × 540 frames at
+10 fps. The full GIF uses 800 × 450 frames at 5 fps to limit download size. All play
+at their original speed.

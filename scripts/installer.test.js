@@ -49,9 +49,14 @@ test('registry README points to tagged assets and documents', async t => {
     const script = path.join(__dirname, 'prepare-npm.js');
     execFileSync(process.execPath, [script, tag, target, manifest]);
     const readme = await fs.readFile(path.join(target, 'README.md'), 'utf8');
-    for (const extension of ['gif', 'mp4']) {
-        const raw = 'https://raw.githubusercontent.com/eugeniofciuvasile/ssh-x-term/';
-        assert.ok(readme.includes(raw + tag + '/media/tour.' + extension));
+    const raw = 'https://raw.githubusercontent.com/eugeniofciuvasile/ssh-x-term/' + tag;
+    assert.ok(readme.includes('srcset="' + raw + '/media/tour.gif"'));
+    assert.ok(readme.includes('src="' + raw + '/media/tour-mobile.gif"'));
+    assert.ok(readme.includes('href="' + raw + '/media/tour-full.gif"'));
+    assert.ok(readme.includes('](' + raw + '/media/tour-full.gif)'));
+    assert.ok(!readme.includes('.mp4'));
+    for (const source of ['GitHub', 'npm', 'Chocolatey']) {
+        assert.ok(readme.includes('alt="' + source + ' downloads"'));
     }
     assert.ok(!readme.includes('/dist/'));
     assert.deepEqual((await fs.readdir(target)).sort(), [

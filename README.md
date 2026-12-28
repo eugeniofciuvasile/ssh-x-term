@@ -47,13 +47,15 @@ transfer. The native Go client runs without a system SSH or SFTP executable.
 
 ## Workspace tour
 
-[![SSH-X-Term preview showing split shells, SFTP transfers and live tunnels](media/tour.gif)](media/tour.mp4)
+<a href="./media/tour-full.gif?raw=true">
+  <picture>
+    <source media="(min-width: 700px)" srcset="./media/tour.gif">
+    <img src="./media/tour-mobile.gif" alt="SSH-X-Term in action with fictional hosts, SSH sessions, SFTP transfers and live tunnels">
+  </picture>
+</a>
 
-**[Watch the full tour · 1:27](media/tour.mp4)** · [Chapter guide](docs/RECORDING.md#chapters) ·
+**[Open the full tour (GIF, 1:27)](media/tour-full.gif?raw=true)** · [Chapter guide](docs/RECORDING.md#chapters) ·
 [Release notes](CHANGELOG.md)
-
-Follow a deployment across two live shells, download a release over SFTP and watch traffic
-move through a tunnel. The video has 13 chapters and uses fictional hosts throughout.
 
 [Upgrade from v2](MIGRATION.md) · [Controls](docs/CONTROLS.md) · [Tunnels](docs/TUNNELS.md) ·
 [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md) ·

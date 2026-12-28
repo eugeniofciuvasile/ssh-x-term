@@ -522,16 +522,24 @@ def main():
         "--verify", action="store_true", help="Validate existing GIF and MP4 files"
     )
     actions.add_argument(
+        "--readme-gifs", action="store_true", help="Refresh GIFs from the existing tour.mp4"
+    )
+    actions.add_argument(
         "--check", action="store_true", help="Exercise demo screens without encoding"
     )
     parser.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
     parser.add_argument("--out", type=Path, default=ROOT / "media")
     args = parser.parse_args()
     sys.dont_write_bytecode = True
-    from demo_media import export_tour, verify_tour
+    from demo_media import export_tour, readme_gifs, verify_tour
 
     name = "tunnels" if args.tunnels_only else "tour"
     count = 3 if args.tunnels_only else CHAPTERS
+    if args.readme_gifs:
+        if args.tunnels_only:
+            parser.error("--readme-gifs requires the complete tour")
+        readme_gifs(args.out)
+        return
     if args.verify:
         verify_tour(args.out, name, count)
         return

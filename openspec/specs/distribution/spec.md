@@ -50,14 +50,23 @@ Guide `PUBLISHING.md#rehearse-locally` · Check `scripts/check-release.py`
 
 ### Requirement: Workspace showcase
 
-The README SHALL offer a short looping GIF and a linked chaptered MP4 captured with
-fictional hosts. Both assets SHALL be recorded using the actual terminal workspace.
+The README SHALL display a looping GIF, link directly to the full GIF and preserve
+the release, package, build and download badges. The previews SHALL use the actual
+terminal workspace with fictional hosts.
 
-Guide `README.md#workspace-tour` · Check `manual:docs/RECORDING.md#review-the-outputs`
+Guide `README.md#workspace-tour` · Check `scripts/installer.test.js`
+
+#### Scenario: A reader opens the tour on a phone
+- **WHEN** a narrow screen or client without responsive image support renders the README
+- **THEN** the compact preview and full tour link both use GIFs
+
+#### Scenario: A reader opens the tour on a desktop
+- **WHEN** a wide screen supports responsive images
+- **THEN** the existing wide GIF appears without loading the complete tour
 
 #### Scenario: A reader opens the video
-- **WHEN** a reader follows the preview link
-- **THEN** the video shows the recorded workspace including transfers and animated tunnels
+- **WHEN** a reader chooses the chaptered video in the recording guide
+- **THEN** the original MP4 remains available separately from the README GIFs
 
 ### Requirement: Versioned release notes
 

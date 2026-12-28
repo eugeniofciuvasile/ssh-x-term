@@ -10,11 +10,13 @@ const raw = repository.replace('github.com', 'raw.githubusercontent.com') + '/' 
 
 function renderMarkdown(markdown) {
     return markdown
-        .replaceAll('srcset="./logo.svg"', 'srcset="' + raw + 'logo.svg"')
-        .replaceAll('src="./logo.svg"', 'src="' + raw + 'logo.svg"')
+        .replace(/(srcset|src|href)="\.\/(logo\.svg|media\/[^"?]+)(?:\?raw=true)?"/g,
+            (_, attr, file) => attr + '="' + raw + file + '"')
         .replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, file) => {
-            const base = file.startsWith('media/') ? raw : blob;
-            return '](' + base + file + ')';
+            const target = file.startsWith('media/')
+                ? raw + file.replace(/\?raw=true$/, '')
+                : blob + file;
+            return '](' + target + ')';
         });
 }
 
