@@ -31,24 +31,32 @@ The video contains these chapter markers. Timing may vary by a few seconds on a 
 
 The recorder runs on Linux with Go, Python 3.10 or later, tmux, Kitty, Xvfb, xvfb-run, xauth,
 JetBrains Mono, ffprobe and FFmpeg. FFmpeg needs X11 capture, an H.264 encoder (libx264 or libopenh264),
-GIF, the palette filters, FFV1 and the drawtext filter. Build dependencies are the same as for SXT. Run from the repository
-root.
+GIF, the palette filters and the drawtext filter. Build dependencies are the same as
+for SXT. Run from the repository root.
 
 ```sh
 python3 scripts/record-demo.py --check
 python3 scripts/record-demo.py --out /tmp/sxt-preview
+python3 scripts/record-demo.py --mobile --out /tmp/sxt-preview
 python3 scripts/record-demo.py --verify --out /tmp/sxt-preview
 ```
 
 The full check exercises the CLI and walks through the tour without encoding.
-The second command writes `tour.mp4`, `tour.gif`, `tour-mobile.gif`, `tour-full.gif` and `workspace.png`
-to the chosen directory. Omit `--out` to replace the files in `media/`.
+The desktop recording produces `tour.mp4`, `tour.gif`, `tour-full.gif` and `workspace.png`.
+The separate `--mobile` recording produces `tour-mobile.gif`. Omit `--out` to replace
+the corresponding files in `media/`.
 
-To refresh the static poster, mobile preview and full animation from the existing chaptered MP4,
-run `python3 scripts/record-demo.py --readme-gifs`. This does not start an SSH server or
-capture the screen. The scene list in [demo_media.py](../scripts/demo_media.py) selects
-close views by chapter, time offset and crop rectangle. Check the framing after any
-layout or chapter changes.
+Run `python3 scripts/record-demo.py --readme-gifs` to refresh only the poster and
+full GIF from the existing chaptered MP4. This does not start an SSH server or capture
+the screen.
+
+## Mobile recording
+
+Run `python3 scripts/record-demo.py --mobile` to refresh the short tour. It captures
+a dedicated 1080 × 900 terminal. The phone sequence stacks the shells vertically
+and keeps the entire screen, including borders, shortcuts and chapter prompts. Each
+of the seven scenes uses the responsive layout of the running application.
+Use `--mobile --check` to rehearse or `--mobile --verify` to check just this GIF.
 
 ## Review the outputs
 
@@ -92,11 +100,11 @@ any of the demo data.
 
 ## Change the sequence
 
-Edit the chapters in `Tour.show` and keep a screen assertion after each transition. Use `keys`
+Edit the chapters in `Tour.show` or `Tour.phone_tour` and keep a screen assertion after each transition. Use `keys`
 for terminal keys, `type` for text and `wait` for asynchronous results. Keep keyboard hints in
 sync with the current bindings. The terminal dimensions, font and chapter bar are configured in
 `record`. The output is a 1536 × 864 H.264 video with fast start and a 1024 × 576 GIF
 at 10 frames per second. Call `preview(seconds)` at the end of a scene to keep the
-preceding interval in the wide preview. The phone preview uses 720 × 540 frames at
+preceding interval in a preview. The phone preview uses 900 × 750 frames at
 10 fps. The full GIF uses 800 × 450 frames at 5 fps to limit download size. All play
 at their original speed.

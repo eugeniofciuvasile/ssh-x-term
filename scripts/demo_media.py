@@ -5,17 +5,6 @@ import subprocess as sp
 import tempfile
 from pathlib import Path
 
-# Times are relative to the embedded chapters. The crops are measured in
-# terminal pixels on the original 1536 by 864 recording.
-SCENES = [
-    (1, 1.1, 3.2, "Filter hosts", "Tab", "576:344:0:0"),
-    (3, 1.6, 2.5, "Connect with SSH", "Enter", "720:460:0:0"),
-    (7, 0.4, 2.3, "Browse remote files", "s   Tab", "752:480:766:44"),
-    (7, 3.4, 3.3, "Pause and resume", "p", "768:308:0:0"),
-    (8, 2.7, 4.5, "Monitor tunnels", "T", "1504:482:16:124"),
-    (12, 0.4, 4.1, "Choose a theme", "Settings", "756:544:762:44"),
-]
-
 
 def ffmpeg(*args):
     sp.run(["ffmpeg", "-v", "error", "-xerror", *args], check=True)
@@ -71,10 +60,10 @@ def chapter_video(source, output, chapters, duration):
     )
 
 
-def looping_preview(source, output, clips):
+def looping_preview(source, output, clips, width=1024):
     """Sample short highlights at natural speed using one palette across the loop."""
     selection = "+".join(f"between(t,{start:.3f},{end:.3f})" for start, end in clips)
-    filters = f"fps=10,select='{selection}',setpts=N/10/TB,scale=1024:-2:flags=lanczos"
+    filters = f"fps=10,select='{selection}',setpts=N/10/TB,scale={width}:-2:flags=lanczos"
     encode_gif(source, output, filters)
 
 
@@ -103,44 +92,23 @@ def encode_gif(source, output, filters):
     palette.unlink()
 
 
-def mobile_preview(source, chapters, work):
-    """Frame the relevant part of each screen and add legible keyboard hints."""
-    clips = []
-    for index, (chapter, offset, duration, title, key, crop) in enumerate(SCENES, 1):
-        start = float(chapters[chapter - 1]["start_time"]) + offset
-        path = work / f"{index}.mkv"
-        style = "drawtext=font='JetBrains Mono\\:style=Bold':fontsize=30:y=23"
-        filters = [
-            "fps=10",
-            f"crop={crop}",
-            "scale=720:460:force_original_aspect_ratio=decrease:flags=lanczos",
-            "setsar=1",
-            "pad=720:540:(ow-iw)/2:80+(460-ih)/2:color=0x0e1822",
-            "drawbox=x=0:y=0:w=720:h=76:color=0x192b3b:t=fill",
-            f"drawbox=x=0:y=76:w={720 * index // len(SCENES)}:h=4:color=0x55e6c1:t=fill",
-            f"{style}:x=22:text='{index:02}':fontcolor=0x55e6c1",
-            f"{style}:x=86:text='{title}':fontcolor=0xf4f8fc",
-            f"{style}:x=w-tw-22:text='{key}':fontcolor=0x88d9fe",
-        ]
-        ffmpeg(
-            "-ss",
-            str(start),
-            "-i",
-            source,
-            "-t",
-            str(duration),
-            "-vf",
-            ",".join(filters),
-            "-c:v",
-            "ffv1",
-            path,
-        )
-        clips.append(f"file '{path.name}'")
-    playlist = work / "clips.txt"
-    playlist.write_text("\n".join(clips))
-    reel = work / "reel.mkv"
-    ffmpeg("-f", "concat", "-i", playlist, "-c", "copy", reel)
-    encode_gif(reel, work / "tour-mobile.gif", "fps=10")
+def verify_mobile(directory):
+    duration = verify_file(directory / "tour-mobile.gif", "gif", 900, 750)
+    if abs(duration - 20) > 0.5:
+        raise ValueError("Expected a 20-second phone preview")
+
+
+def export_mobile(base, directory, count):
+    """Scale the entire dedicated phone recording without cropping its terminal."""
+    timeline = json.loads((base / "timeline.json").read_text())
+    if len(timeline["chapters"]) != count or len(timeline["clips"]) != count:
+        raise ValueError("Incomplete mobile recording")
+    directory.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+        target = Path(tmp) / "tour-mobile.gif"
+        looping_preview(base / "tour.mp4", target, timeline["clips"], width=900)
+        verify_mobile(target.parent)
+        target.replace(directory / target.name)
 
 
 def verify_file(path, codec, width, height):
@@ -182,14 +150,13 @@ def verify_readme_gifs(directory, duration):
     poster = probe(directory / "workspace.png")["streams"][0]
     if (poster["codec_name"], poster["width"], poster["height"]) != ("png", 1024, 616):
         raise ValueError("Invalid README poster")
-    mobile = verify_file(directory / "tour-mobile.gif", "gif", 720, 540)
     full = verify_file(directory / "tour-full.gif", "gif", 800, 450)
-    if abs(full - duration) > 0.3 or not 0 < mobile < full:
-        raise ValueError("Unexpected duration for the full tour or phone preview")
+    if abs(full - duration) > 0.3:
+        raise ValueError("Unexpected duration for the full tour")
 
 
 def readme_gifs(directory):
-    """Build the phone preview and complete animation from the chaptered video."""
+    """Build the poster and complete animation from the chaptered video."""
     source = directory / "tour.mp4"
     info = probe(source)
     if len(info["chapters"]) != 13:
@@ -197,10 +164,9 @@ def readme_gifs(directory):
     with tempfile.TemporaryDirectory(dir=directory) as tmp:
         work = Path(tmp)
         tour_poster(source, info["chapters"], work / "workspace.png")
-        mobile_preview(source, info["chapters"], work)
         encode_gif(source, work / "tour-full.gif", "fps=5,scale=800:-2:flags=lanczos")
         verify_readme_gifs(work, float(info["format"]["duration"]))
-        for name in ("tour-mobile.gif", "tour-full.gif", "workspace.png"):
+        for name in ("tour-full.gif", "workspace.png"):
             (work / name).replace(directory / name)
 
 

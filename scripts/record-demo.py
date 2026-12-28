@@ -16,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SIZE = "1536x864"
+PHONE_SIZE = "1080x900"
+PHONE_CHAPTERS = 7
 CHAPTERS = 13
 
 
@@ -39,7 +41,8 @@ def process(*args, **kwargs):
 
 
 class Tour:
-    def __init__(self, base, quick, tunnels):
+    def __init__(self, base, quick, tunnels, mobile):
+        self.mobile = mobile
         self.tunnels = tunnels
         self.base = base
         self.quick = quick
@@ -128,7 +131,7 @@ class Tour:
         self.previews.append((start, end))
 
     def chapter(self, title, keys):
-        count = 3 if self.tunnels else CHAPTERS
+        count = PHONE_CHAPTERS if self.mobile else 3 if self.tunnels else CHAPTERS
         self.chapters.append((self.elapsed(), title))
         number = len(self.chapters)
         print(f"{number:02}  {title}", flush=True)
@@ -203,7 +206,90 @@ class Tour:
         self.keys("Escape", "Escape")
         self.wait("Connections")
 
+    def phone_tour(self, port):
+        """Show whole screens on a narrower terminal, with stacked live shells."""
+        self.pause(1.6)
+        self.keys("Tab")
+        self.wait("Atlas Gateway")
+        self.pause(1.15)
+        self.preview(2.5)
+        self.keys("Tab", "Tab", "Home")
+
+        self.chapter("Connect with SSH", "Enter")
+        self.keys("Enter")
+        self.wait("demo cluster")
+        self.type("status")
+        self.keys("Enter")
+        self.wait("edge-router")
+        self.pause(1.75)
+        self.preview(2.6)
+
+        self.chapter("Stack two live shells", "F12  s")
+        self.keys("F12", "s")
+        self.wait("Select host")
+        self.keys("Home", "Down", "Enter")
+        self.wait("beacon")
+        self.type("releases")
+        self.keys("Enter")
+        self.wait("Dublin")
+        self.wait("edge-router")
+        self.pause(2.15)
+        self.preview(3.0)
+        self.keys("F12", "h")
+        self.wait("Connections")
+        self.keys("Home")
+
+        self.chapter("Browse files with SFTP", "s    Tab")
+        self.keys("s")
+        self.wait("atlas-release")
+        self.pause(0.9)
+        self.keys("Tab")
+        self.pause(1.5)
+        self.preview(2.4)
+
+        self.chapter("Pause and resume a copy", "g    Q    p")
+        self.keys("g")
+        self.keys("Q")
+        self.wait("Running")
+        self.pause(0.9)
+        self.keys("p")
+        self.wait("Paused")
+        self.pause(0.95)
+        self.keys("p")
+        self.wait("Running")
+        self.pause(0.8)
+        self.preview(2.9)
+        self.wait("Done", 14)
+        self.keys("Escape", "Escape")
+        self.wait("Connections")
+
+        self.chapter("Monitor live tunnels", "T    Space")
+        self.keys("T")
+        self.wait("Saved tunnels")
+        self.keys("Space")
+        self.wait("Live · LOCAL")
+        with traffic(port):
+            self.pause(6.7)
+            self.preview(4.0)
+        self.keys("Space")
+        self.wait("Tunnel stopped")
+        self.keys("Escape")
+        self.wait("Connections")
+
+        self.chapter("Choose a theme", ",    arrows")
+        self.keys(",")
+        self.wait("Palettes")
+        for _ in range(3):
+            self.pause(0.9)
+            self.keys("Right")
+        self.pause(0.85)
+        self.preview(2.6)
+        self.keys("Escape")
+
     def show(self, port):
+        if self.mobile:
+            self.phone_tour(port)
+            return
         if self.tunnels:
             self.pause(1.1)
             self.routes(port)
@@ -398,9 +484,11 @@ def traffic(port):
         thread.join(3)
 
 
-def record(base, port, quick, tunnels):
+def record(base, port, quick, tunnels, mobile):
     # This function is called only inside xvfb-run. Never capture the user's display.
-    tour = Tour(base, quick, tunnels)
+    tour = Tour(base, quick, tunnels, mobile)
+    size = PHONE_SIZE if mobile else SIZE
+    width, height = size.split("x")
     conf = base / "tmux.conf"
     conf.write_text("""set -g default-terminal tmux-256color
 set -as terminal-features ',xterm*:RGB'
@@ -435,9 +523,9 @@ set -g allow-rename off
             "-o",
             "linux_display_server=x11",
             "-o",
-            "initial_window_width=1536",
+            f"initial_window_width={width}",
             "-o",
-            "initial_window_height=864",
+            f"initial_window_height={height}",
             "-o",
             "remember_window_size=no",
             "-o",
@@ -463,13 +551,15 @@ set -g allow-rename off
                 time.sleep(0.1)
             else:
                 raise RuntimeError("The isolated display has no terminal client")
-            if tunnels:
+            if mobile:
+                tour.chapter("Find favorite hosts", "Tab")
+            elif tunnels:
                 tour.chapter("Monitor tunnels across the workspace", "T     Space")
             else:
                 tour.chapter("Browse favorites, pins and tags", "Tab     Tags")
             time.sleep(0.7)
             if quick:
-                if not tunnels:
+                if not tunnels and not mobile:
                     tour.check_cli()
                 tour.show(port)
                 return
@@ -490,7 +580,7 @@ set -g allow-rename off
                 "-draw_mouse",
                 "0",
                 "-video_size",
-                SIZE,
+                size,
                 "-i",
                 os.environ["DISPLAY"],
                 "-an",
@@ -522,27 +612,41 @@ def main():
         "--verify", action="store_true", help="Validate existing GIF and MP4 files"
     )
     actions.add_argument(
-        "--readme-gifs", action="store_true", help="Refresh the poster and GIFs from the existing tour.mp4"
+        "--readme-gifs", action="store_true", help="Refresh the poster and full GIF from the existing tour.mp4"
     )
     actions.add_argument(
         "--check", action="store_true", help="Exercise demo screens without encoding"
     )
-    parser.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--tunnels-only", action="store_true", help="Export the tunnel preview")
+    mode.add_argument("--mobile", action="store_true", help="Record a full-frame phone GIF")
     parser.add_argument("--out", type=Path, default=ROOT / "media")
     args = parser.parse_args()
     sys.dont_write_bytecode = True
-    from demo_media import export_tour, readme_gifs, verify_tour
+    from demo_media import (
+        export_mobile,
+        export_tour,
+        readme_gifs,
+        verify_mobile,
+        verify_tour,
+    )
 
     name = "tunnels" if args.tunnels_only else "tour"
     count = 3 if args.tunnels_only else CHAPTERS
     if args.readme_gifs:
-        if args.tunnels_only:
+        if args.tunnels_only or args.mobile:
             parser.error("--readme-gifs requires the complete tour")
         readme_gifs(args.out)
         return
     if args.verify:
-        verify_tour(args.out, name, count)
+        if args.mobile:
+            verify_mobile(args.out)
+        else:
+            verify_tour(args.out, name, count)
+            if not args.tunnels_only:
+                verify_mobile(args.out)
         return
+    size = PHONE_SIZE if args.mobile else SIZE
     with tempfile.TemporaryDirectory(prefix="sxt-tour-") as tmp:
         base = Path(tmp)
         for src, binary in [("./cmd/sxt", "sxt"), ("./tools/demo", "fixtures")]:
@@ -565,13 +669,13 @@ def main():
                 "import runpy, sys, pathlib\n"
                 "record = runpy.run_path(sys.argv[1])['record']\n"
                 "record(pathlib.Path(sys.argv[2]), int(sys.argv[3]), "
-                "sys.argv[4]=='1', sys.argv[5]=='1')"
+                "sys.argv[4]=='1', sys.argv[5]=='1', sys.argv[6]=='1')"
             )
             run(
                 "xvfb-run",
                 "-a",
                 "-s",
-                f"-screen 0 {SIZE}x24 -nolisten tcp",
+                f"-screen 0 {size}x24 -nolisten tcp",
                 sys.executable,
                 "-c",
                 child,
@@ -580,11 +684,15 @@ def main():
                 str(port),
                 str(int(args.check)),
                 str(int(args.tunnels_only)),
+                str(int(args.mobile)),
                 env=env,
             )
         if args.check:
             return
-        export_tour(base, args.out, name, count)
+        if args.mobile:
+            export_mobile(base, args.out, PHONE_CHAPTERS)
+        else:
+            export_tour(base, args.out, name, count)
 
 
 if __name__ == "__main__":

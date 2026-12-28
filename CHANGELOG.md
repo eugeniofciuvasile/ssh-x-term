@@ -16,7 +16,8 @@ to read on phones. Upgrading from 3.0.0 keeps your profiles, keyring and prefere
 
 - The README now loads a [static dashboard image](README.md#workspace-tour).
   Tap it to open the [20-second GIF](media/tour-mobile.gif?raw=true) or choose
-  the [full GIF](media/tour-full.gif?raw=true) for all 13 chapters.
+  the [full GIF](media/tour-full.gif?raw=true) for all 13 chapters. The short
+  tour stacks two shells and keeps the entire terminal in view.
 - The [workspace reference](docs/WORKSPACE.md) collects the detailed shortcut tables
   and settings in one place.
 - The [recording guide](docs/RECORDING.md) includes the chaptered video, playback checks
