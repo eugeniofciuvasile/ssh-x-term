@@ -126,7 +126,7 @@ OpenSSH parity remain future work.
   external CLI session.
 
 - Discovery leaves SSH config, includes and legacy `~/.config/ssh-x-term/ssh-x-term.json`
-  untouched. The source build can [edit one personal Host block](CONTROLS.md#edit-imported-profiles)
+  untouched. SXT can [edit one personal Host block](CONTROLS.md#edit-imported-profiles)
   after review and backup. Includes, system defaults and legacy JSON stay read-only.
   SXT leaves prior backups, migration markers and private key files alone.
   Existing IDs link to system keyring records. For older SXT blocks with a stored ID and a

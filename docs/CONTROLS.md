@@ -24,8 +24,8 @@ The SSH `tag` row belongs to SSH configuration matching. **#** manages SXT categ
 
 ## Edit imported profiles
 
-In the source build, select a connection on Hosts and press **e**, or choose **Edit connection**
-from **?**. These changes are available in the review executable after 3.1.1.
+Select a connection on Hosts and press **e**, or choose **Edit connection**
+from **?**.
 
 1. Use **Tab**, **Shift+Tab**, **↑↓** or click a field. **Ctrl+U** clears it.
    **Ctrl+P** switches between password and key file, clears the typed authentication
@@ -247,7 +247,7 @@ Keep credentials and packet samples out of support messages.
 
 ## Unknown host keys
 
-The source build stops the first handshake and shows **Unknown SSH host** for eligible
+SXT stops the first handshake and shows **Unknown SSH host** for eligible
 workspace connections. Compare the entire SHA256 fingerprint and algorithm with a trusted
 server console or administrator. Confirm the host, port and effective record. A jump host
 can be the first endpoint. One `HostKeyAlias` can cover multiple connections.

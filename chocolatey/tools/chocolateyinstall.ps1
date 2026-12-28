@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $packageName = 'ssh-x-term'
 $toolsDir = "$(Split-Path -parent $MyInvocation.MyCommand.Definition)"
-$version = '3.1.1'
+$version = '3.2.0'
 
 if (-not [Environment]::Is64BitOperatingSystem) {
   throw 'SSH-X-Term requires 64-bit Windows.'
