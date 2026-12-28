@@ -114,6 +114,12 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 		}
 		if m.connectionForm.IsSubmitted() {
 			m.loading = true
+			if edit := m.connectionForm.Review(); edit != nil {
+				return tea.Batch(func() tea.Msg {
+					backup, err := edit.Apply()
+					return SaveConnectionResultMsg{Backup: backup, Err: err}
+				}, m.spinner.Tick)
+			}
 			conn := m.connectionForm.Connection()
 			return tea.Batch(
 				saveConnectionCmd(
@@ -131,7 +137,15 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 		m.scpManager = model.(*components.SCPManager)
 		if m.scpManager.IsFinished() {
 			if err := m.scpManager.ConnectionError(); err != nil {
-				m.connectionProblem("SFTP", "Failed to connect: ", err)
+				if unknown := m.connectionProblem(
+					"SFTP",
+					"Failed to connect: ",
+					err,
+				); unknown != nil {
+					m.reviewHostKey(unknown, nil)
+					conn := m.scpManager.Connection()
+					m.alerts.review.files = &conn
+				}
 			}
 			m.scpManager = nil
 			m.state = StateConnectionList

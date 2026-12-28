@@ -6,9 +6,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ssh"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
@@ -21,6 +20,9 @@ type keyReview struct {
 	owner          *components.TerminalComponent
 	input, warning string
 	saving         bool
+	files          *config.SSHConnection
+	fromHistory    bool
+	approve        bool
 }
 
 type keyReviewResult struct {
@@ -34,11 +36,18 @@ func (m *Model) reviewHostKey(change *ssh.HostKeyChange, owner *components.Termi
 		return
 	}
 	n := &m.alerts
+	fromHistory := n.open
 	n.popup, n.feedback, n.open = nil, "", true
-	n.review = &keyReview{change: change, owner: owner}
+	n.review = &keyReview{change: change, owner: owner, fromHistory: fromHistory}
 }
 
 func (r *keyReview) action() string {
+	if r.change.Unknown() {
+		if r.owner != nil || r.files != nil {
+			return "Trust and retry"
+		}
+		return "Trust key"
+	}
 	if r.change.AddsAlgorithm() {
 		if r.owner != nil {
 			return "Add and retry"
@@ -51,68 +60,77 @@ func (r *keyReview) action() string {
 	return "Save key"
 }
 
-func (r *keyReview) body(w int) string {
+func (r *keyReview) dialog(w, h int) *theme.Dialog {
 	c := r.change
-	width := max(1, w-6)
-	var rows []string
-	add := func(s string, style func(string) string) {
-		for _, line := range strings.Split(ansi.Wrap(theme.Clean(s), width, ""), "\n") {
-			rows = append(rows, "  "+style(line))
+	title := "Host key changed"
+	if c.Unknown() {
+		title = "Unknown SSH host"
+	}
+	d := theme.NewDialog(w, h, title, "Host verification")
+	d.Paragraph("Host     "+c.Endpoint(), theme.Text)
+	d.Paragraph("Record   "+c.Record(), theme.Muted)
+	d.Row(theme.Rule(d.Width))
+	if !c.Unknown() {
+		d.Paragraph(
+			fmt.Sprintf("SAVED   ·   %s   ·   line %d", c.SavedAlgorithm(), c.Line()),
+			theme.Muted,
+		)
+		d.Paragraph(c.Saved(), theme.Text)
+	}
+	d.Paragraph("PRESENTED   ·   "+c.Algorithm(), theme.Accent)
+	d.Paragraph(c.Presented(), theme.Accent)
+	d.Row("")
+	gold := func(text string) string { return theme.Ink(theme.P.Gold).Render(text) }
+	if c.Unknown() {
+		d.Paragraph("Verify the full fingerprint with the administrator or server console.", gold)
+		d.Paragraph("Trust saves this key in ~/.ssh/known_hosts.", theme.Muted)
+	} else {
+		d.Paragraph("A changed key can mean interception. Verify the full fingerprint.", gold)
+		if c.AddsAlgorithm() {
+			d.Paragraph("Add the new key and keep the saved key.", theme.Text)
+		} else {
+			d.Paragraph("Back up ~/.ssh/known_hosts and replace this record.", theme.Text)
+		}
+		d.Paragraph(
+			"Paste the trusted SHA256 fingerprint or type its last 8 characters.",
+			theme.Muted,
+		)
+		if r.warning != "" {
+			d.Paragraph(
+				r.warning,
+				func(v string) string { return theme.Ink(theme.P.Error).Render(v) },
+			)
+		} else {
+			mask := strings.Repeat("*", min(8, len(r.input)))
+			d.Row(theme.Text("Confirm   ") + theme.Accent(mask+"_"))
 		}
 	}
-	add("Host   "+c.Endpoint(), theme.Text)
-	add("Record   "+c.Record(), theme.Text)
-	add(
-		fmt.Sprintf("~/.ssh/known_hosts   ·   line %d   ·   Backup before update", c.Line()),
-		theme.Muted,
-	)
-	add("Saved fingerprint   ·   "+c.SavedAlgorithm(), theme.Muted)
-	add(c.Saved(), theme.Text)
-	add("Presented fingerprint   ·   "+c.Algorithm(), theme.Muted)
-	add(c.Presented(), theme.Accent)
-	if c.AddsAlgorithm() {
-		add("Add the new key and keep the saved key.", theme.Text)
-	} else {
-		add("Replace the saved key with the new key.", theme.Text)
-	}
-	add(
-		"A changed key can mean interception. Verify the full fingerprint "+
-			"with your administrator or server console.",
-		func(v string) string { return theme.Ink(theme.P.Gold).Render(v) },
-	)
-	add(
-		"After verification, type its last 8 characters or paste the full SHA256 fingerprint.",
-		theme.Text,
-	)
+	d.Row(theme.Rule(d.Width))
 	switch {
 	case r.saving:
-		add("Saving verified key…", theme.Accent)
-	case r.warning != "":
-		add(r.warning, func(v string) string { return theme.Ink(theme.P.Error).Render(v) })
+		d.Row(theme.Accent("Saving verified key…"))
+	case c.Unknown():
+		focus := "esc"
+		if r.approve {
+			focus = "Y"
+		}
+		d.Buttons("Esc  Cancel", "Y  "+r.action(), "Y", focus)
 	default:
-		add("Confirm   "+strings.Repeat("*", min(8, len(r.input)))+"_", theme.Accent)
+		focus := ""
+		if len(r.input) >= 8 {
+			focus = "enter"
+		}
+		d.Buttons("Esc  Cancel", "Enter  "+r.action(), "enter", focus)
 	}
-	return strings.Join(rows, "\n")
-}
-
-func (r *keyReview) fits(w, h int) bool {
-	return w >= 32 && lipgloss.Height(r.body(w)) <= h-2
+	return d
 }
 
 func (r *keyReview) view(w, h int) string {
-	if !r.fits(w, h) {
-		return theme.Card(
-			w,
-			h,
-			"Host key changed",
-			ansi.Wrap(
-				"Enlarge the terminal to review both fingerprints. Esc cancels.",
-				max(1, w-6),
-				"",
-			),
-		)
+	d := r.dialog(w, h)
+	if !d.Fits() {
+		return theme.ResizeDialog(w, h)
 	}
-	return theme.Panel(w, h, "Host key changed", r.action(), r.body(w), true)
+	return d.View()
 }
 
 func (m *Model) reviewKey(k tea.KeyMsg) tea.Cmd {
@@ -121,12 +139,31 @@ func (m *Model) reviewKey(k tea.KeyMsg) tea.Cmd {
 	if r.saving {
 		return nil
 	}
-	if k.Type == tea.KeyEsc || k.Type == tea.KeyCtrlC {
+	if k.Type == tea.KeyEsc || k.Type == tea.KeyCtrlC || (r.change.Unknown() && k.String() == "n") {
 		n.review = nil
-		n.open = r.owner == nil
+		n.open = r.fromHistory
 		return nil
 	}
-	if !r.fits(m.width, m.listHeight()) {
+	if (k.Paste && r.change.Unknown()) || !r.dialog(m.width, m.listHeight()).Fits() {
+		return nil
+	}
+	if r.change.Unknown() {
+		switch k.String() {
+		case "tab", "shift+tab":
+			r.approve = !r.approve
+		case "left":
+			r.approve = false
+		case "right":
+			r.approve = true
+		case "enter":
+			if !r.approve {
+				n.review, n.open = nil, r.fromHistory
+				return nil
+			}
+			return r.save()
+		case "Y":
+			return r.save()
+		}
 		return nil
 	}
 	r.warning = ""
@@ -157,13 +194,17 @@ func (m *Model) reviewKey(k tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		r.input = ""
-		r.saving = true
-		return func() tea.Msg {
-			backup, err := r.change.Save()
-			return keyReviewResult{r, backup, err}
-		}
+		return r.save()
 	}
 	return nil
+}
+
+func (r *keyReview) save() tea.Cmd {
+	r.saving = true
+	return func() tea.Msg {
+		backup, err := r.change.Save()
+		return keyReviewResult{r, backup, err}
+	}
 }
 
 func (m *Model) finishKeyReview(result keyReviewResult) tea.Cmd {
@@ -182,10 +223,14 @@ func (m *Model) finishKeyReview(result keyReviewResult) tea.Cmd {
 			n.items[i].change = nil
 		}
 	}
-	m.success(
-		"Host key",
-		"Updated "+r.change.Record()+" · Backup ~/.ssh/"+filepath.Base(result.backup),
-	)
+	text := "Saved " + r.change.Record()
+	if result.backup != "" {
+		text += " · Backup ~/.ssh/" + filepath.Base(result.backup)
+	}
+	m.success("Host key", text)
+	if r.files != nil && m.state == StateConnectionList {
+		return m.openFiles(*r.files)
+	}
 	for _, tab := range m.desk.tabs {
 		for _, p := range tab.panes {
 			retry := r.owner == p.term && m.state == StateSSHTerminal && p == m.desk.focused()

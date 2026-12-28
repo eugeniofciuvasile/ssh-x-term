@@ -1,3 +1,25 @@
+# SSH-X-Term 3.2.0
+
+## Connection editor
+
+- Press **e** to edit an imported connection. Use **Ctrl+P** to switch authentication,
+  **Ctrl+K** to browse key files and **Ctrl+S** to save. The centered editor supports
+  keyboard navigation, mouse input and terminal resizing.
+- Review changes to a personal SSH alias before approving a private backup and update.
+  SXT preserves surrounding directives and refuses ambiguous or stale edits. Passwords
+  and passphrases stay in the system keyring. See [editing and recovery](docs/CONTROLS.md#edit-imported-profiles).
+
+## Host verification and release checks
+
+- Review an [unknown host key](docs/CONTROLS.md#unknown-host-keys) in the workspace.
+  Verify the full fingerprint independently before trusting the key. SSH and SFTP retry
+  after approval. Changed keys retain a separate confirmation and revoked keys stay blocked.
+- Build standalone binaries with a patched Go toolchain and scan the source and all five
+  executables for known vulnerabilities before publishing.
+
+Upgrade through your existing package manager. No automatic migration runs.
+See the [upgrade guide](MIGRATION.md) or [watch the workspace tour](media/tour-full.gif?raw=true).
+
 # SSH-X-Term 3.1.1
 
 This maintenance release updates the native SSH and terminal dependencies. Your

@@ -100,7 +100,7 @@ configuration examples.
 | `#` | Manage tags and filter by category |
 | `O` | Cycle manual, tag number and tag name ordering |
 | `s` | Open the native SFTP file manager |
-| `a` / `e` / `d` | Add, edit or remove a local profile. Delete hides imports. |
+| `a` / `e` / `d` | Add, [edit a profile](CONTROLS.md#edit-imported-profiles) or remove it. Delete hides imports. |
 | `o` | Toggle and save in-app tab / new window |
 | `/` | Filter / Search hosts |
 | `q` | Quit application |

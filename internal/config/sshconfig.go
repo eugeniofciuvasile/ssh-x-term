@@ -2,11 +2,13 @@ package config
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -84,6 +86,10 @@ func readMetadata(c *SSHConnection, key, value string) {
 		c.PublicKey = value
 	case "organization_id":
 		c.OrganizationID = value
+	case "scope_login":
+		c.scopeLogin = value == "true"
+	case "scope_key":
+		c.scopeKey = value == "true"
 	case "use_password":
 		c.UsePassword = value == "true"
 	case "pinned":
@@ -101,12 +107,14 @@ func readMetadata(c *SSHConnection, key, value string) {
 // Keep file order for first-value-wins while indexing literal Host blocks.
 // A large list of unrelated aliases should not require quadratic work.
 type sshRules struct {
+	sources      map[string][sha256.Size]byte
 	localUser    string
 	files        int
 	root, system *ruleFile
 	aliases      []string
 	metadata     map[string]SSHConnection
 	authSet      map[string]bool
+	repeated     map[string]bool
 }
 
 type ruleFile struct {
@@ -129,20 +137,28 @@ type directive struct {
 // Include paths are relative to the root file of each source, even inside a
 // nested include. Only the user source contributes aliases and SXT metadata.
 type sshSource struct {
-	dir    string
-	system bool
+	candidate []byte
+	dir       string
+	system    bool
 }
 
 func (m *SSHConfigManager) parseRules() (*sshRules, error) {
-	r := &sshRules{
+	return m.parseCandidate(nil)
+}
 
+// parseCandidate runs the normal resolver against an in-memory personal config.
+func (m *SSHConfigManager) parseCandidate(data []byte) (*sshRules, error) {
+	r := &sshRules{
+		sources:  make(map[string][sha256.Size]byte),
 		metadata: make(map[string]SSHConnection),
 		authSet:  make(map[string]bool),
+		repeated: make(map[string]bool),
 	}
 	if u, err := user.Current(); err == nil {
 		r.localUser = u.Username
 	}
-	file, err := r.read(m.ConfigPath, 0, sshSource{dir: filepath.Dir(m.ConfigPath)})
+	source := sshSource{dir: filepath.Dir(m.ConfigPath), candidate: data}
+	file, err := r.read(m.ConfigPath, 0, source)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +199,12 @@ func (r *sshRules) read(path string, depth int, source sshSource) (*ruleFile, er
 	}
 	defer f.Close()
 	r.files++
-	scanner := bufio.NewScanner(f)
+	var input io.Reader = f
+	if depth == 0 && source.candidate != nil {
+		input = bytes.NewReader(source.candidate)
+	}
+	digest := sha256.New()
+	scanner := bufio.NewScanner(io.TeeReader(input, digest))
 	scanner.Buffer(nil, 1024*1024)
 	current := &section{}
 	file.general = append(file.general, current)
@@ -224,7 +245,9 @@ func (r *sshRules) read(path string, depth int, source sshSource) (*ruleFile, er
 						continue
 					}
 					lower := strings.ToLower(alias)
-					if _, ok := r.metadata[lower]; !ok {
+					if _, ok := r.metadata[lower]; ok {
+						r.repeated[lower] = true
+					} else {
 						r.aliases = append(r.aliases, alias)
 						r.metadata[lower] = meta
 						if authSet {
@@ -276,6 +299,7 @@ func (r *sshRules) read(path string, depth int, source sshSource) (*ruleFile, er
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
+	r.sources[path] = [sha256.Size]byte(digest.Sum(nil))
 	return file, nil
 }
 

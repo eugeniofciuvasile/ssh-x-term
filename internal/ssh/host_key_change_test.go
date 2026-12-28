@@ -127,7 +127,6 @@ func TestNonEditableHostKeys(t *testing.T) {
 	old, next := testHostKey(t), testHostKey(t)
 	line := knownhosts.Line([]string{"app.test"}, old)
 	for name, data := range map[string]string{
-		"unknown":   "",
 		"shared":    "other.test," + line,
 		"wildcard":  strings.Replace(line, "app.", "*.", 1),
 		"duplicate": line + "\n" + line,

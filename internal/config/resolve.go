@@ -13,7 +13,7 @@ import (
 // It is resolved again for a different login and never written to profiles.json.
 type SSHOptions struct {
 	IdentityFiles, CertificateFiles                          []string
-	IdentitiesOnly, BatchMode                                bool
+	IdentitiesOnly, BatchMode, StrictHostKeyChecking         bool
 	IdentityAgent                                            string
 	PublicKeyAuth, PasswordAuth, InteractiveAuth             bool
 	Preferred                                                []string
@@ -395,7 +395,8 @@ func (s *resolution) set(d directive) {
 			o.Blocked = append(o.Blocked, "ProxyCommand is not executed")
 		}
 	case "stricthostkeychecking":
-		if !strings.EqualFold(v, "yes") {
+		o.StrictHostKeyChecking = strings.EqualFold(v, "yes") || strings.EqualFold(v, "true")
+		if !o.StrictHostKeyChecking {
 			o.Ignored = append(o.Ignored, k+" (strict verification enforced)")
 		}
 	case "localforward", "remoteforward", "dynamicforward":

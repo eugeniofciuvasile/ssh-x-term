@@ -116,7 +116,13 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		return m.dispatch(k)
 	}
 	if m.alerts.open {
-		if m.alerts.review != nil {
+		if review := m.alerts.review; review != nil {
+			if click && !review.saving {
+				d := review.dialog(m.width, m.listHeight())
+				if d.Fits() {
+					return m.dispatch(d.Hit(x, y-1))
+				}
+			}
 			return nil
 		}
 		if delta != 0 {
@@ -318,6 +324,12 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			return m.dispatch("enter")
 		}
 	case StateAddConnection, StateEditConnection:
+		if m.connectionForm.PickingIdentity() && delta != 0 {
+			if delta < 0 {
+				return m.dispatch("up")
+			}
+			return m.dispatch("down")
+		}
 		if click {
 			return m.dispatch(m.connectionForm.PointField(x, y))
 		}

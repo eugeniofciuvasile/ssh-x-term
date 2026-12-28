@@ -1,4 +1,4 @@
-# SSH-X-Term 3.1.1 release checklist
+# SSH-X-Term 3.2.0 release checklist
 
 Use this checklist to see which SSH, SFTP, tunnel and interface changes have been
 tested locally and which checks still need a specific device, account or operating system.
@@ -7,6 +7,9 @@ See [what changed in v3](../CHANGELOG.md) for the user-facing changes and
 
 ## Verified locally
 
+- [x] Review personal SSH edits, private backups, canceled drafts and keyring rollback.
+- [x] Verify first-use consent and SSH and SFTP retries against disposable loopback servers.
+- [x] Check keyboard and mouse controls in the centered editor and identity picker.
 - [x] Check terminal screen scrolling, cursor visibility, RGB output and history clearing.
 - [x] Verify that the README preview loops, all 13 video chapters open and the npm package
   links to the tagged media without including local review files.

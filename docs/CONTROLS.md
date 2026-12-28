@@ -22,6 +22,41 @@ authentication. The value stays the same when you save or forget a password.
 Hostnames and identity file paths may be sensitive. Review screenshots before sharing them.
 The SSH `tag` row belongs to SSH configuration matching. **#** manages SXT categories separately.
 
+## Edit imported profiles
+
+Select a connection on Hosts and press **e**, or choose **Edit connection**
+from **?**.
+
+1. Use **Tab**, **Shift+Tab**, **↑↓** or click a field. **Ctrl+U** clears it.
+   **Ctrl+P** switches between password and key file, clears the typed authentication
+   secret and moves to the relevant field. In key mode press **Ctrl+K** or click Browse.
+   Type to filter filenames, then choose with **↑↓** and **Enter** or click a row.
+   **Esc** returns to the form without changing the path. You can also type a path directly.
+2. Enter a replacement password, key passphrase or sudo password in the masked field.
+   Blank keeps any matching saved credential. SXT does not load saved secrets into this form.
+3. Press **Ctrl+S** from a field or **Enter** on Save. Credential-only changes use the
+   system keyring. A display name stays local to SXT. Neither requires an SSH file write.
+4. For a file change, review the alias, old and new values and affected file. Press
+   **Shift+Y** or click **Back up and apply**. The initial selection is **Back**.
+   Use **Tab** or **←→** and **Enter** to choose. **Esc** returns to the draft, then
+   **Esc** in the form discards it.
+5. Check the result with **I**. **F8** shows the backup path. To undo, close SXT and compare
+   the private `~/.config/ssh-x-term/backups/ssh-config-*` copy against `~/.ssh/config`.
+   Restore the affected block only, preserving any later edits. Backups contain the entire
+   original config. Keep them private. They do not restore keyring entries or display labels.
+
+The editor updates `HostName`, `User`, `Port` and `IdentityFile` for one literal Host block
+in the personal config. Other clients and routes using that alias will see those changes.
+The alias itself stays fixed. The SXT authentication choice uses a `#sxt:use_password`
+comment and respects SSH authentication restrictions. SXT uses `#sxt:scope_login` and
+`#sxt:scope_key` comments to keep previous credentials separate after a change of destination,
+user or key path. No private key material or passwords are added to the file.
+
+Edit shared, repeated, included or multi-word rules, complex identity lists, symlinked files
+and legacy JSON endpoints at their source. A conflicting SSH rule, an external file change
+or a failed backup stops the save. Reload after external edits. Editing your login does
+not fix a [changed server key](#changed-host-keys).
+
 ## Alternate logins
 
 Press **u** on a local host. Type a username for one connection or use **↑↓** in the
@@ -210,6 +245,29 @@ Ordinary message copies, packet samples and selected terminal text have no expir
 
 Keep credentials and packet samples out of support messages.
 
+## Unknown host keys
+
+SXT stops the first handshake and shows **Unknown SSH host** for eligible
+workspace connections. Compare the entire SHA256 fingerprint and algorithm with a trusted
+server console or administrator. Confirm the host, port and effective record. A jump host
+can be the first endpoint. One `HostKeyAlias` can cover multiple connections.
+
+- **Cancel** has initial focus. **Esc** or **n** declines. Press **r** in a
+  failed pane or select the error in **F8** and press **r** to review again.
+- After verification, press **Shift+Y**, click the trust button or select it with
+  **Tab** or **→** and press **Enter**. SXT saves the presented key under a hashed name
+  in `~/.ssh/known_hosts`. An existing file gets a private `known_hosts.sxt-backup-*`
+  copy. A missing file is created only after approval. If the file has changed, reconnect
+  and review the current key.
+- The active shell or Files dialog retries with strict verification. After approval in
+  history or Tunnels, reconnect or start the tunnel manually.
+
+This dialog applies to ordinary public keys in the default personal trust store.
+Batch mode, explicit `StrictHostKeyChecking yes`, custom or mixed trust files and unsafe
+paths do not offer first-use approval. CLI connections never save keys. SXT never accepts
+a key silently. A revoked key or a mismatch with an approved profile fingerprint cannot
+be accepted through this dialog. See [OpenSSH host verification](https://man.openbsd.org/ssh.1#VERIFYING_HOST_KEYS).
+
 ## Changed host keys
 
 A changed host key can indicate a server rebuild, a planned rotation or interception. SXT stops
@@ -241,7 +299,7 @@ entries, including nonstandard ports. It keeps all other records, comments and h
 creates a private `known_hosts.sxt-backup-*` in the same directory and records its path in
 history. If the file changed during review, reconnect and review the current record.
 
-Unknown or revoked keys, certificates, wildcard or multi-host records, ambiguous matches,
+Revoked keys, certificates, wildcard or multi-host records, ambiguous matches,
 symlinks and custom trust files require manual administration. Direct CLI connections never edit
 trust records.
 

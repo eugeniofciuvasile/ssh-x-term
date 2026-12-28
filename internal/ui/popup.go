@@ -88,7 +88,8 @@ func (item notification) badge() string {
 
 // popupRect keeps rendering and mouse targets aligned above the panel border and footer.
 func (m *Model) popupRect() rect {
-	if (m.queue.visible && m.queue.detail) ||
+	if (m.connectionForm != nil && m.connectionForm.Review() != nil) ||
+		(m.queue.visible && m.queue.detail) ||
 		m.inspector != nil || m.loginPicker != nil || m.challenge != nil ||
 		m.listenerPrompt != nil ||
 		m.alerts.popup == nil || m.alerts.open ||
@@ -109,7 +110,11 @@ func (m *Model) popupRect() rect {
 
 func (item notification) previewLines(width int) []string {
 	if item.change != nil {
-		item.text = "Host key changed · " + item.change.Endpoint() +
+		title := "Host key changed"
+		if item.change.Unknown() {
+			title = "Unknown SSH host"
+		}
+		item.text = title + " · " + item.change.Endpoint() +
 			" · Press r in History to review."
 	}
 	return item.lines(width)

@@ -26,7 +26,7 @@ def checks():
         for path in (ROOT / folder).rglob("*_test.go"):
             text = path.read_text(encoding="utf-8")
             yield from re.findall(r"^func (Test\w+)\(", text, re.MULTILINE)
-    for name in ("installer.test.js", "test-go-install.py", "check-release.py"):
+    for name in ("installer.test.js", "test-go-install.py", "check-release.py", "scan-release.sh"):
         if (ROOT / "scripts" / name).is_file():
             yield f"scripts/{name}"
 

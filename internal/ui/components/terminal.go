@@ -141,7 +141,11 @@ func (t *TerminalComponent) View() string {
 	}
 	if t.error != nil {
 		if change := t.HostKeyChange(); change != nil {
-			return theme.Card(t.width, t.height, "SSH host key changed",
+			title := "SSH host key changed"
+			if change.Unknown() {
+				title = "Unknown SSH host"
+			}
+			return theme.Card(t.width, t.height, title,
 				theme.Text(theme.Label(change.Endpoint()))+"\n\n"+
 					theme.Accent("r  Review host key")+"\n"+theme.Muted("Esc  Close pane"))
 		}

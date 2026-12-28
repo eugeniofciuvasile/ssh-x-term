@@ -211,7 +211,10 @@ func (m *Model) onShell(event shellEvent) tea.Cmd {
 	switch result := event.msg.(type) {
 	case components.SSHSessionMsg:
 		if result.Error != nil {
-			m.connectionProblem("SSH", p.name+" · ", result.Error)
+			unknown := m.connectionProblem("SSH", p.name+" · ", result.Error)
+			if foreground && unknown != nil {
+				m.reviewHostKey(unknown, p.term)
+			}
 		}
 	case components.SSHErrorMsg:
 		if result.Err != nil && result.Err.Error() != "session closed" {

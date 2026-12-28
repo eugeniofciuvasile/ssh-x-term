@@ -218,6 +218,9 @@ func (s *SCPManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // ConnectionError preserves the typed handshake error when opening Files fails.
 func (s *SCPManager) ConnectionError() error { return s.connectErr }
 
+// Connection returns the selected login for a retry after host key review.
+func (s *SCPManager) Connection() config.SSHConnection { return s.connection }
+
 // IsFinished returns whether the component is finished.
 func (s *SCPManager) IsFinished() bool {
 	return s.finished

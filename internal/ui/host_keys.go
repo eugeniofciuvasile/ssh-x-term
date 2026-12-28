@@ -135,14 +135,6 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.connectionForm.Init()
 	case "e":
 		if selectedItem := m.connectionList.HighlightedConnection(); selectedItem != nil {
-			if selectedItem.Imported {
-				m.problem(
-					"Read-only profile",
-					"Edit the source file to change the destination, or rename its "+
-						"display label in SXT.",
-				)
-				return m, nil
-			}
 			m.connectionForm = components.NewConnectionForm(selectedItem)
 			m.connectionForm.SetSize(m.width, m.listHeight())
 			m.state = StateEditConnection

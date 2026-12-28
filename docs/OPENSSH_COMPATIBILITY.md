@@ -75,7 +75,7 @@ connection fields.
 | Destination | HostName with %h, User, Port, AddressFamily, ConnectionAttempts and ConnectTimeout in seconds. Identity paths support ~/ and common tokens including %h, %n, %r, %p and %u. |
 | Credentials | Multiple IdentityFile and CertificateFile values, agent keys, IdentityAgent socket paths or none, IdentitiesOnly, BatchMode, PubkeyAuthentication, PasswordAuthentication, KbdInteractiveAuthentication (also ChallengeResponseAuthentication) and the publickey, password and keyboard-interactive entries of PreferredAuthentications. Existing tagged profiles retain explicit SXT authentication preferences. |
 | Routing | Native ProxyJump with a comma-separated chain and optional user and port per hop. Jump aliases resolve independently. Cycles, ambiguous nested routes and excessive depth are blocked. Each hop can request its own interactive login. |
-| Trust | UserKnownHostsFile, GlobalKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
+| Trust | UserKnownHostsFile, GlobalKnownHostsFile, HostKeyAlias and strict verification at every hop. By default, unknown, changed and revoked keys fail the handshake. Saved algorithms are preferred as in [OpenSSH HostKeyAlgorithms](https://man.openbsd.org/ssh_config.5#HostKeyAlgorithms). A [profile fingerprint](CONTROLS.md#profile-fingerprint) can independently verify a specific public key. Revocations still apply. The workspace offers [first-use approval](CONTROLS.md#unknown-host-keys) and [explicit review of changed keys](CONTROLS.md#changed-host-keys) for eligible personal known_hosts records. Custom trust files remain read-only. Weaker StrictHostKeyChecking modes never disable verification. |
 | Connection health | ServerAliveInterval and ServerAliveCountMax govern periodic SSH keepalive requests and the outstanding reply timeout. |
 | Forwarding | TCP LocalForward, RemoteForward and DynamicForward become entries in the tunnel manager. Start them explicitly. Existing SXT metadata can retain its original auto-start flag. |
 
@@ -125,16 +125,18 @@ OpenSSH parity remain future work.
   a hidden `sxt_tunnels` custom field. Closing SXT or canceling a vault read does not lock the
   external CLI session.
 
-- SSH configuration files, included files and legacy `~/.config/ssh-x-term/ssh-x-term.json` are
-  read-only sources. SXT leaves prior backups, migration markers and private key files alone.
+- Discovery leaves SSH config, includes and legacy `~/.config/ssh-x-term/ssh-x-term.json`
+  untouched. SXT can [edit one personal Host block](CONTROLS.md#edit-imported-profiles)
+  after review and backup. Includes, system defaults and legacy JSON stay read-only.
+  SXT leaves prior backups, migration markers and private key files alone.
   Existing IDs link to system keyring records. For older SXT blocks with a stored ID and a
   multi-word Host line matching the stored display name, the entire label represents one
   profile. Ordinary multi-alias Host rules still produce separate rows. Untagged aliases receive
   deterministic local IDs. Duplicate IDs produce an error to avoid choosing the wrong
   credential.
 - Local additions and per-ID overrides live in `~/.config/ssh-x-term/profiles.json`. Rename
-  changes the display label. Delete hides an import without touching its credentials. Edit
-  imported endpoints in their original source. Remove an imported ID's `hidden` override with
+  changes the display label. Delete hides an import without touching its credentials.
+  Remove an imported ID's `hidden` override with
   SXT closed to restore visibility.
 - [Host tags](CONTROLS.md#host-tags) live in `~/.config/ssh-x-term/tags-v1.json`. Local and
   vault profiles use separate ID namespaces. Names with bracketed text remain literal. Grouping

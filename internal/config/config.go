@@ -15,7 +15,7 @@ import (
 
 const keyringService = "ssh-x-term"
 
-// SSHConfigManager merges read-only imports with SXT-owned state. Imported
+// SSHConfigManager merges SSH and legacy imports with SXT-owned state. Imported
 // profiles never become independent copies of a potentially changing route.
 type SSHConfigManager struct {
 	// ConfigPath is the personal SSH configuration. SystemConfigPath, when
@@ -150,9 +150,9 @@ func (m *SSHConfigManager) ListConnections() []SSHConnection {
 
 func secretID(c SSHConnection) string {
 	if c.UsePassword {
-		return c.ID
+		return c.CredentialKey("")
 	}
-	return "passphrase:" + c.ID
+	return c.CredentialKey("passphrase:")
 }
 
 // GetConnection returns a profile and any available saved credentials for an explicit lookup.
@@ -161,7 +161,7 @@ func (m *SSHConfigManager) GetConnection(id string) (SSHConnection, bool) {
 		if c.ID == id {
 			if !c.OneTime {
 				c.Password, _ = keyring.Get(keyringService, secretID(c))
-				c.SudoPassword, _ = keyring.Get(keyringService, "sudo:"+c.ID)
+				c.SudoPassword, _ = keyring.Get(keyringService, c.CredentialKey("sudo:"))
 			}
 			return cloneConnection(c), true
 		}
@@ -199,7 +199,7 @@ func withoutSecrets(c SSHConnection) SSHConnection {
 	return cloneConnection(c)
 }
 
-// EditConnection updates an SXT profile or the presentation metadata of a read-only import.
+// EditConnection updates an SXT profile or metadata and keyring secrets of an import.
 func (m *SSHConfigManager) EditConnection(c SSHConnection) error {
 	if err := m.ensureLoaded(); err != nil {
 		return err
@@ -211,13 +211,10 @@ func (m *SSHConfigManager) EditConnection(c SSHConnection) error {
 			continue
 		}
 		if old.Imported {
-			if old.Host != c.Host || old.HostPattern != c.HostPattern || old.Port != c.Port ||
-				old.Username != c.Username || old.UsePassword != c.UsePassword ||
-				old.KeyFile != c.KeyFile {
-				return errors.New(
-					"imported endpoint is read-only, edit the source or add a new local profile",
-				)
+			if needsSourceEdit(old, c) || old.HostPattern != c.HostPattern {
+				return errors.New("review the SSH config changes before saving")
 			}
+			c.scopeLogin, c.scopeKey = old.scopeLogin, old.scopeKey
 			o := overrides[c.ID]
 			o.Favorite = c.Favorite
 			if c.Name != old.Name {
