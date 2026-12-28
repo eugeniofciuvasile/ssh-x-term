@@ -37,11 +37,11 @@
 
 ---
 
-**SSH-X-Term 3.0.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+**SSH-X-Term 3.1.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
 workspace. Find a host by tag, open shells side by side and keep working while files
 transfer. The native Go client runs without a system SSH or SFTP executable.
 
-[New features](CHANGELOG.md#new-features) · [Interface and navigation](CHANGELOG.md#interface-and-navigation) ·
+[New in 3.1.0](CHANGELOG.md) · [Interface and navigation](CHANGELOG.md#interface-and-navigation) ·
 [Security and connection behavior](CHANGELOG.md#security-and-connection-behavior) ·
 [Bug fixes](CHANGELOG.md#bug-fixes)
 
@@ -103,13 +103,13 @@ notification history belong to the full-screen application.
 
 ## Installation
 
-Choose one method for your platform. The following versioned commands apply once
-3.0.0 is published. To review an unpublished checkout, use the source build above.
+Choose one method for your platform. Run `sxt --version` to confirm which binary is on PATH.
+If a package update is still pending, use the matching GitHub release or the source build above.
 
 ### npm
 
 ```sh
-npm install -g ssh-x-term@3.0.0
+npm install -g ssh-x-term@3.1.0
 ```
 
 ### Homebrew on macOS and Linux
@@ -121,7 +121,7 @@ brew install eugeniofciuvasile/tap/ssh-x-term
 ### Chocolatey on Windows x64
 
 ```powershell
-choco install ssh-x-term --version=3.0.0 -y
+choco install ssh-x-term --version=3.1.0 -y
 ```
 
 ### Go install
@@ -129,7 +129,7 @@ choco install ssh-x-term --version=3.0.0 -y
 Use Go 1.25 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
-go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0
+go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0
 ```
 
 ### Standalone binaries

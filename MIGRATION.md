@@ -1,8 +1,15 @@
-# Upgrade to SSH-X-Term 3.0.0
+# Upgrade to SSH-X-Term 3.1.0
 
 Read [native SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) and the
 [release notes](CHANGELOG.md) before upgrading. Keep the current executable available
 until the new version has passed your own connection checks.
+
+## From 3.0.0
+
+Install 3.1.0 using the same channel, restart SXT and check `sxt --version`.
+No profile migration or keyring changes are required. The clipboard timeout setting
+is preserved. Expiring copies now use a fresh, temporary comparison value and SXT
+checks for newer clipboard contents again before clearing.
 
 ## Protect existing data
 
@@ -26,9 +33,9 @@ until the new version has passed your own connection checks.
 | SXT tries to launch inside tmux | The workspace runs directly. Use **o** on Hosts to change the new-window default. |
 | **s** opens the two-pane file manager | Files uses its own authenticated SFTP connection. **/** filters locally and **Ctrl+F** starts a recursive search while filtering. |
 | **Enter** in the tunnel form | Advances through fields and submits on Save. **Ctrl+S** saves from any field. |
-| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.0.0` after publication. |
+| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0`. |
 
-## What changes from earlier versions
+## What changes from v2
 
 - **Storage.** SXT reads existing SSH aliases, legacy SXT metadata and the older
   `ssh-x-term.json` file. New local profiles and per-ID overrides live in

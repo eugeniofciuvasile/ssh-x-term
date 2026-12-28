@@ -72,6 +72,8 @@ test('GitHub release notes link to the tagged guides and tour', () => {
     const notes = execFileSync(process.execPath, [script], { encoding: 'utf8' });
     const tag = 'v' + require('../package.json').version;
     assert.ok(notes.includes('/blob/' + tag + '/MIGRATION.md'));
-    assert.ok(notes.includes('/' + tag + '/media/tour.mp4'));
+    assert.ok(notes.includes('/' + tag + '/media/tour-full.gif)'));
+    assert.ok(notes.startsWith('# SSH-X-Term ' + tag.slice(1) + '\n'));
+    assert.equal(notes.match(/^# SSH-X-Term /gm).length, 1);
     assert.ok(!/\]\((?!https?:|#)/.test(notes));
 });

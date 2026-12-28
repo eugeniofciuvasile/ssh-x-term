@@ -21,8 +21,12 @@ function renderMarkdown(markdown) {
 }
 
 if (require.main === module) {
-    const notes = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8');
-    process.stdout.write(renderMarkdown(notes));
+    const changelog = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8');
+    const [notes] = changelog.split(/\n(?=# SSH-X-Term )/, 1);
+    if (notes.split(/\r?\n/, 1)[0] !== '# SSH-X-Term ' + version) {
+        throw new Error('The latest changelog entry must match package.json');
+    }
+    process.stdout.write(renderMarkdown(notes.trimEnd()) + '\n');
 }
 
 module.exports = { renderMarkdown };

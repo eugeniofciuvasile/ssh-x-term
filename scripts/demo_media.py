@@ -44,7 +44,7 @@ def chapter_video(source, output, chapters, duration):
     metadata = source.with_suffix(".ffmeta")
     marks = [round(start * 1000) for start, _ in chapters] + [round(duration * 1000)]
     with metadata.open("w", encoding="utf-8") as file:
-        file.write(";FFMETADATA1\ntitle=SSH-X-Term 3.0.0 · Workspace tour\n")
+        file.write(";FFMETADATA1\ntitle=SSH-X-Term · Workspace tour\n")
         for i, (_, title) in enumerate(chapters):
             if marks[i] >= marks[i + 1]:
                 raise ValueError(f"Invalid chapter duration for {title}")

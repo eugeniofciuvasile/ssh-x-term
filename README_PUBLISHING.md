@@ -33,5 +33,5 @@ using the [Chocolatey checklist](chocolatey/README.md).
 
 ## Go
 
-The public module proxy discovers the repository's `v3.0.0` tag through the `/v3`
+The public module proxy discovers the repository's `v3.1.0` tag through the `/v3`
 module path. The path for command installation ends in `/v3/cmd/sxt`.

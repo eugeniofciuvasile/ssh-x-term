@@ -1,3 +1,32 @@
+# SSH-X-Term 3.1.0
+
+This release improves credential clipboard expiry and makes the workspace tour easier
+to read on phones. Upgrading from 3.0.0 keeps your profiles, keyring and preferences.
+
+## Clipboard and security
+
+- SXT checks the clipboard again before clearing an expired credential, so a newer copy
+  made during the comparison is preserved. Each timed copy uses a fresh salt and a
+  short-lived Argon2id verifier. The [clipboard settings](docs/CONTROLS.md#notifications)
+  and 30-second default are unchanged.
+- Release diagnostics now run without repository token permissions and log only selected
+  release metadata.
+
+## Workspace tour
+
+- Phones get a compact animated preview with larger controls and shortcut hints.
+  Desktop browsers keep the wide preview. Open the [full GIF](media/tour-full.gif?raw=true)
+  for all 13 chapters.
+- The [recording guide](docs/RECORDING.md) includes the chaptered video, playback checks
+  and instructions for regenerating the GIFs.
+
+## Upgrade
+
+Use your existing package manager or install the Go command with
+`go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.1.0`.
+Run `sxt --version` to confirm the update. If you use v2, read the
+[upgrade guide](MIGRATION.md) before switching.
+
 # SSH-X-Term 3.0.0
 
 Open a second shell beside the first, start an SFTP transfer, and check a tunnel without
