@@ -16,7 +16,12 @@ jobs:
       contents: read
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Exercise Apple Silicon on PRs and Intel Macs on main and release runs.
+        # Both Darwin architectures are always built and checked for publication.
+        os:
+          - ubuntu-latest
+          - ${{ github.event_name == 'pull_request' && 'macos-latest' || 'macos-26-intel' }}
+          - windows-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6

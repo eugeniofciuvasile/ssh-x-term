@@ -15,9 +15,16 @@ flags="-s -w -X main.Version=$version -X main.BuildDate=$date_utc"
 for target in linux-amd64 windows-amd64 darwin-amd64 linux-arm64 darwin-arm64; do
     suffix=""
     if [[ $target == windows-* ]]; then suffix=.exe; fi
+    binary="$out/ssh-x-term-$target$suffix"
     CGO_ENABLED=0 GOOS=${target%-*} GOARCH=${target#*-} \
         go build -mod=readonly -trimpath -buildvcs=false -ldflags "$flags" \
-        -o "$out/ssh-x-term-$target$suffix" ./cmd/sxt
+        -o "$binary" ./cmd/sxt
+
+    # Read the embedded target without executing a foreign binary.
+    settings=$(go version -m "$binary" | awk '$1 == "build" { print $2 }')
+    grep -Fxq "GOOS=${target%-*}" <<< "$settings"
+    grep -Fxq "GOARCH=${target#*-}" <<< "$settings"
+    echo "Verified build target $target"
 done
 (
     cd "$out"

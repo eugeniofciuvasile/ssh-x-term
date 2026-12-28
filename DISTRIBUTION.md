@@ -9,6 +9,10 @@ SXT 3.1.0 uses the same `sxt` command across distribution channels. Verify that
 | macOS | `darwin-amd64`, `darwin-arm64` | GitHub, npm, Homebrew, Go |
 | Windows | `windows-amd64.exe` | GitHub, npm, Chocolatey, Go |
 
+The macOS test suite runs on Apple Silicon for pull requests and Intel Macs for
+main and release builds. The [build script](scripts/build-release.sh) checks the embedded
+operating system and architecture of every binary before writing the checksum manifest.
+
 Release filenames start with `ssh-x-term-`. The [build workflow](.github/workflows/go.yml)
 builds five targets from the tested commit and requests GitHub attestations for the binaries
 and checksum manifest. These are build provenance records. They do not provide Apple
