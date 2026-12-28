@@ -131,6 +131,12 @@ func saveConnectionCmd(
 	return func() tea.Msg {
 		var err error
 		if isEdit {
+			if local, ok := backend.(*config.SSHConfigManager); ok && conn.Imported {
+				review, err := local.ReviewSSHConfig(conn)
+				if err != nil || review != nil {
+					return SaveConnectionResultMsg{Review: review, Err: err}
+				}
+			}
 			err = backend.EditConnection(conn)
 		} else if bitwardenManager != nil && backend == bitwardenManager &&
 			!bitwardenManager.IsPersonalVault() {

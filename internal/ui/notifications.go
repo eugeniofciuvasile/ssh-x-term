@@ -91,13 +91,18 @@ func (m *Model) success(source, text string) {
 	m.notify(notification{source: source, text: text})
 }
 
-func (m *Model) connectionProblem(source, prefix string, err error) {
+func (m *Model) connectionProblem(source, prefix string, err error) *ssh.HostKeyChange {
 	var change *ssh.HostKeyChange
 	if errors.As(err, &change) {
 		m.notify(notification{source: source, text: change.Error(), failed: true, change: change})
-		return
+		if change.Unknown() && !m.alerts.open && m.challenge == nil && !m.queue.visible &&
+			m.palette == nil && m.layouts == nil {
+			return change
+		}
+		return nil
 	}
 	m.problem(source, prefix+err.Error())
+	return nil
 }
 
 func (n *notifications) show(detail bool) {

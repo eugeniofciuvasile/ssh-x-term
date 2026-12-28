@@ -50,7 +50,9 @@ type (
 
 	// SaveConnectionResultMsg reports the result of creating or editing a profile.
 	SaveConnectionResultMsg struct {
-		Err error
+		Review *config.SSHConfigEdit
+		Backup string
+		Err    error
 	}
 
 	// DeleteConnectionResultMsg reports the result of removing a profile.

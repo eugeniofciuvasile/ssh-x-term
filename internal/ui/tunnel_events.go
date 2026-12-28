@@ -74,7 +74,10 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if msg.Err != nil {
-			m.connectionProblem("Tunnel", "", msg.Err)
+			unknown := m.connectionProblem("Tunnel", "", msg.Err)
+			if unknown != nil && (m.state == StateTunnelManager || m.state == StateTunnelGraph) {
+				m.reviewHostKey(unknown, nil)
+			}
 		} else {
 			rt := tunnel.GetEngine().GetRuntimeInfo(msg.ID)
 			if rt.Status == tunnel.StatusActive {

@@ -53,10 +53,10 @@ func (m *SSHConfigManager) commitLogins(
 }
 
 // Restore previous keyring values if a later credential or the rename fails.
-func publish(temp, path string, c SSHConnection) (err error) {
+func withCredentials(c SSHConnection, publish func() error) (err error) {
 	if !c.OneTime {
 		for _, item := range []struct{ key, value string }{
-			{secretID(c), c.Password}, {"sudo:" + c.ID, c.SudoPassword},
+			{secretID(c), c.Password}, {c.CredentialKey("sudo:"), c.SudoPassword},
 		} {
 			if item.value == "" {
 				continue
@@ -80,7 +80,7 @@ func publish(temp, path string, c SSHConnection) (err error) {
 			}()
 		}
 	}
-	return os.Rename(temp, path)
+	return publish()
 }
 
 func writeState(path string, snapshot, data []byte, secrets SSHConnection) error {
@@ -102,11 +102,19 @@ func writeState(path string, snapshot, data []byte, secrets SSHConnection) error
 	if !bytes.Equal(current, snapshot) || (current == nil) != (snapshot == nil) {
 		return errors.New("SXT profiles changed on disk, reload before saving")
 	}
-	tmp, err := os.CreateTemp(dir, ".profiles-*")
+	tmp, err := stagePrivateFile(dir, ".profiles-*", data)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer os.Remove(tmp)
+	return withCredentials(secrets, func() error { return os.Rename(tmp, path) })
+}
+
+func stagePrivateFile(dir, pattern string, data []byte) (string, error) {
+	tmp, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
 	_, err = tmp.Write(data)
 	if err == nil {
 		err = tmp.Sync()
@@ -115,11 +123,8 @@ func writeState(path string, snapshot, data []byte, secrets SSHConnection) error
 		err = closeErr
 	}
 	if err != nil {
-		return err
+		os.Remove(tmp.Name())
+		return "", err
 	}
-	if err := publish(tmp.Name(), path, secrets); err != nil {
-		return err
-	}
-
-	return nil
+	return tmp.Name(), nil
 }

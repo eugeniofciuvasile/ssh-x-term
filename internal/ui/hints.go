@@ -18,6 +18,18 @@ func (m *Model) helpPairs() []string {
 			if review.saving {
 				return nil
 			}
+			if review.change.Unknown() {
+				return hint(
+					"Tab",
+					"Choose",
+					"Enter",
+					"Select",
+					"Esc",
+					"Cancel",
+					"Y",
+					review.action(),
+				)
+			}
 			return hint("Enter", review.action(), "Esc", "Cancel")
 		}
 		if n := &m.alerts; len(n.items) > 0 && n.items[n.index].change != nil {
@@ -265,7 +277,16 @@ func (m *Model) helpPairs() []string {
 	case StateCollectionSelect:
 		return hint("Enter", "Collection", "Ctrl+R", "Reconfigure", "/", "Search", "Esc", "Back")
 	case StateAddConnection, StateEditConnection:
-		return hint("Tab", "Next", "Ctrl+P", "Authentication", "Enter", "Save", "Esc", "Cancel")
+		if m.connectionForm != nil && m.connectionForm.Review() != nil {
+			return hint("Tab", "Choose", "Enter", "Select", "Esc", "Back", "Y", "Back up and apply")
+		}
+		if m.connectionForm != nil && m.connectionForm.PickingIdentity() {
+			return hint("↑↓", "Browse", "Enter", "Choose key", "Ctrl+U", "Clear", "Esc", "Back")
+		}
+		return hint(
+			"Tab", "Next", "Ctrl+P", "Method", "Ctrl+U", "Clear",
+			"Ctrl+S", "Save", "Esc", "Cancel",
+		)
 	default:
 		return hint("Enter", "Continue", "Tab", "Next", "Esc", "Back")
 	}

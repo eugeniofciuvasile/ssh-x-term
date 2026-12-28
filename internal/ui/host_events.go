@@ -13,11 +13,26 @@ import (
 func (m *Model) hostEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := event.(type) {
 	case SaveConnectionResultMsg:
+		if m.connectionForm != nil && (msg.Review != nil || (msg.Err != nil && !m.inVault())) {
+			m.loading = false
+			m.connectionForm.Resume(msg.Review)
+			m.connectionForm.SetSize(m.width, m.listHeight())
+			if msg.Err != nil {
+				if msg.Backup != "" {
+					m.problem("Save host", msg.Err.Error()+" · Backup at "+msg.Backup)
+				} else {
+					m.storageProblem("Save host", msg.Err)
+				}
+			}
+			return m, nil
+		}
 		m.connectionForm = nil
 		m.state = StateConnectionList
 		m.loading = true // spinner continues while reloading connections
 		if msg.Err != nil {
 			m.storageProblem("Save host", msg.Err)
+		} else if msg.Backup != "" {
+			m.success("SSH config", "Saved. Backup at "+msg.Backup)
 		} else {
 			m.success("Hosts", "Connection saved")
 		}

@@ -111,51 +111,6 @@ func CardRow(w, h, rows, x, y int) int {
 	return y - top
 }
 
-// PointField focuses a connection field. Saving still requires confirmation.
-func (f *ConnectionForm) PointField(x, y int) string {
-	fields := []int{0, 1, 2, 3, -1, -2}
-	start := max(0, f.keyList.Index()-1)
-	if !f.usePassword {
-		fields = append(fields, 4)
-		if f.dropdownOpen {
-			for i := start; i < min(start+3, len(f.keyList.Items())); i++ {
-				fields = append(fields, 10+i)
-			}
-		}
-	}
-	fields = append(fields, 5, 6, -1, 8)
-	if f.errorMessage != "" {
-		fields = append(fields, -1)
-	}
-	row := CardRow(f.width, f.height, len(fields), x, y)
-	if row < 0 {
-		return ""
-	}
-	index := fields[row]
-	if index == -2 {
-		return "ctrl+p"
-	}
-	if index < 0 {
-		return ""
-	}
-	if index >= 10 {
-		f.keyList.Select(index - 10)
-		return "enter"
-	}
-	f.focusIndex = index
-	f.dropdownOpen = index == 4
-	for i := range f.inputs {
-		if i == index {
-			f.inputs[i].Focus()
-			f.inputs[i].TextStyle = focusedStyle
-		} else {
-			f.inputs[i].Blur()
-			f.inputs[i].TextStyle = blurredStyle
-		}
-	}
-	return ""
-}
-
 // PointField selects a tunnel input or its type and auto-start controls.
 func (f *TunnelForm) PointField(x, y int) string {
 	fields := []int{0, -1, -2, -1, 1, 2, -1}

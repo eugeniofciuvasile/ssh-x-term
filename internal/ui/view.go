@@ -27,6 +27,15 @@ var screenNames = map[AppState]string{
 }
 
 func (m *Model) header() string {
+	if m.alerts.review != nil {
+		return theme.Chip(
+			"SXT",
+		) + "  " + theme.Accent(
+			"SSH",
+		) + "  /  " + theme.Text(
+			"Host verification",
+		)
+	}
 	if m.alerts.open {
 		return theme.Between(
 			theme.Chip("SXT")+"  "+theme.Accent("Notifications"),

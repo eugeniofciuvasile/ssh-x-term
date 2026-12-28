@@ -36,9 +36,11 @@ go build -o sxt-review ./cmd/sxt
 ./sxt-review
 ```
 
-SXT reads your existing SSH configuration without migrating or rewriting it. Verify the
-destination key and each jump host independently before provisioning trusted entries. Unknown,
-changed and revoked keys stop the connection. Read the
+Opening SXT leaves your existing SSH configuration untouched. In the source build, press
+**e** to [edit an imported host](docs/CONTROLS.md#edit-imported-profiles). File changes
+require confirmation and a private backup. Verify each [unknown host key](docs/CONTROLS.md#unknown-host-keys)
+independently before trusting it. Changed keys require separate review. Revoked keys stop
+the connection. Read the
 [compatibility guide](docs/OPENSSH_COMPATIBILITY.md) for supported directives and limits.
 
 Press **/** to search, **Enter** to connect, **s** for Files or **t** for tunnels. Press **?**

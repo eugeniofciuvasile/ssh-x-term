@@ -10,13 +10,14 @@ import (
 // Secrets and resolved SSH options are runtime-only fields. Use
 // [SSHConfigManager.ListConnections] for local inventory without keyring reads.
 type SSHConnection struct {
-	login         Login
-	vaultRevision string
-	vaultScope    string
-	fromVault     bool
-	Passphrase    string `json:"-"`
-	LoginPassword string `json:"-"`
-	PrivateKey    []byte `json:"-"`
+	scopeLogin, scopeKey bool
+	login                Login
+	vaultRevision        string
+	vaultScope           string
+	fromVault            bool
+	Passphrase           string `json:"-"`
+	LoginPassword        string `json:"-"`
+	PrivateKey           []byte `json:"-"`
 	// Runtime provenance comes from discovery, never from persisted metadata.
 	Imported       bool           `json:"-"`
 	Options        *SSHOptions    `json:"-"`

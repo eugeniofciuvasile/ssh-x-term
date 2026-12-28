@@ -24,6 +24,7 @@ type HostKeyChange struct {
 	presented        ssh.PublicKey
 	snapshot         [sha256.Size]byte
 	cause            error
+	missing          bool
 }
 
 // Endpoint returns the actual SSH host and port, including for a failing jump.
@@ -35,14 +36,29 @@ func (c *HostKeyChange) Record() string { return knownhosts.Normalize(c.lookup) 
 // Algorithm returns the presented key type.
 func (c *HostKeyChange) Algorithm() string { return c.presented.Type() }
 
+// Unknown reports whether the endpoint lacks any matching trust record.
+func (c *HostKeyChange) Unknown() bool { return c.old.Key == nil }
+
 // SavedAlgorithm returns the key type on the reviewed known_hosts line.
-func (c *HostKeyChange) SavedAlgorithm() string { return c.old.Key.Type() }
+func (c *HostKeyChange) SavedAlgorithm() string {
+	if c.Unknown() {
+		return ""
+	}
+	return c.old.Key.Type()
+}
 
 // AddsAlgorithm reports whether the presented key belongs in a separate record.
-func (c *HostKeyChange) AddsAlgorithm() bool { return c.SavedAlgorithm() != c.Algorithm() }
+func (c *HostKeyChange) AddsAlgorithm() bool {
+	return !c.Unknown() && c.SavedAlgorithm() != c.Algorithm()
+}
 
 // Saved returns the SHA256 fingerprint in the existing record.
-func (c *HostKeyChange) Saved() string { return ssh.FingerprintSHA256(c.old.Key) }
+func (c *HostKeyChange) Saved() string {
+	if c.Unknown() {
+		return ""
+	}
+	return ssh.FingerprintSHA256(c.old.Key)
+}
 
 // Presented returns the SHA256 fingerprint from the failed handshake.
 func (c *HostKeyChange) Presented() string { return ssh.FingerprintSHA256(c.presented) }
@@ -52,6 +68,11 @@ func (c *HostKeyChange) Line() int { return c.old.Line }
 
 // Error identifies the endpoint and both fingerprints for independent review.
 func (c *HostKeyChange) Error() string {
+	if c.Unknown() {
+		return fmt.Sprintf("unknown SSH host %s (%s). Presented %s %s. "+
+			"Verify independently before trusting this key in ~/.ssh/known_hosts.",
+			c.endpoint, c.Record(), c.Algorithm(), c.Presented())
+	}
 	return fmt.Sprintf(
 		"SSH host key changed for %s (%s). Saved %s %s on line %d. "+
 			"Presented %s %s. Verify independently before updating ~/.ssh/known_hosts.",
@@ -193,6 +214,9 @@ func (c *HostKeyChange) updatedFile(data []byte, pos int, name string) []byte {
 // It returns the private backup path. A stale review cannot approve a new file.
 func (c *HostKeyChange) Save() (string, error) {
 	path := c.old.Filename
+	if c.Unknown() {
+		return c.saveFirstUse()
+	}
 	lock, err := os.OpenFile(path+".sxt.lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return "", fmt.Errorf("lock known_hosts: %w", err)

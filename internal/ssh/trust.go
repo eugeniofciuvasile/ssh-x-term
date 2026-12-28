@@ -19,10 +19,11 @@ import (
 // Each endpoint, including every jump, uses a single trust snapshot for
 // negotiation preferences and for strict verification of the negotiated key.
 type hostTrust struct {
-	check ssh.HostKeyCallback
-	paths []string
-	alias string
-	pin   config.HostPin
+	allowFirstUse bool
+	check         ssh.HostKeyCallback
+	paths         []string
+	alias         string
+	pin           config.HostPin
 }
 
 func hostVerifier(o *config.SSHOptions) (*hostTrust, error) {
@@ -60,7 +61,11 @@ func hostVerifier(o *config.SSHOptions) (*hostTrust, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read SSH host keys: %w", err)
 	}
-	return &hostTrust{check: check, paths: paths, alias: o.HostKeyAlias}, nil
+	return &hostTrust{
+		check: check, paths: paths, alias: o.HostKeyAlias,
+		allowFirstUse: len(o.KnownHosts) == 0 && len(paths) == 1 &&
+			!o.StrictHostKeyChecking && !o.BatchMode,
+	}, nil
 }
 
 func (v *hostTrust) lookup(endpoint string) string {
@@ -93,6 +98,11 @@ func (v *hostTrust) verify(endpoint string, remote net.Addr, key ssh.PublicKey) 
 	}
 	if errors.As(err, &unknown) {
 		if len(unknown.Want) == 0 {
+			if v.allowFirstUse {
+				if review := firstUse(endpoint, host, v.paths[0], key, unknown); review != nil {
+					return review
+				}
+			}
 			return fmt.Errorf(
 				"unknown SSH host %s (%s %s). Verify independently and provision "+
 					"the trusted key in %s: %w",

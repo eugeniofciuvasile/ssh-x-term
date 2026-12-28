@@ -44,7 +44,7 @@ func expandHome(path string) string {
 }
 
 func cached(c config.SSHConnection, prefix string) string {
-	key := prefix + c.ID
+	key := c.CredentialKey(prefix)
 	if c.OneTime {
 		key = c.LoginKey()
 		if prefix != "" || key == "" {
