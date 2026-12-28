@@ -77,3 +77,13 @@ test('GitHub release notes link to the tagged guides and tour', () => {
     assert.equal(notes.match(/^# SSH-X-Term /gm).length, 1);
     assert.ok(!/\]\((?!https?:|#)/.test(notes));
 });
+
+test('release notes are identical for Windows and Unix checkouts', () => {
+    const { releaseNotes } = require('./release-markdown');
+    const heading = '# SSH-X-Term ' + require('../package.json').version;
+    const entry = heading + '\n\nCurrent changes\n';
+    const history = entry + '\n# SSH-X-Term 2.0.0\n\nPrevious changes\n';
+    assert.equal(releaseNotes(history), entry);
+    assert.equal(releaseNotes(history.replaceAll('\n', '\r\n')), entry);
+    assert.throws(() => releaseNotes('# SSH-X-Term 2.0.0\r\n'), /match package.json/);
+});
