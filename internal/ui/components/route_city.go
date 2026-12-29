@@ -1,7 +1,6 @@
 package components
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -21,27 +20,12 @@ func routeCity(
 	}
 	height := h - 3
 	width := min(2*height+2, w/3-8)
-	if !theme.Route3D {
-		width = min(22, width-width%2)
+	if !modelView() {
+		width = iconWidth
 	}
 	var models [3][]string
 	for i, n := range nodes {
-		if colorModels() {
-			models[i] = device(n, width, height, angle, frame)
-		} else {
-			width = 16
-			models[i] = make([]string, height)
-			for y := range height {
-				line := ""
-				if j := y - (height-6)/2; j >= 0 && j < 6 {
-					line = asciiSprites[n.icon][j]
-					if n.icon == workstation && j == 2 && frame >= 0 && frame%8 >= 4 {
-						line = strings.Replace(line, ">_", "> ", 1)
-					}
-				}
-				models[i][y] = theme.Ink(n.color).Render(centerCell(line, width))
-			}
-		}
+		models[i] = device(n, width, height, angle, frame)
 	}
 	reverse := nodes[0].icon == service
 	rows := []string{nodeLabels(nodes, w, selected, 0)}
@@ -65,13 +49,22 @@ func routeCity(
 }
 
 func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.RateSample) string {
+	if !modelView() {
+		switch y {
+		case 0:
+			return theme.Muted(centerCell(protocol, w))
+		case -1, 1:
+			color, active := theme.P.Accent, rate.Forward > 0
+			if y == 1 {
+				reverse, active, color = !reverse, rate.Reply > 0, theme.P.Link
+			}
+			return iconLane(w, frame, reverse, active, color)
+		default:
+			return strings.Repeat(" ", w)
+		}
+	}
 	switch y {
 	case -2:
-		if !theme.Route3D && colorModels() {
-			left := (w - len(protocol) - 2) / 2
-			return strings.Repeat(" ", left) + theme.Bar(" "+protocol+" ", len(protocol)+2) +
-				strings.Repeat(" ", w-left-len(protocol)-2)
-		}
 		return theme.Muted(centerCell(protocol, w))
 	case 0, 1:
 		path := make([]rune, w)
@@ -81,14 +74,8 @@ func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.Rate
 			reverse, active, color = !reverse, rate.Reply > 0, theme.P.Link
 		}
 		signal(path, frame, reverse, active)
-		if !theme.Route3D && colorModels() {
-			return iconLane(path, reverse, color)
-		}
 		return theme.Ink(color).Render(string(path))
 	default:
-		if !theme.Route3D {
-			return strings.Repeat(" ", w)
-		}
 		// A dim receding grid provides depth, independent of traffic.
 		dots := []rune(strings.Repeat(" ", w))
 		for i := range dots {
@@ -103,34 +90,37 @@ func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.Rate
 	}
 }
 
-// iconLane fades the trail behind a measured pulse. Both ends are static
-// during idle intervals and when reduced motion disables the marker.
-func iconLane(path []rune, reverse bool, color lipgloss.Color) string {
+// Only the active end of a thin connector carries a moving highlight.
+func iconLane(width, frame int, reverse, active bool, color lipgloss.Color) string {
+	line, marker, arrow := "─", "●", "▶"
 	if reverse {
-		slices.Reverse(path)
+		arrow = "◀"
+	}
+	if !colorModels() {
+		line, marker, arrow = "-", "o", ">"
+		if reverse {
+			arrow = "<"
+		}
 	}
 	bright := theme.Ink(color)
-	base := theme.Ink(tint(color, 39))
-	head := slices.Index(path, '◆')
-	var cells []string
-	if head < 0 {
-		cells = append(cells, base.Render(string(path[:len(path)-1])))
-	} else {
-		tail := max(0, head-3)
-		trail := strings.Repeat("━", head-tail)
-		pulse := trail + "●"
+	base := theme.Ink(tint(color, 50))
+	track := func(n int) string { return base.Render(strings.Repeat(line, n)) }
+	n := width - 1
+	body := track(n)
+	if frame >= 0 && active && n > 1 {
+		head := frame % n
+		trail := min(head, 3)
+		lead, rest := track(head-trail), track(n-head-1)
+		tail := strings.Repeat(line, trail)
+		body = lead + bright.Render(tail+marker) + rest
 		if reverse {
-			pulse = "●" + trail
+			body = rest + bright.Render(marker+tail) + lead
 		}
-		cells = append(cells, base.Render(string(path[:tail])),
-			bright.Render(pulse),
-			base.Render(string(path[head+1:len(path)-1])))
 	}
-	cells = append(cells, bright.Render(string(path[len(path)-1])))
 	if reverse {
-		slices.Reverse(cells)
+		return bright.Render(arrow) + body
 	}
-	return strings.Join(cells, "")
+	return body + bright.Render(arrow)
 }
 
 func nodeLabels(nodes [3]routeNode, w, selected, field int) string {

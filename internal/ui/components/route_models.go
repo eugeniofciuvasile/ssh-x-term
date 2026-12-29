@@ -75,8 +75,8 @@ var models [machineCount][2]struct {
 }
 
 func device(node routeNode, width, rows, angle, frame int) []string {
-	if !theme.Route3D {
-		angle = 0
+	if !modelView() {
+		return drawIcon(node, width, rows, frame < 0 || frame%10 < 6)
 	}
 	phase := 0
 	if node.icon == workstation && frame >= 0 && frame%10 >= 6 {
@@ -88,11 +88,7 @@ func device(node routeNode, width, rows, angle, frame int) []string {
 	}
 	if saved.key != key {
 		saved.key = key
-		if theme.Route3D {
-			saved.rows = drawDevice(node, width, rows, angle, phase == 0)
-		} else {
-			saved.rows = drawIcon(node, width, rows, phase == 0)
-		}
+		saved.rows = drawDevice(node, width, rows, angle, phase == 0)
 	}
 	return saved.rows
 }

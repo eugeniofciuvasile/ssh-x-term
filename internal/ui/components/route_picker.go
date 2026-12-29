@@ -297,6 +297,9 @@ func (p *routePicker) listBounds(w, h int) (top, start, count int) {
 	top = 5
 	if w >= 84 && h >= 22 {
 		top = min(16, h-10)
+		if !modelView() {
+			top = min(iconSceneHeight+2, top)
+		}
 	}
 	if h < 13 {
 		top = 2

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
@@ -80,9 +79,7 @@ func TestProjectedDevices(t *testing.T) {
 	previous := theme.Route3D
 	theme.Route3D = true
 	defer func() { theme.Route3D = previous }()
-	old := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(0)
-	defer lipgloss.SetColorProfile(old)
+	useColorRoutes(t)
 	host := routeHost{name: "Gateway"}
 	nodes, links := routeNodes(config.TunnelTypeRemote, host, "listen", "target")
 	for _, n := range nodes {

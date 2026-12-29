@@ -85,6 +85,9 @@ func (tg *TunnelGraphView) View() string {
 	artHeight := 3
 	if w >= 72 && h >= 18 {
 		artHeight = min(21, max(9, h-14))
+		if !modelView() {
+			artHeight = min(iconSceneHeight, artHeight)
+		}
 	}
 	diagram := sceneAt(nodes, links, w, artHeight, tg.frame, -1, rt.Rate, tg.angle)
 	lines = append(lines, strings.Split(diagram, "\n")...)

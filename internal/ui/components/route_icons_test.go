@@ -12,10 +12,21 @@ import (
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-func TestNetworkIcons(t *testing.T) {
+// Exercise the color renderer even if the developer's shell requests ASCII.
+func useColorRoutes(t *testing.T) {
+	t.Helper()
 	profile := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(0)
-	defer lipgloss.SetColorProfile(profile)
+	t.Cleanup(func() { lipgloss.SetColorProfile(profile) })
+	if theme.Plain() {
+		name, reduced := theme.P.Name, !theme.Motion
+		theme.Configure(name, "safe", reduced)
+		t.Cleanup(func() { theme.Configure(name, "plain", reduced) })
+	}
+}
+
+func TestNetworkIcons(t *testing.T) {
+	useColorRoutes(t)
 	old, motion := theme.Route3D, theme.Motion
 	defer func() { theme.Route3D, theme.Motion = old, motion }()
 	theme.Route3D, theme.Motion = false, true
@@ -25,7 +36,7 @@ func TestNetworkIcons(t *testing.T) {
 		view := func() string { return strings.Join(device(n, 24, 12, 32, 0), "\n") }
 		icon := view()
 		checkFrame(t, icon, 24, 12)
-		if icons[icon] || !strings.Contains(icon, "▀") {
+		if icons[icon] || strings.Contains(icon, "▀") || !strings.Contains(icon, "╭") {
 			t.Fatal("missing distinct icon", kind)
 		}
 		icons[icon] = true
@@ -50,7 +61,7 @@ func TestNetworkIcons(t *testing.T) {
 	for _, reverse := range []bool{false, true} {
 		lane := func(frame int, rate int64) string {
 			sample := tunnel.RateSample{Forward: rate}
-			return ansi.Strip(bridge(14, 0, "SSH", frame, reverse, sample))
+			return ansi.Strip(bridge(14, -1, "SSH", frame, reverse, sample))
 		}
 		if lane(0, 0) != lane(5, 0) || lane(-1, 42) != lane(0, 0) {
 			t.Fatal("false traffic")
@@ -59,6 +70,39 @@ func TestNetworkIcons(t *testing.T) {
 		if lipgloss.Width(first) != 14 || !strings.Contains(first, "●") ||
 			(strings.Index(first, "●") > strings.Index(next, "●")) != reverse {
 			t.Fatal("pulse moved in wrong direction", first, next)
+		}
+	}
+}
+
+func TestCompactRouteIcons(t *testing.T) {
+	profile := lipgloss.ColorProfile()
+	defer lipgloss.SetColorProfile(profile)
+	plain := theme.Plain()
+	for kind, lines := range lineIcons {
+		for _, line := range lines {
+			if lipgloss.Width(line) != 13 {
+				t.Fatalf("icon %d has a misaligned row %q", kind, line)
+			}
+		}
+		node := routeNode{icon: machine(kind), color: theme.P.Accent}
+		lipgloss.SetColorProfile(0)
+		for _, height := range []int{5, 6, 7, 10, 18} {
+			rows := drawIcon(node, iconWidth, height, true)
+			checkFrame(t, strings.Join(rows, "\n"), iconWidth, height)
+			for i, line := range lines {
+				got := ansi.Strip(rows[height/2-2+i])
+				if plain {
+					line = asciiIcon.Replace(line)
+				}
+				if got != " "+line+" " {
+					t.Fatalf("icon %d lost alignment at %d rows", kind, height)
+				}
+			}
+		}
+		lipgloss.SetColorProfile(3)
+		ascii := strings.Join(drawIcon(node, iconWidth, 5, true), "\n")
+		if strings.IndexFunc(ascii, func(r rune) bool { return r > 127 }) >= 0 {
+			t.Fatalf("non-ASCII fallback %q", ascii)
 		}
 	}
 }

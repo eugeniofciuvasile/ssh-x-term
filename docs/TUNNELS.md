@@ -213,9 +213,10 @@ its route. Clicking a gateway selects its first visible child.
 | **5** Activity | Recent starts, retries, failures and stops in local time | **F8** opens notifications for more detail |
 
 The route map shows ownership. The arrows in the topology show traffic
-direction. The default **Icons** style uses a terminal for the workstation, a
-server stack for the gateway, a globe for the service and a branching link for
-SOCKS5. The icons use terminal cells and require no special font.
+direction. The default **Icons** style uses five rows of box-drawing characters
+for each device. A terminal represents the workstation, stacked servers mark
+the gateway, an app window marks the service and a branching link represents
+SOCKS5. The icons use the same lines as the panels and require no special font.
 
 To change the style, press **,** on Hosts, choose **Route style**, use the
 arrow keys to switch between **Icons** and **3D**, then press **Enter** to save.

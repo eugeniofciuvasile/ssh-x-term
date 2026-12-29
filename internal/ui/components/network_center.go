@@ -148,6 +148,9 @@ func (d *TunnelOverview) layout(w, h int) overviewLayout {
 	}
 	if w >= 74 && h >= 21 {
 		l.art = min(21, max(9, h-l.graphs-10))
+		if !modelView() {
+			l.art = min(iconSceneHeight, l.art)
+		}
 	}
 	if d.page == ProxiesPage || d.page == ActivityPage || d.page == GatewaysPage {
 		if h >= 16 {

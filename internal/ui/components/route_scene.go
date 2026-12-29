@@ -62,42 +62,6 @@ func routeNodes(
 	return nodes, [2]string{"SSH", "TCP"}
 }
 
-// Monochrome terminals get a fixed, seven-bit silhouette.
-var asciiSprites = [machineCount][6]string{
-	{
-		" +-----------+ ",
-		" |           | ",
-		" |  >_       | ",
-		" +-----------+ ",
-		"       |       ",
-		"    -------    ",
-	},
-	{
-		"+------------+",
-		"| o     ---- |",
-		"+------------+",
-		"| o     ---- |",
-		"+------------+",
-		"| o     ---- |",
-	},
-	{
-		"    .----.    ",
-		"  /  /  \\  \\  ",
-		" |---|--|---| ",
-		" |   |  |   | ",
-		"  \\  \\  /  /  ",
-		"    '----'    ",
-	},
-	{
-		"     +----(o) ",
-		"     |        ",
-		" (o)-+        ",
-		"     |        ",
-		"     +----(o) ",
-		"              ",
-	},
-}
-
 func centerCell(text string, width int) string {
 	text = theme.Clip(theme.Label(text), width)
 	left := max(0, (width-lipgloss.Width(text))/2)

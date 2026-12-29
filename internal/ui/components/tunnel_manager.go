@@ -345,6 +345,9 @@ func (tm *TunnelManager) sceneHeight() int {
 	if tm.width < 74 || tm.height < 22 {
 		return 0
 	}
+	if !modelView() {
+		return min(iconSceneHeight+2, tm.height-11)
+	}
 	return min(21, tm.height-11)
 }
 

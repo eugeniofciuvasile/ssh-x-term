@@ -62,10 +62,13 @@ func deviceDetails(w, h int, kind machine, color lipgloss.Color, lines []string,
 		frame = -1
 	}
 	body := strings.Repeat("\n", max(0, (h-len(lines))/2)) + strings.Join(lines, "\n")
-	if w < 66 || h < 9 || !colorModels() {
+	if w < 62 || h < 7 {
 		return body
 	}
 	width := min(32, w-44, h*2)
+	if !modelView() {
+		width = iconWidth + 2
+	}
 	model := device(routeNode{icon: kind, color: color}, width, h, 32, frame)
 	return lipgloss.JoinHorizontal(lipgloss.Top,
 		strings.Join(model, "\n"), theme.Frame(body, w-width, h))

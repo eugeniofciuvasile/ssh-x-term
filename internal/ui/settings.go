@@ -295,7 +295,7 @@ func (m *Model) settingsView() string {
 		},
 		{
 			"Route style", routeStyle,
-			"Show flat icons or rotatable 3D models. Plain terminals use ASCII.",
+			"Choose compact line icons or rotatable 3D models. Plain terminals use ASCII.",
 		},
 		{
 			"Gateway timing", timing,
