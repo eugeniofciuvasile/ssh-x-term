@@ -284,7 +284,8 @@ live route in the overview or topology, SXT sends at most one SSH keepalive
 request every ten seconds. An SSH rejection also confirms a round trip.
 A probe never dials a separate address. SXT ignores replies taking more than
 five seconds and expires a reading after fifteen seconds. A dash means no fresh
-reading. A pending probe blocks further probes on that listener. Switching
+reading. A reply within the same clock tick appears as **<1 ms**.
+A pending probe blocks further probes on that listener. Switching
 timing off clears readings and stops new requests. Configured SSH keepalives
 remain independent.
 

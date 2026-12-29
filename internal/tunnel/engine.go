@@ -29,18 +29,19 @@ const (
 
 // RuntimeInfo contains real-time status and traffic statistics of a tunnel.
 type RuntimeInfo struct {
-	Rate        RateSample
-	GatewayRTT  time.Duration
-	Config      config.TunnelConfig
-	Status      Status
-	ActiveConns int64
-	Paused      bool
-	BytesIn     int64
-	BytesOut    int64
-	StartedAt   time.Time
-	LastError   string
-	RetryAt     time.Time
-	Attempt     int
+	Rate          RateSample
+	GatewayRTT    time.Duration
+	HasGatewayRTT bool
+	Config        config.TunnelConfig
+	Status        Status
+	ActiveConns   int64
+	Paused        bool
+	BytesIn       int64
+	BytesOut      int64
+	StartedAt     time.Time
+	LastError     string
+	RetryAt       time.Time
+	Attempt       int
 }
 
 // Recovering reports whether a listener is waiting for or making a retry.
@@ -173,19 +174,21 @@ func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 func (at *activeTunnel) runtimeInfo() RuntimeInfo {
 	at.mu.RLock()
 	defer at.mu.RUnlock()
+	rtt, ok := at.metrics.gateway.latency(time.Now())
 	return RuntimeInfo{
-		Rate:        at.metrics.latest,
-		GatewayRTT:  at.metrics.gateway.latency(time.Now()),
-		Config:      at.config,
-		Status:      at.status,
-		ActiveConns: atomic.LoadInt64(&at.activeConns),
-		Paused:      at.proxy.isPaused(),
-		BytesIn:     atomic.LoadInt64(&at.bytesIn),
-		BytesOut:    atomic.LoadInt64(&at.bytesOut),
-		StartedAt:   at.startedAt,
-		LastError:   at.lastError,
-		RetryAt:     at.retryAt,
-		Attempt:     at.attempt,
+		Rate:          at.metrics.latest,
+		GatewayRTT:    rtt,
+		HasGatewayRTT: ok,
+		Config:        at.config,
+		Status:        at.status,
+		ActiveConns:   atomic.LoadInt64(&at.activeConns),
+		Paused:        at.proxy.isPaused(),
+		BytesIn:       atomic.LoadInt64(&at.bytesIn),
+		BytesOut:      atomic.LoadInt64(&at.bytesOut),
+		StartedAt:     at.startedAt,
+		LastError:     at.lastError,
+		RetryAt:       at.retryAt,
+		Attempt:       at.attempt,
 	}
 }
 

@@ -40,6 +40,7 @@ func TestNetworkCenter(t *testing.T) {
 	}
 	d.Sample(time.Now(), map[string]tunnel.RuntimeInfo{want: {
 		Status: tunnel.StatusActive, ActiveConns: 2, GatewayRTT: 5 * time.Millisecond,
+		HasGatewayRTT: true,
 	}})
 	if s := d.View(132, 30, 0, 0); !strings.Contains(s, "Password required") ||
 		!strings.Contains(s, "Live clients") || !strings.Contains(s, "Limit 8") {

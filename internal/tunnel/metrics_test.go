@@ -79,15 +79,16 @@ func TestGatewayTiming(t *testing.T) {
 		t.Fatal("overlapping probes")
 	}
 	g.finish(now.Add(27*time.Millisecond), nil)
-	if g.latency(now.Add(time.Second)) != 27*time.Millisecond || g.begin(now.Add(time.Second)) {
+	rtt, ok := g.latency(now.Add(time.Second))
+	if !ok || rtt != 27*time.Millisecond || g.begin(now.Add(time.Second)) {
 		t.Fatal("wrong RTT or missing throttle")
 	}
-	if !g.begin(now.Add(probeInterval)) || g.latency(now.Add(20*time.Second)) != 0 {
+	if _, ok := g.latency(now.Add(20 * time.Second)); ok || !g.begin(now.Add(probeInterval)) {
 		t.Fatal("stale timing")
 	}
 	now = now.Add(time.Minute)
 	g.finish(now, nil)
-	if g.latency(now) != 0 || !g.begin(now) {
+	if _, ok := g.latency(now); ok || !g.begin(now) {
 		t.Fatal("accepted late reply")
 	}
 	g.clear()
@@ -95,12 +96,27 @@ func TestGatewayTiming(t *testing.T) {
 		t.Fatal("clearing a sample released an outstanding request")
 	}
 	g.finish(now.Add(time.Second), nil)
-	if g.latency(now) != 0 || !g.begin(now) {
+	if _, ok := g.latency(now); ok || !g.begin(now) {
 		t.Fatal("restored a disabled sample")
 	}
 	g.finish(now.Add(time.Second), errors.New("closed"))
-	if g.latency(now) != 0 {
+	if _, ok := g.latency(now); ok {
 		t.Fatal("timed failed request")
+	}
+}
+
+func TestGatewayReplyWithinClockTick(t *testing.T) {
+	now := time.Now()
+	var g gatewayTiming
+	if !g.begin(now) {
+		t.Fatal("probe did not start")
+	}
+	g.finish(now, nil)
+	if rtt, ok := g.latency(now); !ok || rtt != 0 {
+		t.Fatal("lost reply within a single clock tick")
+	}
+	if _, ok := g.latency(now.Add(probeInterval + probeDeadline)); ok {
+		t.Fatal("expired reading still visible")
 	}
 }
 
@@ -112,7 +128,7 @@ func checkGatewayMetrics(t *testing.T, e *Engine, key string) {
 	for {
 		e.MeasureGateway(key)
 		rt := e.GetRuntimeInfo(key)
-		if rt.GatewayRTT > 0 && !rt.Rate.At.IsZero() {
+		if rt.HasGatewayRTT && !rt.Rate.At.IsZero() {
 			if len(e.RouteHistory(key, rt.StartedAt)) == 0 || len(e.GetRecentPackets(key)) > 0 {
 				t.Fatal("missing history or unexpected packet capture")
 			}
@@ -141,7 +157,7 @@ func TestMetricsAcrossRecovery(t *testing.T) {
 	}
 	e.ConfigureMetrics(0, false)
 	e.MeasureGateway(key)
-	if e.GetRuntimeInfo(key).GatewayRTT != 0 || e.RouteHistory(key, rt.StartedAt) != nil {
+	if e.GetRuntimeInfo(key).HasGatewayRTT || e.RouteHistory(key, rt.StartedAt) != nil {
 		t.Fatal("disabled measurement retained data")
 	}
 	if _, err := client.Write([]byte("still here")); err != nil {
@@ -162,7 +178,7 @@ func TestMetricsAcrossRecovery(t *testing.T) {
 	}
 	e.RetryNow(key)
 	next := waitStatus(t, e, key, StatusActive)
-	if next.StartedAt == rt.StartedAt || next.GatewayRTT != 0 || next.BytesIn != 0 {
+	if next.StartedAt == rt.StartedAt || next.HasGatewayRTT || next.BytesIn != 0 {
 		t.Fatal("carried metrics across recovery")
 	}
 	client.SetReadDeadline(time.Now().Add(time.Second))

@@ -43,11 +43,12 @@ func (g *gatewayTiming) finish(now time.Time, err error) {
 	}
 }
 
-func (g gatewayTiming) latency(now time.Time) time.Duration {
+// A fast acknowledgment can share a clock tick with its request.
+func (g gatewayTiming) latency(now time.Time) (time.Duration, bool) {
 	if g.received.IsZero() || now.Sub(g.received) >= probeInterval+probeDeadline {
-		return 0
+		return 0, false
 	}
-	return g.rtt
+	return g.rtt, true
 }
 
 // MeasureGateway requests an asynchronous timing sample on the selected

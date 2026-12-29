@@ -203,7 +203,7 @@ func peakColumns(history []tunnel.RateSample, width int) [2][]int64 {
 }
 
 func gatewayLabel(rt tunnel.RuntimeInfo) string {
-	if rt.GatewayRTT <= 0 {
+	if !rt.HasGatewayRTT {
 		return "SSH RTT —"
 	}
 	if rt.GatewayRTT < time.Millisecond {

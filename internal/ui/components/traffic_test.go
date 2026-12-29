@@ -13,6 +13,17 @@ import (
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
+func TestGatewayLabelWithinClockTick(t *testing.T) {
+	var rt tunnel.RuntimeInfo
+	if gatewayLabel(rt) != "SSH RTT —" {
+		t.Fatal("missing reading shown as measured")
+	}
+	rt.HasGatewayRTT = true
+	if gatewayLabel(rt) != "SSH RTT <1 ms" {
+		t.Fatal("sub-tick reply shown as missing")
+	}
+}
+
 func TestRouteChartScope(t *testing.T) {
 	host := routeFixture()[0]
 	host.Tunnels = []config.TunnelConfig{
@@ -23,7 +34,8 @@ func TestRouteChartScope(t *testing.T) {
 	metrics := func(rate int64, delay time.Duration) tunnel.RuntimeInfo {
 		return tunnel.RuntimeInfo{
 			StartedAt: now, Status: tunnel.StatusActive, GatewayRTT: delay,
-			Rate: tunnel.RateSample{At: now, Forward: rate, Reply: 2 * rate},
+			HasGatewayRTT: true,
+			Rate:          tunnel.RateSample{At: now, Forward: rate, Reply: 2 * rate},
 		}
 	}
 	d := NewTunnelOverview([]config.SSHConnection{host}, host.ID)
