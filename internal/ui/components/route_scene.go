@@ -16,6 +16,8 @@ const (
 	workstation machine = iota
 	serverRack
 	service
+	proxyHub
+	machineCount
 )
 
 type routeNode struct {
@@ -51,6 +53,7 @@ func routeNodes(
 		{"SERVICE", "Service", target, theme.P.Gold, service},
 	}
 	if kind == config.TunnelTypeDynamic {
+		nodes[0].icon = proxyHub
 		nodes[0].name = "SOCKS5 listener"
 		nodes[2].name, nodes[2].endpoint = "Destination", "Chosen by client"
 	} else if loopback {
@@ -60,30 +63,38 @@ func routeNodes(
 }
 
 // Monochrome terminals get a fixed, seven-bit silhouette.
-var asciiSprites = [3][6]string{
+var asciiSprites = [machineCount][6]string{
 	{
-		"  ___________  ",
-		" |           |]",
-		" |  >_       |]",
-		" |___________|]",
-		"     __|__     ",
-		"  /________/   ",
+		" +-----------+ ",
+		" |           | ",
+		" |  >_       | ",
+		" +-----------+ ",
+		"       |       ",
+		"    -------    ",
 	},
 	{
-		"    _________  ",
-		"   /________/| ",
-		"  | o o -- | | ",
-		"  | o o -- | | ",
-		"  | o o -- | / ",
-		"  |________|/  ",
+		"+------------+",
+		"| o     ---- |",
+		"+------------+",
+		"| o     ---- |",
+		"+------------+",
+		"| o     ---- |",
 	},
 	{
-		"   .-------.   ",
-		"  (_________)  ",
-		"  |         |  ",
-		"  |---------|  ",
-		"  |---------|  ",
-		"  (_________)  ",
+		"    .----.    ",
+		"  /  /  \\  \\  ",
+		" |---|--|---| ",
+		" |   |  |   | ",
+		"  \\  \\  /  /  ",
+		"    '----'    ",
+	},
+	{
+		"     +----(o) ",
+		"     |        ",
+		" (o)-+        ",
+		"     |        ",
+		"     +----(o) ",
+		"              ",
 	},
 }
 

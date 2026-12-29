@@ -394,7 +394,8 @@ Keep that key free of other shell actions if you need to forward it.
 
 Press **T** for [Network Center](TUNNELS.md#network-center) or **t** for one SSH profile.
 Use **1–5** for the overview, fixed tunnels, proxies, gateways and activity.
-Press **g** and rotate the models with **[** and **]**.
+Press **g** to open the icon view. **Settings → Route style** also offers
+3D models that you can rotate with **[** and **]**.
 Use **r** to plan a route, **Ctrl+R** to reopen the picker within an editor and **Ctrl+S**
 to save. See [routes, direction and live graphs](TUNNELS.md).
 

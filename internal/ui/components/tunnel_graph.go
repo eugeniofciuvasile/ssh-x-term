@@ -76,6 +76,12 @@ func (tg *TunnelGraphView) SetServiceNames(hosts []config.SSHConnection) {
 	tg.services = indexServiceNames(hosts)
 }
 
+// CanRotate reports whether the detailed view is showing interactive 3D models.
+func (tg *TunnelGraphView) CanRotate() bool {
+	return theme.Route3D && tg.mode == ViewModeTopology && colorModels() &&
+		tg.width >= 72 && tg.height >= 18
+}
+
 // Init starts the live statistics polling ticker.
 func (tg *TunnelGraphView) Init() tea.Cmd {
 	period := time.Second
@@ -143,7 +149,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tg.finished = true
 			return tg, nil
 
-		case tg.mode == ViewModeTopology && (msg.String() == "[" || msg.String() == "]"):
+		case tg.CanRotate() && (msg.String() == "[" || msg.String() == "]"):
 			step := 6
 			if msg.String() == "[" {
 				step = -step

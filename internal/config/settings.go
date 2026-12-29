@@ -11,6 +11,7 @@ import (
 // Settings holds non-secret preferences only. The snapshot protects changes
 // made by another running SXT instance.
 type Settings struct {
+	Route3D             bool              `json:"route_3d,omitempty"`
 	RouteHistoryMinutes int               `json:"route_history_minutes"`
 	GatewayTiming       bool              `json:"gateway_timing"`
 	VaultIdleMinutes    int               `json:"vault_idle_minutes"`

@@ -249,7 +249,7 @@ display. It leaves sampling and traffic running.
 | --- | --- |
 | `Space` / `Enter` | Activate / Deactivate tunnel |
 | `V` | Reveal or hide the fixed service in the topology |
-| `[` / `]` | Rotate the 3D models in the full-size color topology |
+| `[` / `]` | Rotate models in the full-size color topology with **Route style → 3D** |
 | `x` | Toggle **Live Traffic Inspector** / Topology View |
 | `y` / `Ctrl+Y` | **Copy all captured packets to clipboard** |
 | `m` | Toggle Hex + ASCII Dump / ASCII Text Stream mode |

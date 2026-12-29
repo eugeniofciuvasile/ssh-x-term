@@ -37,7 +37,7 @@ func (m *Model) openSettings() {
 func (m *Model) capturing() bool { return m.preferences != nil && m.preferences.capture }
 
 const vaultOption = 8
-const optionCount = vaultOption + 5
+const optionCount = vaultOption + 6
 
 func appearance(settings config.Settings) config.Settings {
 	if v := os.Getenv("SXT_THEME"); v != "" {
@@ -56,6 +56,7 @@ func appearance(settings config.Settings) config.Settings {
 
 func (m *Model) preview(s config.Settings) {
 	theme.Configure(s.Theme, s.Glyphs, s.ReducedMotion)
+	theme.Route3D = s.Route3D
 	components.ApplyTheme()
 	m.spinner.Style = theme.Ink(theme.P.Accent)
 }
@@ -192,6 +193,8 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 			choices := []int{0, 1, 5, 15, 30}
 			s.RouteHistoryMinutes = cycleDuration(s.RouteHistoryMinutes, delta, choices)
 		case 12:
+			s.Route3D = !s.Route3D
+		case 13:
 			s.GatewayTiming = !s.GatewayTiming
 		}
 		m.preview(*s)
@@ -230,6 +233,10 @@ func (m *Model) settingsView() string {
 	mouse := "Off"
 	if s.Mouse {
 		mouse = "On"
+	}
+	routeStyle := "Icons"
+	if s.Route3D {
+		routeStyle = "3D"
 	}
 	timing := "Off"
 	if s.GatewayTiming {
@@ -285,6 +292,10 @@ func (m *Model) settingsView() string {
 		{
 			"Route history", durationSetting(s.RouteHistoryMinutes, "min"),
 			"Keep rates in memory per listener. Off clears route history on save.",
+		},
+		{
+			"Route style", routeStyle,
+			"Show flat icons or rotatable 3D models. Plain terminals use ASCII.",
 		},
 		{
 			"Gateway timing", timing,

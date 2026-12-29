@@ -1,13 +1,16 @@
 package components
 
 import (
+	"slices"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-// routeCity keeps link lanes at fixed positions as the three models rotate.
+// routeCity keeps the protocol and direction lanes aligned with each device.
 // Bright markers are driven by the latest counter sample, never the frame clock alone.
 func routeCity(
 	nodes [3]routeNode, links [2]string, w, h, frame, selected int,
@@ -18,6 +21,9 @@ func routeCity(
 	}
 	height := h - 3
 	width := min(2*height+2, w/3-8)
+	if !theme.Route3D {
+		width = min(22, width-width%2)
+	}
 	var models [3][]string
 	for i, n := range nodes {
 		if colorModels() {
@@ -61,6 +67,11 @@ func routeCity(
 func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.RateSample) string {
 	switch y {
 	case -2:
+		if !theme.Route3D && colorModels() {
+			left := (w - len(protocol) - 2) / 2
+			return strings.Repeat(" ", left) + theme.Bar(" "+protocol+" ", len(protocol)+2) +
+				strings.Repeat(" ", w-left-len(protocol)-2)
+		}
 		return theme.Muted(centerCell(protocol, w))
 	case 0, 1:
 		path := make([]rune, w)
@@ -70,8 +81,14 @@ func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.Rate
 			reverse, active, color = !reverse, rate.Reply > 0, theme.P.Link
 		}
 		signal(path, frame, reverse, active)
+		if !theme.Route3D && colorModels() {
+			return iconLane(path, reverse, color)
+		}
 		return theme.Ink(color).Render(string(path))
 	default:
+		if !theme.Route3D {
+			return strings.Repeat(" ", w)
+		}
 		// A dim receding grid provides depth, independent of traffic.
 		dots := []rune(strings.Repeat(" ", w))
 		for i := range dots {
@@ -84,6 +101,36 @@ func bridge(w, y int, protocol string, frame int, reverse bool, rate tunnel.Rate
 		}
 		return theme.Ink(theme.P.Line).Render(string(dots))
 	}
+}
+
+// iconLane fades the trail behind a measured pulse. Both ends are static
+// during idle intervals and when reduced motion disables the marker.
+func iconLane(path []rune, reverse bool, color lipgloss.Color) string {
+	if reverse {
+		slices.Reverse(path)
+	}
+	bright := theme.Ink(color)
+	base := theme.Ink(tint(color, 39))
+	head := slices.Index(path, '◆')
+	var cells []string
+	if head < 0 {
+		cells = append(cells, base.Render(string(path[:len(path)-1])))
+	} else {
+		tail := max(0, head-3)
+		trail := strings.Repeat("━", head-tail)
+		pulse := trail + "●"
+		if reverse {
+			pulse = "●" + trail
+		}
+		cells = append(cells, base.Render(string(path[:tail])),
+			bright.Render(pulse),
+			base.Render(string(path[head+1:len(path)-1])))
+	}
+	cells = append(cells, bright.Render(string(path[len(path)-1])))
+	if reverse {
+		slices.Reverse(cells)
+	}
+	return strings.Join(cells, "")
 }
 
 func nodeLabels(nodes [3]routeNode, w, selected, field int) string {

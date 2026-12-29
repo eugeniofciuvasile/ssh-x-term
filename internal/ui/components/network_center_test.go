@@ -77,6 +77,9 @@ func TestNetworkCenter(t *testing.T) {
 }
 
 func TestProjectedDevices(t *testing.T) {
+	previous := theme.Route3D
+	theme.Route3D = true
+	defer func() { theme.Route3D = previous }()
 	old := lipgloss.ColorProfile()
 	lipgloss.SetColorProfile(0)
 	defer lipgloss.SetColorProfile(old)

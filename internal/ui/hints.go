@@ -237,10 +237,12 @@ func (m *Model) helpPairs() []string {
 		if recovery := m.recoveryHints(); recovery != nil {
 			return recovery
 		}
-		return hint(
-			"Space", "Toggle", "←→", "Switch", "V", "Service", "x", "Inspect", "Esc", "Back",
-			"[ ]", "Rotate", "f", "Freeze", "m", "Format", "y", "Copy",
-		)
+		pairs := hint("Space", "Toggle", "←→", "Switch", "V", "Service",
+			"x", "Inspect", "Esc", "Back")
+		if m.tunnelGraph != nil && m.tunnelGraph.CanRotate() {
+			pairs = append(pairs, "[ ]", "Rotate")
+		}
+		return append(pairs, "f", "Freeze", "m", "Format", "y", "Copy")
 	case StateAddTunnel, StateEditTunnel:
 		if m.tunnelForm.PickingRoute() {
 			return hint("Enter", "Choose", "/", "Search", "Backspace", "Back",

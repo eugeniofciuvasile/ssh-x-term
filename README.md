@@ -147,7 +147,8 @@ and [recovery](docs/CONTROLS.md#transfer-recovery).
 
 Press **T** for [Network Center](docs/TUNNELS.md#network-center). Use **1–5** to switch
 between the route map, tunnels, SOCKS5 proxies, gateways and recent activity.
-Press **g** for the selected topology and **[** or **]** to rotate the models.
+Press **g** to see traffic between icons. Change **Settings → Route style** to
+**3D** if you prefer rotatable models.
 Use **r** to [plan a route](docs/TUNNELS.md#choose-a-route) from saved hosts.
 
 ### Tunnel manager

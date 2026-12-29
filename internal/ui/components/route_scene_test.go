@@ -136,18 +136,18 @@ func TestOverviewRatesAndResponsiveScenes(t *testing.T) {
 	}
 }
 
-func TestCityMotion(t *testing.T) {
+func TestRouteMotion(t *testing.T) {
 	original := theme.Motion
 	defer func() { theme.Motion = original }()
 	nodes, links := routeNodes(config.TunnelTypeRemote, routeProfile(routeFixture()[0], nil),
 		"127.0.0.1:8000", "127.0.0.1:9000")
 	render := func(frame int) string { return renderRoute(nodes, links, 118, 12, frame, -1) }
 	theme.Motion = true
-	if render(0) == render(1) {
-		t.Fatal("city is static")
+	if render(0) == render(6) {
+		t.Fatal("terminal cursor is static")
 	}
 	theme.Motion = false
-	if render(0) != render(1) {
+	if render(0) != render(6) {
 		t.Fatal("motion continued after being disabled")
 	}
 }

@@ -53,7 +53,7 @@ func (d *TunnelOverview) proxyPanel(
 		actions := theme.Accent("  p") + " Pause / resume   " + theme.Accent("Ctrl+L") + " Clients"
 		lines = append(lines, "", actions)
 	}
-	body := deviceDetails(w-2, h-2, workstation, theme.P.Accent, lines, d.frame)
+	body := deviceDetails(w-2, h-2, proxyHub, theme.P.Accent, lines, d.frame)
 	return theme.Panel(w, h, "SOCKS5 proxy", gatewayLabel(rt), body, false)
 }
 

@@ -132,9 +132,14 @@ func TestTopologyAnimationAndSizing(t *testing.T) {
 			checkFrame(t, g.View(), w, 22)
 		}
 		first := g.View()
-		g.Update(graphTick{g})
-		if first == g.View() || !strings.Contains(first, "Route preview") {
-			t.Fatal("expected labeled animated preview")
+		for range 6 {
+			g.Update(graphTick{g})
+		}
+		if !strings.Contains(first, "Route preview") {
+			t.Fatal("expected labeled preview")
+		}
+		if kind != config.TunnelTypeDynamic && first == g.View() {
+			t.Fatal("missing terminal cursor animation")
 		}
 		g.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
 		still := g.View()

@@ -17,7 +17,7 @@ func drawDevice(node routeNode, width, rows, angle int, cursor bool) []string {
 	p.box(-9.5, -9.5, 1.3, 19, 19, .8, solid(ink))
 	p.box(-9.5, -9.5, 2.1, 19, 19, .8, dark)
 	switch node.icon {
-	case workstation:
+	case workstation, proxyHub:
 		p.box(-4, 1, 3, 8, 5, 1, body)
 		p.box(-1.5, 2, 3, 3, 2, 5, body)
 		p.box(-8, 1, 6, 16, 3, 11, body)
@@ -69,12 +69,15 @@ type modelKey struct {
 	color, canvas, light        lipgloss.Color
 }
 
-var models [3][2]struct {
+var models [machineCount][2]struct {
 	key  modelKey
 	rows []string
 }
 
 func device(node routeNode, width, rows, angle, frame int) []string {
+	if !theme.Route3D {
+		angle = 0
+	}
 	phase := 0
 	if node.icon == workstation && frame >= 0 && frame%10 >= 6 {
 		phase = 1
@@ -85,7 +88,11 @@ func device(node routeNode, width, rows, angle, frame int) []string {
 	}
 	if saved.key != key {
 		saved.key = key
-		saved.rows = drawDevice(node, width, rows, angle, phase == 0)
+		if theme.Route3D {
+			saved.rows = drawDevice(node, width, rows, angle, phase == 0)
+		} else {
+			saved.rows = drawIcon(node, width, rows, phase == 0)
+		}
 	}
 	return saved.rows
 }
