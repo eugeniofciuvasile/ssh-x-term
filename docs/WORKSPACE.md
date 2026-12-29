@@ -98,7 +98,7 @@ configuration examples.
 | `I` | [Inspect SSH settings](CONTROLS.md#inspect-ssh-settings) and jump hosts offline |
 | `u` | [Choose a saved login](CONTROLS.md#alternate-logins) or connect once as another user on a local host |
 | `t` | Manage tunnels for the selected host |
-| `T` | Open the system overview |
+| `T` | Open Network Center |
 | `#` | Manage tags and filter by category |
 | `O` | Cycle manual, tag number and tag name ordering |
 | `s` | Open the native SFTP file manager |
@@ -192,11 +192,11 @@ hard-link support. Directory transfers can leave previously completed files if a
 fails or is canceled. Jobs live only in the running process. Ordinary quit waits for you to
 finish or cancel all jobs.
 
-### System overview and route planner
+### Network Center and route planner
 
-Press **T** on Hosts for the live overview. See listener counts, pending starts, clients,
-errors, live terminal panes, transfers and measured forward and reply rates. The animated
-cityscape illustrates a selected route. Press **r** to choose **Listener**, **Via** and **Service**
+Press **T** for [Network Center](TUNNELS.md#network-center). See listener counts, pending starts, clients,
+errors, live terminal panes, transfers and measured forward and reply rates. The map groups routes
+by gateway. Keys **1–5** switch views. Press **r** to choose **Listener**, **Via** and **Service**
 from saved profiles. Review the bind address and service port before saving. See
 [planning and monitoring tunnels](TUNNELS.md).
 
@@ -211,10 +211,10 @@ guarantee its destination is reachable. Space also stops a pending start.
 | --- | --- |
 | `Space` / `Enter` | **Activate / Deactivate** selected tunnel |
 | `Ctrl+R` / `Space` during recovery | Retry now / cancel, also in overview and topology |
-| `r` / `T` | Plan a route / open the system overview |
+| `r` / `T` | Plan a route / open Network Center |
 | `Ctrl+P` | Draft a [SOCKS5 listener](TUNNELS.md#socks5-listeners) on loopback |
 | `Ctrl+Y` | Copy the address of the selected running loopback proxy |
-| `Ctrl+L` | [Manage live SOCKS5 clients](TUNNELS.md#live-proxy-clients) here or in System overview |
+| `Ctrl+L` | [Manage live SOCKS5 clients](TUNNELS.md#live-proxy-clients) here or in Network Center |
 | `v` / `g` | Open the topology graph and inspector |
 | `a` / `e` / `d` | Add / Edit / Delete tunnel configuration |
 | `Esc` / `q` | Return to host list |
@@ -249,6 +249,7 @@ display. It leaves sampling and traffic running.
 | --- | --- |
 | `Space` / `Enter` | Activate / Deactivate tunnel |
 | `V` | Reveal or hide the fixed service in the topology |
+| `[` / `]` | Rotate the 3D models in the full-size color topology |
 | `x` | Toggle **Live Traffic Inspector** / Topology View |
 | `y` / `Ctrl+Y` | **Copy all captured packets to clipboard** |
 | `m` | Toggle Hex + ASCII Dump / ASCII Text Stream mode |

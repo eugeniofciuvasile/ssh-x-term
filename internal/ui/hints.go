@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/list"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -64,6 +65,9 @@ func (m *Model) helpPairs() []string {
 	if p := m.listenerPrompt; p != nil {
 		if !p.fits(m.width, m.height-2) {
 			return hint("Esc", "Cancel")
+		}
+		if !p.restart.IsZero() {
+			return hint("Esc", "Cancel", "y", "Restart")
 		}
 		return hint("Esc", "Cancel", "y", "Start once")
 	}
@@ -182,13 +186,13 @@ func (m *Model) helpPairs() []string {
 				target = "Window"
 			}
 			return hint(
-				"Enter", target, "Space", "Resume", "v", "Split", "T", "Overview", "w", "Layouts",
+				"Enter", target, "Space", "Resume", "v", "Split", "T", "Network", "w", "Layouts",
 				"Ctrl+G", "Test", "Q", "Queue", "?", "Actions", "/", "Search",
 			)
 		}
 		return hint(
 			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
-			"t", "Tunnels", "Ctrl+G", "Test", "Ctrl+P", "Proxy", "T", "Overview", "w", "Layouts",
+			"t", "Tunnels", "Ctrl+G", "Test", "Ctrl+P", "Proxy", "T", "Network", "w", "Layouts",
 			"Q", "Queue", "*", "Star", "f", "Pin",
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)
@@ -196,17 +200,22 @@ func (m *Model) helpPairs() []string {
 		if recovery := m.recoveryHints(); recovery != nil {
 			return recovery
 		}
-		if key, _ := m.selectedProxy(); key != "" {
-			return hint(
-				"Ctrl+L", "Clients", "Tab", "Charts", "Space", "Toggle", "Enter", "Manage",
-				"r", "Plan route", "g", "Topology", "Esc", "Hosts",
-			)
+		switch m.dashboard.Page() {
+		case components.GatewaysPage:
+			return hint("Ctrl+G", "Test SSH", "Ctrl+P", "Upstream",
+				"↑↓", "Route", "←→", "Views", "Esc", "Hosts")
+		case components.ProxiesPage:
+			return hint("Ctrl+L", "Clients", "p", "Pause / resume",
+				"Space", "Toggle", "a", "New proxy",
+				"e", "Edit", "Ctrl+D", "Duplicate", "R", "Restart", "Esc", "Hosts")
 		}
-		return hint(
-			"Enter", "Manage", "Tab", "Charts", "V", "Service", "g", "Topology",
-			"r", "Plan route", "Space", "Toggle",
-			"↑↓", "Select", "Esc", "Hosts",
-		)
+		pairs := hint("Space", "Toggle", "g", "Topology", "Tab", "Charts")
+		if key, _ := m.selectedProxy(); key != "" {
+			pairs = append(pairs, "Ctrl+L", "Clients")
+		}
+		return append(pairs, "V", "Service", "r", "Plan", "Enter", "Manage",
+			"e", "Edit", "R", "Restart",
+			"Ctrl+D", "Duplicate", "Esc", "Hosts")
 	case StateTunnelManager:
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
@@ -222,7 +231,7 @@ func (m *Model) helpPairs() []string {
 		if _, ok := m.tunnelManager.ProxyAddress(); ok {
 			pairs = append(pairs, "Ctrl+Y", "Copy address")
 		}
-		return append(pairs, "T", "Overview", "g", "Topology", "a", "New", "e", "Edit",
+		return append(pairs, "T", "Network", "g", "Topology", "a", "New", "e", "Edit",
 			"d", "Delete", "Esc", "Hosts")
 	case StateTunnelGraph:
 		if recovery := m.recoveryHints(); recovery != nil {
@@ -230,7 +239,7 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint(
 			"Space", "Toggle", "←→", "Switch", "V", "Service", "x", "Inspect", "Esc", "Back",
-			"f", "Freeze", "m", "Format", "y", "Copy",
+			"[ ]", "Rotate", "f", "Freeze", "m", "Format", "y", "Copy",
 		)
 	case StateAddTunnel, StateEditTunnel:
 		if m.tunnelForm.PickingRoute() {

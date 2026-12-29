@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -18,6 +20,7 @@ import (
 // Keep only the reviewed definition and identity here. Fetch credentials
 // from the current provider's snapshot only when the operator confirms.
 type listenerPrompt struct {
+	restart              time.Time
 	key, gateway, server string
 	rule                 config.TunnelConfig
 }
@@ -96,6 +99,13 @@ func (p *listenerPrompt) body(w int) string {
 				"request TCP connections through your gateway. Start once?"
 		}
 	}
+	if !p.restart.IsZero() {
+		target = "Configured service"
+		if p.rule.Type == config.TunnelTypeDynamic {
+			target = "SOCKS5"
+		}
+		warning = "Restart this listener? All connected clients will disconnect."
+	}
 	rows := []string{
 		"Tunnel    " + p.rule.Name + " · " + string(p.rule.Type),
 		"Listener  " + side,
@@ -120,7 +130,11 @@ func (p *listenerPrompt) view(w, h int) string {
 	if !p.fits(w, h) {
 		body = "Enlarge the terminal to review. Esc cancels."
 	}
-	return theme.Card(w, h, "Review network access", body)
+	title := "Review network access"
+	if !p.restart.IsZero() {
+		title = "Restart listener?"
+	}
+	return theme.Card(w, h, title, body)
 }
 
 func (m *Model) listenerKey(k tea.KeyMsg) tea.Cmd {
@@ -139,6 +153,9 @@ func (m *Model) listenerKey(k tea.KeyMsg) tea.Cmd {
 			}
 			for _, current := range c.Tunnels {
 				if current == p.rule {
+					if !p.restart.IsZero() {
+						return m.restartListener(c, current, p)
+					}
 					return m.startTunnel(c, current, tunnel.ApprovedOnce)
 				}
 			}
@@ -181,4 +198,35 @@ func (m *Model) recoveryHints() []string {
 		return []string{"Space", "Cancel recovery", "Esc", "Back"}
 	}
 	return nil
+}
+
+func (m *Model) reviewRestart(c config.SSHConnection, rule config.TunnelConfig) {
+	key := c.TunnelKey(rule.ID)
+	rt := tunnel.GetEngine().GetRuntimeInfo(key)
+	switch {
+	case rt.Status != tunnel.StatusActive || rt.Config != rule:
+		m.problem("Network", "Select a running listener with unchanged settings.")
+	case rt.Paused:
+		m.problem("Network", "Resume admission before restarting this proxy.")
+	case tunnel.ListenerFor(c.Host, rule).RequiresApproval():
+		m.problem("Network", "Stop this shared listener, then start it with a fresh review.")
+	default:
+		m.alerts.popup = nil
+		m.listenerPrompt = &listenerPrompt{
+			restart: rt.StartedAt, key: key, rule: rule, server: c.Host, gateway: c.Name,
+		}
+	}
+}
+
+func (m *Model) restartListener(
+	c config.SSHConnection, rule config.TunnelConfig, p *listenerPrompt,
+) tea.Cmd {
+	start := m.startTunnel(c, rule, tunnel.LoopbackOnly)
+	return func() tea.Msg {
+		if !tunnel.GetEngine().StopForRestart(p.key, p.restart) {
+			err := errors.New("listener changed, review again")
+			return components.TunnelChange{ID: p.key, Err: err}
+		}
+		return start()
+	}
 }

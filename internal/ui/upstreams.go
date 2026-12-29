@@ -27,7 +27,7 @@ type upstreamResult struct {
 }
 
 func (m *Model) openUpstreams() {
-	c := m.connectionList.HighlightedConnection()
+	c := m.networkHost()
 	if c == nil {
 		return
 	}
@@ -165,7 +165,7 @@ func (m *Model) upstreamKey(k tea.KeyMsg) tea.Cmd {
 		if !u.dialog(m.width, m.height-2).Fits() {
 			return nil
 		}
-		c := m.connectionList.HighlightedConnection()
+		c := m.networkHost()
 		if c == nil || c.ID != u.hostID {
 			u.message = "Host selection changed. Reopen Upstream."
 			return nil
@@ -223,7 +223,7 @@ func (m *Model) finishUpstream(result upstreamResult) {
 	if result.id == "" {
 		u.message = "Proxy removed."
 	}
-	if c := m.connectionList.HighlightedConnection(); c != nil {
+	if c := m.networkHost(); c != nil {
 		u.describe(*c)
 	}
 	if result.err != nil {

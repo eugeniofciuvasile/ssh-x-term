@@ -319,6 +319,13 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.dashboard.Move(delta)
 			return nil
 		}
+		if click && y == 0 {
+			m.dashboard.PointPage(m.width, x)
+			return nil
+		}
+		if click && m.dashboard.PointMap(m.width, m.listHeight(), x, y) {
+			return nil
+		}
 		if click && m.dashboard.Point(m.width, m.listHeight(), y) {
 			id, index := m.dashboard.Selected()
 			if m.pointer.double(fmt.Sprintf("overview:%s:%d", id, index)) {

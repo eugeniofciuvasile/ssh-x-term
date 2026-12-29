@@ -32,9 +32,10 @@ func TestRouteChartScope(t *testing.T) {
 		host.TunnelKey("b"): metrics(1024, 500*time.Microsecond),
 	})
 	d.ToggleCharts()
+	charts := func() string { return d.charts(136, d.layout(136, 34)) }
 	view := func() string { return d.View(136, 34, 0, 0) }
 	if s := view(); d.ChartScope() != "Selected route" || !strings.Contains(s, "SSH RTT 29 ms") ||
-		!strings.Contains(s, "4.0 KB/s") || !strings.Contains(s, "8.0 KB/s") {
+		!strings.Contains(charts(), "4.0 KB/s") || !strings.Contains(charts(), "8.0 KB/s") {
 		t.Fatal("selected route measurements missing", s)
 	}
 	d.ToggleService()
@@ -42,15 +43,16 @@ func TestRouteChartScope(t *testing.T) {
 		t.Fatal("explicit reveal missing")
 	}
 	d.Move(1)
-	if s := view(); strings.Contains(s, "second.invalid") || strings.Contains(s, "8.0 KB/s") ||
-		!strings.Contains(s, "1.0 KB/s") || !strings.Contains(s, "SSH RTT <1 ms") {
+	if s := view(); strings.Contains(s, "second.invalid") ||
+		strings.Contains(charts(), "8.0 KB/s") ||
+		!strings.Contains(charts(), "1.0 KB/s") || !strings.Contains(s, "SSH RTT <1 ms") {
 		t.Fatal("stale or unmasked route", s)
 	}
 	for _, size := range [][2]int{{32, 10}, {54, 19}, {86, 24}, {118, 68}, {136, 29}, {180, 47}} {
 		checkFrame(t, d.View(size[0], size[1], 0, 0), size[0], size[1])
 	}
 	d.ToggleCharts()
-	if d.ChartScope() != "All SXT traffic" || strings.Contains(view(), "1.0 KB/s") {
+	if d.ChartScope() != "All SXT traffic" || strings.Contains(charts(), "1.0 KB/s") {
 		t.Fatal("aggregate view contains individual rates")
 	}
 	g := NewTunnelGraphView(host, 0)

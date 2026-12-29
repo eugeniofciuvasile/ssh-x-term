@@ -47,6 +47,7 @@ type TunnelGraphView struct {
 	captureStart time.Time
 	lastPacket   time.Time
 	frame        int
+	angle        int
 	traffic      trafficSeries
 	copied       bool
 }
@@ -64,6 +65,7 @@ func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraph
 		mode:        ViewModeTopology,
 		viewport:    vp,
 		width:       90,
+		angle:       32,
 		height:      22,
 		engine:      tunnel.GetEngine(),
 	}
@@ -141,6 +143,13 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tg.finished = true
 			return tg, nil
 
+		case tg.mode == ViewModeTopology && (msg.String() == "[" || msg.String() == "]"):
+			step := 6
+			if msg.String() == "[" {
+				step = -step
+			}
+			tg.angle = max(14, min(68, tg.angle+step))
+			return tg, nil
 		case msg.String() == "V" && tg.mode == ViewModeTopology:
 			tg.reveal = !tg.reveal
 			return tg, nil

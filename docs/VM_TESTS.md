@@ -71,7 +71,9 @@ in the test image.
    runs the SXT version command inside the guest, confirms a login diagnostic,
    returns to Hosts, browses SFTP and starts a SOCKS5 route. It switches between
    aggregate and selected charts and waits for an SSH round-trip measurement.
-   With two clients connected, it reveals and masks destinations, pauses admissions,
+   It opens Gateways, Activity and Proxies and cancels a restart review.
+   With two clients connected, it checks masking and admission controls in the
+   proxy dashboard and client list, reveals and masks destinations,
    verifies a third connection is refused, disconnects one client, reads from the other,
    resumes and stops. It compares the SSH config with the original fixture.
 

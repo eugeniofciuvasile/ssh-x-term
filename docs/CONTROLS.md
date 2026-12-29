@@ -392,7 +392,9 @@ Keep that key free of other shell actions if you need to forward it.
 
 ## Tunnel overview
 
-Press **T** on Hosts for the system dashboard or **t** for one SSH profile.
+Press **T** for [Network Center](TUNNELS.md#network-center) or **t** for one SSH profile.
+Use **1–5** for the overview, fixed tunnels, proxies, gateways and activity.
+Press **g** and rotate the models with **[** and **]**.
 Use **r** to plan a route, **Ctrl+R** to reopen the picker within an editor and **Ctrl+S**
 to save. See [routes, direction and live graphs](TUNNELS.md).
 

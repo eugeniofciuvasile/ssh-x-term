@@ -64,6 +64,21 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 	return f
 }
 
+// DuplicateTunnel prepares an independent, stopped loopback draft. A new
+// listener must supply its own port and any required proxy password.
+func DuplicateTunnel(c config.SSHConnection, t config.TunnelConfig) *TunnelForm {
+	t.ID, t.ProxyRef, t.BindHost, t.BindPort = "", "", "127.0.0.1", 0
+	t.AutoStart, t.Reconnect = false, false
+	t.Name += " copy"
+	f := newTunnelForm(c, t, false)
+	if t.Type == config.TunnelTypeDynamic {
+		f.access.limit = t.MaxClients
+	}
+	f.focusIndex = 2
+	f.updateFocus()
+	return f
+}
+
 func newTunnelForm(conn config.SSHConnection, tun config.TunnelConfig, editing bool) *TunnelForm {
 	// 0: Name, 1: BindHost, 2: BindPort, 3: TargetHost, 4: TargetPort, 5: Notes
 	inputs := make([]textinput.Model, 6)
@@ -377,6 +392,10 @@ func (tf *TunnelForm) validate() error {
 	}
 	if tf.autoStart && bind.RequiresApproval() {
 		return fmt.Errorf("disable auto-start with Ctrl+A or use a loopback listener")
+	}
+	if tf.tunnelType == config.TunnelTypeDynamic && tf.access.user != "" &&
+		tf.access.password == "" && tf.tunnel.ProxyRef == "" {
+		return fmt.Errorf("set a new proxy password with Ctrl+K")
 	}
 	if tf.tunnelType != config.TunnelTypeDynamic {
 		if tf.customTarget && strings.TrimSpace(tf.inputs[3].Value()) == "" {

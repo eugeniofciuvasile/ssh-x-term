@@ -143,10 +143,12 @@ Press **s** for Files, **Tab** to switch panes, **u** to upload or **g** to down
 Open **Q** to pause, resume, cancel or inspect jobs. See [file transfers](docs/WORKSPACE.md#background-transfers)
 and [recovery](docs/CONTROLS.md#transfer-recovery).
 
-### System overview and route planner
+### Network Center and route planner
 
-Press **T** for the dashboard. Use **r** to [plan a route](docs/TUNNELS.md#choose-a-route)
-from saved hosts.
+Press **T** for [Network Center](docs/TUNNELS.md#network-center). Use **1–5** to switch
+between the route map, tunnels, SOCKS5 proxies, gateways and recent activity.
+Press **g** for the selected topology and **[** or **]** to rotate the models.
+Use **r** to [plan a route](docs/TUNNELS.md#choose-a-route) from saved hosts.
 
 ### Tunnel manager
 
@@ -169,7 +171,7 @@ Reconnect interrupted clients when the listener returns.
 
 ### Topology graph and traffic inspection
 
-Press **T** for System overview. **Tab** switches between all traffic and the selected
+Press **T** for Network Center. **Tab** switches between all traffic and the selected
 route. View [gateway round-trip times and recent rates](docs/TUNNELS.md#route-measurements)
 without recording payloads. Press **V** to reveal a fixed service.
 

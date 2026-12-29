@@ -267,8 +267,17 @@ def terminal_checks(work, proxy_port):
         wait(" ms")
         press("Tab", "All SXT traffic")
         print("PASS  TUI route charts and gateway RTT", flush=True)
-        press("C-l", "Live clients")
+        press("4", "SSH endpoint")
+        press("5", "Listener activity")
+        press("3", "SOCKS5 proxy")
+        press("R", "Restart listener?")
+        press("Escape", "Accepting")
         with request() as first, request() as second:
+            if "echo.vm.test" in wait("#2"):
+                raise RuntimeError("proxy dashboard leaked a destination")
+            press("p", "Paused")
+            press("p", "Accepting")
+            press("C-l", "Clients · 2")
             if "echo.vm.test" in wait("Clients · 2"):
                 raise RuntimeError("destination shown without consent")
             press("v", "echo.vm.test:22")

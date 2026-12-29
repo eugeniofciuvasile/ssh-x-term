@@ -67,6 +67,8 @@ type TrafficPacket struct {
 
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
+	key         string
+	log         *activityLog
 	metrics     routeMetrics
 	proxy       *Proxy
 	ctx         context.Context
@@ -93,6 +95,7 @@ type activeTunnel struct {
 
 // Engine manages the lifecycle of all SSH tunnels.
 type Engine struct {
+	activity  activityLog
 	retention time.Duration
 	timing    bool
 	tunnels   map[string]*activeTunnel
@@ -127,7 +130,10 @@ func (e *Engine) StopTunnel(tunnelID string) error {
 func (at *activeTunnel) stop() {
 	at.mu.Lock()
 	at.cancel()
-	at.status = StatusStopped
+	if at.status != StatusStopped {
+		at.status = StatusStopped
+		at.record()
+	}
 	at.mu.Unlock()
 	at.stopStreams()
 }

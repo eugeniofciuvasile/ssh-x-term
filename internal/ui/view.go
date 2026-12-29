@@ -14,7 +14,7 @@ var screenNames = map[AppState]string{
 	StateSSHTerminal:    "Shell",
 	StateSCPFileManager: "Files  /  SFTP",
 
-	StateTunnelOverview:     "System overview",
+	StateTunnelOverview:     "Network Center",
 	StateTunnelManager:      "Tunnels",
 	StateAddTunnel:          "Tunnels  /  New",
 	StateEditTunnel:         "Tunnels  /  Edit",

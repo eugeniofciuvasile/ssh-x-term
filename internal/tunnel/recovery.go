@@ -54,6 +54,7 @@ func (at *activeTunnel) end(reason string) {
 	defer at.mu.Unlock()
 	if at.status != StatusStopped {
 		at.status, at.lastError = StatusError, reason
+		at.record()
 		at.retryAt = time.Time{}
 	}
 	at.cancel()
@@ -97,6 +98,8 @@ func (e *Engine) schedule(old *activeTunnel, plan *recovery, attempt int) *activ
 	if next.proxy != nil {
 		next.proxy.paused = old.proxy.isPaused()
 	}
+	next.log = &e.activity
+	next.record()
 	e.tunnels[plan.key] = next
 	return next
 }
@@ -118,6 +121,7 @@ func (at *activeTunnel) waitForRetry() bool {
 		return false
 	}
 	at.status, at.retryAt = StatusStarting, time.Time{}
+	at.record()
 	return true
 }
 

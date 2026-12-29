@@ -125,6 +125,7 @@ func (at *activeTunnel) open(
 	}
 	at.listener, at.sshClient = listener, client
 	at.status, at.startedAt = StatusActive, time.Now()
+	at.record()
 	at.mu.Unlock()
 	return nil
 }
@@ -136,6 +137,7 @@ func (at *activeTunnel) fail(message string) {
 		at.status = StatusStopped
 	} else {
 		at.status, at.lastError = StatusError, message
+		at.record()
 	}
 	at.cancel()
 }

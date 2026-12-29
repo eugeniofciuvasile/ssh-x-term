@@ -65,7 +65,10 @@ func main() {
 	reserve, err := net.Listen("tcp4", "127.0.0.1:0")
 	check(err)
 	port := reserve.Addr().(*net.TCPAddr).Port
-	seedProfiles(root, listener.Addr().(*net.TCPAddr).Port, port)
+	proxy, err := net.Listen("tcp4", "127.0.0.1:0")
+	check(err)
+	seedProfiles(root, listener.Addr().(*net.TCPAddr).Port, port, proxy.Addr().(*net.TCPAddr).Port)
+	check(proxy.Close())
 	files := remoteFiles()
 	check(reserve.Close())
 	fmt.Println(port)

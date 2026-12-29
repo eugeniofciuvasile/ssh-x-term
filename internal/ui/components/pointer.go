@@ -87,7 +87,8 @@ func (tm *TunnelManager) PointTunnel(y, delta int) string {
 		tm.Select(tm.selectedIndex + delta)
 		return ""
 	}
-	size := max(1, tm.height-6)
+	y -= tm.sceneHeight()
+	size := max(1, tm.height-6-tm.sceneHeight())
 	start := min(max(0, tm.selectedIndex-size/2), max(0, len(tm.Tunnels)-size))
 	i := start + y - 2
 	if y < 2 || y >= size+2 || i >= len(tm.Tunnels) {

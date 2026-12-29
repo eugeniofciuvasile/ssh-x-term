@@ -42,6 +42,7 @@ func (e *Engine) ConfigureMetrics(retention time.Duration, timing bool) {
 }
 
 func (m *routeMetrics) expire(now time.Time, retention time.Duration) {
+	m.gateway.expire(now, retention)
 	if retention == 0 {
 		m.history = nil
 		return

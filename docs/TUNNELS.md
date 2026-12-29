@@ -1,6 +1,6 @@
 # Planning and monitoring tunnels
 
-Press **T** on Hosts for the system overview. Lowercase **t** opens the selected
+Press **T** on Hosts for Network Center. Lowercase **t** opens the selected
 host's tunnel manager. The two screens share a route planner and a live map.
 Choose **r** in either screen to plan a new forward.
 
@@ -163,7 +163,7 @@ With a disposable gateway and a known TCP test service, check the following.
 
 ## Live proxy clients
 
-In **T** (System overview) or **t** (Tunnels), select a running SOCKS5 route and press
+In **T** (Network Center) or **t** (Tunnels), select a running SOCKS5 route and press
 **Ctrl+L**. The client list follows one start of one listener. Closing the list leaves
 the proxy running. A restarted proxy gets a fresh list and fresh controls.
 
@@ -197,9 +197,51 @@ Destinations are hidden on entry. Revealing them shows the requested hostname or
 and port. SXT keeps no client history and does not enable payload inspection. A visible
 destination can be sensitive. Hide names before sharing the screen.
 
+## Network Center
+
+Press **T** on Hosts or in a tunnel manager. Select a numbered tab with **1–5**,
+the left and right arrows or the mouse. Move through routes using **↑ / ↓**,
+**j / k**, **Home / End**, the mouse wheel or a click. A map branch selects
+its route. Clicking a gateway selects its first visible child.
+
+| View | What it shows | Controls |
+| --- | --- | --- |
+| **1** Overview | Routes grouped under their owning SSH profiles | **Tab** changes the chart scope |
+| **2** Tunnels | Local and reverse forwards | **g** opens the selected topology |
+| **3** Proxies | SOCKS5 listeners, login policy, capacity and masked clients | **a** drafts a proxy, **p** pauses or resumes admission, **Ctrl+L** manages clients |
+| **4** Gateways | Counts per profile and measured SSH latency for the selected listener | **Ctrl+G** reviews an SSH test, **Ctrl+P** manages the selected gateway's upstream proxy |
+| **5** Activity | Recent starts, retries, failures and stops in local time | **F8** opens notifications for more detail |
+
+The route map shows ownership. The arrows in the topology show traffic
+direction. Color terminals render shaded 3D models. **[** and **]** turn the
+camera in the detailed graph. Narrow screens use compact rows. Monochrome
+or plain glyphs use ASCII models. Reduced motion leaves the measured values live.
+
+### Route actions
+
+- **Space** starts or stops the selected listener. **Enter** opens its manager.
+- **e** edits a stopped route. **Ctrl+D** opens a copy with a new identity, a
+  loopback bind and an empty port. Auto-start and reconnect are off. Protected
+  proxies need a new password. **Esc** discards the draft.
+- **R** asks to restart a running loopback listener. Confirm with **y** after
+  checking the route. Existing clients disconnect. If reopening fails, the
+  listener stays down. Resume paused proxies first. Stop and start exposed
+  listeners separately to review their network access again.
+- **r** opens the route planner. **Esc** leaves Network Center.
+
+The proxy tab lists SOCKS5 servers created by SXT. An [upstream proxy](UPSTREAM.md)
+is a separate choice for reaching a gateway. Changes apply to future connections.
+A paused SOCKS5 listener keeps existing clients connected.
+
+The activity list shows the newest entries that fit from a process-wide buffer
+of 64 state changes. It resolves identifiers against the loaded source. It stores
+time, route key, status and attempt number in memory. It excludes payloads,
+client destinations and server error text. SSH timing history follows the
+route history setting and resets with the listener.
+
 ## Read the dashboard
 
-The six counters summarize listeners, pending starts, clients, errors,
+The counters summarize listeners, pending starts, clients, errors,
 connected terminal panes and pending transfers in this SXT process. The
 route table lists saved tunnels in the loaded source. Switching sources leaves
 running listeners active. Their counters continue contributing to the totals.
@@ -212,14 +254,14 @@ The dashboard does not collect host CPU, memory, or traffic from other programs.
 
 ## Route measurements
 
-Press **Tab** in System overview to switch between **All SXT traffic** and
+Press **Tab** in Network Center to switch between **All SXT traffic** and
 **Selected route**. The top counters always cover the whole process. The map
 follows the selection, including in the all-traffic view.
 
 - **Forward** measures bytes from clients toward the service. **Reply** measures
   bytes back to clients. On a reverse tunnel the forward lane points left.
 - Each moving diamond means the latest interval had traffic in that direction.
-  Its speed is decorative. The skyline and cursor can animate while idle.
+  Its speed is decorative. The grid and cursor can animate while idle.
   Choose **Settings → Motion → Reduced** for a static diagram. Rates still update.
 - The number beside a chart is its latest rate. SXT divides byte changes by
   elapsed time. Each chart scales independently. When samples share a column,
@@ -244,7 +286,7 @@ The default is five minutes. Each active listener samples rates about once per
 second, including while you use other screens. Shortening the window takes
 effect on save. **Off** clears retained route samples and keeps current rates.
 Stopping a listener, reconnecting or exiting SXT clears its history. The
-all-traffic chart keeps up to 60 samples while System overview is open.
+all-traffic chart keeps up to 60 samples while Network Center is open.
 
 History stays in memory and contains only times and rates. **V** reveals or
 hides the selected fixed service. Changing routes hides it again. Gateway
@@ -270,7 +312,7 @@ of **Auto-start**. A failed initial start always needs manual attention.
 | **Esc** | Leave the view and let recovery continue |
 | **F8** | Review interruption, recovery and failure notices |
 
-Select the route in Tunnels, System overview or the topology to see the countdown.
+Select the route in Tunnels, Network Center or the topology to see the countdown.
 In the tunnel **form**, **Ctrl+R** still opens the route planner.
 
 **Reconnect interrupted clients** after the listener returns. SXT closes existing

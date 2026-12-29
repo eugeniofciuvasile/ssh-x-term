@@ -59,35 +59,7 @@ func routeNodes(
 	return nodes, [2]string{"SSH", "TCP"}
 }
 
-// The front, top and right faces use progressively denser terminal cells.
-// Keep a seven-bit version for terminals with ambiguous block widths.
-var sprites = [3][6]string{
-	{
-		"   ▄▄▄▄▄▄▄▄▄▄▄▄ ",
-		"  ▐▛▀▀▀▀▀▀▀▀▀▜▌▓",
-		"  ▐▌  >_     ▐▌▓",
-		"  ▐███████████▌▓",
-		"  ▄▄▄▄▄███▄▄▄▄  ",
-		" ▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ",
-	},
-	{
-		"     ▄█████████▄",
-		"   ▄██████████▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▀",
-		"  ▀▀▀▀▀▀▀▀▀▀▀▀  ",
-	},
-	{
-		"    ▄███████▄   ",
-		"  ▐██▄▄▄▄▄▄▄██▌ ",
-		"  ▐█▀▀▀▀▀▀▀▀▓█▌ ",
-		"  ▐█▄▄▄▄▄▄▄▄▓█▌ ",
-		"  ▐█▄▄▄▄▄▄▄▄▓█▌ ",
-		"    ▀▀▀▀▀▀▀▀▀   ",
-	},
-}
-
+// Monochrome terminals get a fixed, seven-bit silhouette.
 var asciiSprites = [3][6]string{
 	{
 		"  ___________  ",
@@ -129,7 +101,13 @@ func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int)
 func renderScene(
 	nodes [3]routeNode, links [2]string, w, h, frame, selected int, rate tunnel.RateSample,
 ) string {
-	if w < 84 || h < 9 {
+	return sceneAt(nodes, links, w, h, frame, selected, rate, 32)
+}
+
+func sceneAt(nodes [3]routeNode, links [2]string, w, h, frame, selected int,
+	rate tunnel.RateSample, angle int,
+) string {
+	if w < 72 || h < 9 {
 		var rows []string
 		for i, n := range nodes {
 			role := strings.TrimPrefix(strings.TrimPrefix(n.role, "LOCAL "), "REMOTE ")
@@ -146,5 +124,5 @@ func renderScene(
 		}
 		return theme.Frame(strings.Join(rows, "\n"), w, h)
 	}
-	return routeCity(nodes, links, w, h, frame, selected, rate)
+	return routeCity(nodes, links, w, h, frame, selected, rate, angle)
 }

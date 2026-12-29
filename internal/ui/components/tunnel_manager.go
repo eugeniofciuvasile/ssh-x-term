@@ -51,6 +51,7 @@ type TunnelManager struct {
 	Connection    config.SSHConnection
 	Tunnels       []config.TunnelConfig
 	selectedIndex int
+	frame         int
 	width         int
 	height        int
 	engine        *tunnel.Engine
@@ -78,7 +79,11 @@ func (tm *TunnelManager) Init() tea.Cmd {
 	if len(tm.Tunnels) == 0 {
 		return nil
 	}
-	return tea.Tick(time.Second, func(time.Time) tea.Msg { return managerTick{tm} })
+	period := time.Second
+	if theme.Motion && tm.sceneHeight() > 0 {
+		period = 160 * time.Millisecond
+	}
+	return tea.Tick(period, func(time.Time) tea.Msg { return managerTick{tm} })
 }
 
 // Confirming reports whether the manager is awaiting tunnel removal confirmation.
@@ -116,6 +121,9 @@ func (tm *TunnelManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case managerTick:
 		if msg.owner == tm {
+			if theme.Motion {
+				tm.frame++
+			}
 			return tm, tm.Init()
 		}
 		return tm, nil
@@ -262,7 +270,7 @@ func (tm *TunnelManager) View() string {
 			)+"   Esc  Keep",
 		)
 	}
-	visible := max(1, h-6)
+	visible := max(1, h-6-tm.sceneHeight())
 	start := min(max(0, tm.selectedIndex-visible/2), max(0, len(tm.Tunnels)-visible))
 	nameW := min(36, max(10, (w-28)/3))
 	routeW := max(0, w-nameW-26)
@@ -276,14 +284,18 @@ func (tm *TunnelManager) View() string {
 		"REQUEST PATH",
 		routeW,
 	) + "STATE"
-	rows := []string{
+	rows := []string{}
+	if height := tm.sceneHeight(); height > 0 {
+		rows = append(rows, tm.preview(*t, height))
+	}
+	rows = append(rows,
 		theme.Between(
 			" "+theme.Accent("Port forwarding"),
 			theme.Muted(fmt.Sprintf("%d / %d  ", tm.selectedIndex+1, len(tm.Tunnels))),
 			w,
 		),
 		theme.Bar(header, w),
-	}
+	)
 	for i := start; i < min(start+visible, len(tm.Tunnels)); i++ {
 		tun := tm.Tunnels[i]
 		runtime := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(tun.ID))
@@ -299,12 +311,8 @@ func (tm *TunnelManager) View() string {
 		rows = append(rows, line+tunnelStatus(runtime))
 	}
 	rt := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(t.ID))
-	foot := fmt.Sprintf(
-		"%d clients    ↑ %s    ↓ %s",
-		rt.ActiveConns,
-		formatBytes(rt.BytesOut),
-		formatBytes(rt.BytesIn),
-	)
+	foot := theme.CountLabel(int(rt.ActiveConns), "client", "clients") +
+		"    Forward " + formatBytes(rt.BytesIn) + "    Reply " + formatBytes(rt.BytesOut)
 	if t.Type == config.TunnelTypeDynamic {
 		foot += "    " + t.ClientLimitLabel()
 		if t.ProxyRef != "" {
@@ -327,17 +335,30 @@ func (tm *TunnelManager) View() string {
 	if rt.LastError != "" {
 		status = errorStyle.Render(" " + theme.Label(rt.LastError))
 	}
-	return theme.Frame(
-		strings.Join(rows, "\n"),
-		w,
-		h-4,
-	) + "\n" + theme.Rule(
-		w,
-	) + "\n " + theme.Accent(
-		route(*t),
-	) + "\n" + status + "\n" + theme.Muted(
-		" g   View route and live counters",
-	)
+	body := theme.Frame(strings.Join(rows, "\n"), w, h-4)
+	footer := []string{theme.Rule(w), " " + theme.Accent(route(*t)), status,
+		theme.Muted(" g   View route and live counters")}
+	return theme.Frame(body+"\n"+strings.Join(footer, "\n"), w, h)
+}
+
+func (tm *TunnelManager) sceneHeight() int {
+	if tm.width < 74 || tm.height < 22 {
+		return 0
+	}
+	return min(21, tm.height-11)
+}
+
+func (tm *TunnelManager) preview(t config.TunnelConfig, height int) string {
+	nodes, links := routeNodes(t.Type, routeProfile(tm.Connection, nil),
+		address(t.BindHost, t.BindPort), address(t.TargetHost, t.TargetPort))
+	rt := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(t.ID))
+	art := renderScene(nodes, links, tm.width-2, height-2, tm.frame, -1, rt.Rate)
+	title := "Route preview"
+	if rt.Status == tunnel.StatusActive {
+		title = "Live route"
+	}
+	return theme.Panel(tm.width, height, title+" · "+theme.Label(t.Name),
+		routeLegend(t.Type), art, false)
 }
 
 // retryLabel fits the status column even at the maximum backoff.

@@ -148,9 +148,48 @@ class Tour:
         self.tmux("set", "-g", "status-format[1]", label)
         self.tmux("refresh-client", "-S")
 
+    def proxy_scene(self):
+        """Exercise a second independent SSH transport with two loopback clients."""
+        profiles = self.base / "lab/.config/ssh-x-term/profiles.json"
+        saved = json.loads(profiles.read_text())["profiles"]
+        port = next(
+            rule["bind_port"]
+            for host in saved
+            for rule in host.get("tunnels", [])
+            if rule["id"] == "demo-proxy"
+        )
+        self.keys("3")
+        self.wait("Studio relay")
+        self.keys("Space")
+        self.wait("Accepting")
+        with traffic(port, proxy=True), traffic(port, proxy=True):
+            self.wait("#2")
+            self.pause(2.4)
+            self.keys("p")
+            self.wait("Paused")
+            self.pause(1.7)
+            self.preview(2.3)
+            self.keys("p")
+            self.wait("Accepting")
+            self.keys("1")
+            self.wait("Metrics stream")
+            self.pause(1.6)
+            self.keys("4")
+            self.wait("SSH endpoint")
+            self.pause(1.6)
+            self.keys("5")
+            self.wait("Listener activity")
+            self.pause(1.5)
+            self.keys("3")
+            self.wait("Studio relay")
+        self.keys("Space")
+        self.wait("Tunnel stopped")
+        self.keys("1", "Home")
+        self.wait("Live · LOCAL · Metrics stream")
+
     def routes(self, port):
         if not self.tunnels:
-            self.chapter("Monitor tunnels across the workspace", "T     Space     Tab")
+            self.chapter("Explore Network Center and two live proxy clients", "T    Tab    1–5    p")
         self.keys("T")
         self.wait("Saved tunnels")
         self.pause(1.0)
@@ -162,14 +201,18 @@ class Tour:
             self.wait("Selected route")
             self.pause(4)
             self.preview(3.2)
+            self.proxy_scene()
             self.keys("Down")
             self.pause(1.25)
             self.keys("Up")
             self.pause(1)
-            self.chapter("Follow a live route and inspect sample traffic", "g     x     m")
+            self.chapter("Follow a live route and inspect sample traffic", "g    [ ]    x    m")
             self.keys("g")
             self.wait("Connection path")
-            self.pause(3.2)
+            self.pause(1.6)
+            for _ in range(3):
+                self.keys("]")
+            self.pause(1.6)
             self.preview(1.8)
             self.keys("x")
             self.pause(0.5)
@@ -463,13 +506,21 @@ class Tour:
 
 
 @contextlib.contextmanager
-def traffic(port):
+def traffic(port, proxy=False):
     """Send only synthetic messages to the fixture's loopback echo channel."""
     stop = threading.Event()
     live = threading.Event()
 
     def feed():
         with socket.create_connection(("127.0.0.1", port), timeout=2) as conn:
+            if proxy:
+                conn.sendall(bytes([5, 1, 0]))
+                if conn.recv(2, socket.MSG_WAITALL) != bytes([5, 0]):
+                    raise RuntimeError("Demo SOCKS5 negotiation failed")
+                conn.sendall(bytes([5, 1, 0, 3, 12]) + b"echo.invalid" + bytes([0, 80]))
+                reply = conn.recv(10, socket.MSG_WAITALL)
+                if len(reply) != 10 or reply[:2] != bytes([5, 0]):
+                    raise RuntimeError("Demo proxy did not open its synthetic echo channel")
             n = 0
             while not stop.is_set():
                 n += 1
@@ -560,7 +611,7 @@ set -g allow-rename off
             if mobile:
                 tour.chapter("Find favorite hosts", "Tab")
             elif tunnels:
-                tour.chapter("Monitor tunnels across the workspace", "T     Space     Tab")
+                tour.chapter("Explore Network Center and two live proxy clients", "T    Tab    1–5    p")
             else:
                 tour.chapter("Browse favorites, pins and tags", "Tab     Tags")
             time.sleep(0.7)

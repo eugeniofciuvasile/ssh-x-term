@@ -41,7 +41,7 @@ type testCopy struct {
 }
 
 func (m *Model) previewTest() {
-	c := m.connectionList.HighlightedConnection()
+	c := m.networkHost()
 	if c == nil {
 		return
 	}
@@ -71,7 +71,7 @@ func previewFor(c config.SSHConnection) testPreview {
 
 func (m *Model) startTest() tea.Cmd {
 	v := m.connectionTest
-	selected := m.connectionList.HighlightedConnection()
+	selected := m.networkHost()
 	if selected == nil || selected.ID != v.id {
 		m.connectionTest = nil
 		m.problem("Test", "Host selection changed. Open the test again.")

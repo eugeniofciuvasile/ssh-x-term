@@ -85,7 +85,7 @@ func (m *Model) actions() []action {
 		[]action{
 			{"#", "Tags · assign, number or filter"},
 			{"O", "Sort · manual / tag number / tag name"},
-			{"T", "System overview · all tunnels"},
+			{"T", "Network Center · tunnels and proxies"},
 		},
 		all...)
 	if m.inVault() {
