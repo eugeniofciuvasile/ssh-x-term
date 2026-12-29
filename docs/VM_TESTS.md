@@ -59,8 +59,11 @@ in the test image.
    listener with a guest-only name. The other accepts HTTP CONNECT over TLS only for
    this guest's forwarded SSH port. A temporary certificate is trusted only in the
    test process. The CLI inspection output must match its baseline plus the proxy summary.
-7. A private tmux server drives the real CLI and workspace. It checks the remote login,
-   runs the SXT version command inside the guest, browses SFTP, starts a SOCKS5 route
+7. The CLI tests direct, profile ID and jump logins and rejects an unknown host.
+   The upstream fixtures check diagnostic stages for both proxy protocols and TLS.
+8. A private tmux server drives the real CLI and workspace. It checks the remote login,
+   runs the SXT version command inside the guest, confirms a login diagnostic,
+   returns to Hosts, browses SFTP, starts a SOCKS5 route
    and checks two clients. The test reveals and masks destinations, pauses admissions,
    verifies a third connection is refused, disconnects one client, reads from the other,
    resumes and stops. It compares the SSH config with the original fixture.

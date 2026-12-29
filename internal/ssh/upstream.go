@@ -22,6 +22,14 @@ func dialUpstream(
 		ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 	}
+	d := diagnosticFrom(ctx)
+	if _, err := netip.ParseAddr(host); err == nil {
+		d.stage("Target IP")
+	} else if p.LocalDNS {
+		d.stage("Local DNS")
+	} else {
+		d.stage("Proxy DNS requested")
+	}
 	target, err := proxyTarget(ctx, host, o.Network, p.LocalDNS)
 	if err != nil {
 		return nil, err
@@ -31,6 +39,7 @@ func dialUpstream(
 	}
 	link := *o
 	link.Network = "tcp"
+	d.stage("Proxy TCP")
 	raw, err := dialTransport(ctx, (&net.Dialer{}).DialContext, &link, p.Address())
 	if err != nil {
 		return nil, fmt.Errorf("upstream TCP connection: %w", err)
@@ -51,7 +60,9 @@ func dialUpstream(
 func negotiateUpstream(
 	ctx context.Context, conn net.Conn, p config.Upstream, target string, port int,
 ) (net.Conn, error) {
+	d := diagnosticFrom(ctx)
 	if p.TLS {
+		d.stage("Proxy TLS")
 		secured := tls.Client(conn, &tls.Config{ServerName: p.Host, MinVersion: tls.VersionTLS12})
 		if err := secured.HandshakeContext(ctx); err != nil {
 			return nil, errors.New("upstream TLS verification failed. Check proxy name and CA")
@@ -59,6 +70,9 @@ func negotiateUpstream(
 		conn = secured
 	}
 	// Check the keyring only after verifying the proxy's TLS identity.
+	if p.User != "" {
+		d.stage("Proxy keyring")
+	}
 	password, err := p.Password()
 	if err != nil {
 		return nil, err
@@ -68,11 +82,13 @@ func negotiateUpstream(
 	}
 	switch p.Kind {
 	case config.SOCKS5:
+		d.stage("SOCKS5")
 		if err := connectSOCKS(conn, target, port, p.User, password); err != nil {
 			return nil, err
 		}
 		return conn, nil
 	case config.HTTPConnect:
+		d.stage("HTTP CONNECT")
 		return connectHTTP(conn, target, port, p.User, password)
 	default:
 		return nil, errors.New("unsupported upstream protocol")

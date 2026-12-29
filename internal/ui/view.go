@@ -135,6 +135,8 @@ func (m *Model) View() string {
 		body = m.challenge.view(w, h-2)
 	case m.alerts.open:
 		body = m.historyView()
+	case m.connectionTest != nil:
+		body = m.connectionTest.view(w, h-2)
 	case m.upstreamMenu != nil:
 		body = m.upstreamMenu.view(w, h-2)
 	case m.proxyClients != nil:

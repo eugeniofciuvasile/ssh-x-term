@@ -94,6 +94,7 @@ func (m *Model) actions() []action {
 	if c := m.connectionList.HighlightedConnection(); c != nil {
 		host := []action{
 			{"enter", "Connect"},
+			{"ctrl+g", "Test SSH connection · diagnostics"},
 			{"s", "Browse files with SFTP"},
 			{"t", "Manage tunnels"},
 			{"ctrl+p", "Upstream proxy · Direct / SOCKS5 / HTTP CONNECT"},

@@ -22,6 +22,62 @@ authentication. The value stays the same when you save or forget a password.
 Hostnames and identity file paths may be sensitive. Review screenshots before sharing them.
 The SSH `tag` row belongs to SSH configuration matching. **#** manages SXT categories separately.
 
+## Test a connection
+
+Choose a saved host and press **Ctrl+G** or select **Test SSH connection** from **?**.
+Review the destination, upstream and jump hosts. **Esc** returns to Hosts without dialing.
+**Enter** starts a real login attempt. It can trigger MFA, server audit records and failed
+login limits. Use **I** or `sxt -G alias` for offline inspection.
+
+The test uses the same native transport, proxy, host verification and login settings as
+the selected connection. No shell, SFTP session or saved tunnel starts. After login SXT
+closes the transport, including its private jumps. A pass establishes that authentication
+worked. It cannot establish that the account may open a particular subsystem or forward.
+
+- **Esc** cancels a running test, including a masked login prompt. **Esc** again closes
+  the result. A canceled or expired prompt cannot respond to a later test.
+- **↑↓**, **j/k**, **PgUp/PgDn**, **Home/End** or the mouse wheel scroll the timeline.
+  Timings are wall time per stage. They include connection retries and time spent
+  answering prompts. On wider screens each bar is relative to the longest stage.
+- **r** reopens the preview. Only another explicit confirmation starts a new test.
+- **y** copies the completed report. It contains fixed stage descriptions, jump numbers,
+  timings, status and recovery advice. It omits hostnames, usernames, addresses, paths,
+  fingerprints, passwords, server messages and challenge responses. The initial local
+  preview and authentication cards can show sensitive details. Avoid sharing screenshots
+  of those screens.
+
+### Read the result
+
+| Stage | What to check if it fails |
+| --- | --- |
+| Settings or SSH policy | Review **I** for blocked options and conflicting upstream assignments. |
+| Trust files | Check the trust store and profile fingerprint settings. |
+| Local DNS or Proxy DNS requested | Check the first destination and [DNS choice](UPSTREAM.md#routing-and-dns). |
+| Proxy TCP, TLS or keyring | Check the proxy endpoint, its certificate or the local keyring. |
+| SOCKS5 or HTTP CONNECT | Confirm the proxy login method and destination permission. |
+| SSH TCP or Jump channel | Check reachability from the computer or preceding jump, respectively. |
+| SSH handshake | Check whether the endpoint speaks SSH and supports compatible algorithms. |
+| Host key | Verify the fingerprint independently. A test never accepts or replaces a key. |
+| SSH login | Review the username, SSH agent, key and required authentication factors. |
+
+A proxy DNS request reports the routing choice. Resolution by the proxy is included in
+proxy negotiation. Direct name resolution is part of TCP setup. A gateway resolves
+subsequent hostnames while opening the next jump channel.
+
+### Scripted checks
+
+```sh
+sxt -test app
+sxt -test reader@app
+sxt -test -c saved-profile-id
+```
+
+The CLI starts immediately, uses available credentials and never asks for SSH challenge
+answers on stdin. The OS keyring or agent can still require approval. Use the workspace
+for interactive login. The command exits with **0** on success, **1** on failure and
+**2** for invalid usage. **Ctrl+C** cancels the test. The test flag cannot be combined
+with **-G**. For an alternate alias file, use `sxt -F path/to/config -test app`.
+
 ## Edit imported profiles
 
 Select a connection on Hosts and press **e**, or choose **Edit connection**

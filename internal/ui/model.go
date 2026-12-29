@@ -44,9 +44,10 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
-	inspector    *sshInspector
-	upstreamMenu *upstreamMenu
-	upstreams    *config.Upstreams
+	inspector      *sshInspector
+	connectionTest *connectionTest
+	upstreamMenu   *upstreamMenu
+	upstreams      *config.Upstreams
 	// SystemConfigPath selects an optional shared SSH file before Init.
 	SystemConfigPath    string
 	credentialClipboard *credentialClipboard

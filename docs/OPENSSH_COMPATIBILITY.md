@@ -27,6 +27,7 @@ login.
 
 | Action | Behavior |
 | --- | --- |
+| `sxt -test app`, `sxt -test -c ID` | [Authenticate and disconnect](CONTROLS.md#test-a-connection) with the native SSH transport. This contacts the server. |
 | `sxt -i` | Read local sources and report the host count without migration. |
 | `sxt -G app` | Inspect an alias in your SSH config. Blocked settings produce a nonzero exit. The output contains hostnames and file paths, so review it before sharing. |
 | `sxt app`, `sxt reader@app`, `sxt -as reader -ssh app` | Connect directly using the native resolver. Accepts literal hosts covered by wildcard rules. `-F` selects a different source file for this invocation. |

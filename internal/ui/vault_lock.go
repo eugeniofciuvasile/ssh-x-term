@@ -72,6 +72,8 @@ func (m *Model) lockVault() tea.Cmd {
 	if m.bitwardenManager == nil {
 		return nil
 	}
+	m.cancelTest()
+	m.connectionTest = nil
 	m.cancelChallenge()
 	m.requireVaultUnlock = true
 	m.vaultClock = nil

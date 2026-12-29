@@ -46,6 +46,9 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if m.connectionTest != nil {
+		return m.connectionTest.hints()
+	}
 	if m.upstreamMenu != nil {
 		return m.upstreamMenu.hints()
 	}
@@ -180,12 +183,12 @@ func (m *Model) helpPairs() []string {
 			}
 			return hint(
 				"Enter", target, "Space", "Resume", "v", "Split", "T", "Overview", "w", "Layouts",
-				"Q", "Queue", "?", "Actions", "/", "Search",
+				"Ctrl+G", "Test", "Q", "Queue", "?", "Actions", "/", "Search",
 			)
 		}
 		return hint(
 			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
-			"t", "Tunnels", "Ctrl+P", "Proxy", "T", "Overview", "w", "Layouts",
+			"t", "Tunnels", "Ctrl+G", "Test", "Ctrl+P", "Proxy", "T", "Overview", "w", "Layouts",
 			"Q", "Queue", "*", "Star", "f", "Pin",
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)

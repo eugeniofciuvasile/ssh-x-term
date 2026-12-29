@@ -15,6 +15,8 @@ import (
 	"strconv"
 )
 
+var errProxyLogin = errors.New("upstream proxy login rejected")
+
 // connectSOCKS offers only the selected method. A proxy cannot silently
 // substitute anonymous access when the operator selected a login.
 func connectSOCKS(rw io.ReadWriter, host string, port int, user, password string) error {
@@ -41,7 +43,7 @@ func connectSOCKS(rw io.ReadWriter, host string, port int, user, password string
 			return errors.New("cannot send SOCKS5 login")
 		}
 		if _, err := io.ReadFull(rw, answer[:]); err != nil || answer != [2]byte{1, 0} {
-			return errors.New("SOCKS5 proxy login failed")
+			return fmt.Errorf("SOCKS5: %w", errProxyLogin)
 		}
 	}
 	request := []byte{5, 1, 0}
@@ -121,7 +123,7 @@ func connectHTTP(conn net.Conn, host string, port int, user, password string) (n
 			continue
 		}
 		if code == http.StatusProxyAuthRequired {
-			return nil, errors.New("HTTP proxy requires a valid login")
+			return nil, fmt.Errorf("HTTP CONNECT: %w", errProxyLogin)
 		}
 		if code < 200 || code >= 300 {
 			return nil, fmt.Errorf("HTTP CONNECT refused (status %d)", code)

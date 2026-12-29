@@ -135,6 +135,21 @@ func checkVMUpstream(
 	if got := inspect(); got != want || strings.Contains(got, password) {
 		t.Fatal("proxy inspection changed unrelated fields or disclosed credentials")
 	}
+	var check transport.Diagnostic
+	report := check.Run(t.Context(), nested)
+	if report.Status != transport.TestPassed || !strings.Contains(report.String(), "Jump 1") ||
+		!strings.Contains(report.String(), "SSH login") ||
+		strings.Contains(report.String(), password) {
+		t.Fatalf("diagnostic failed: %s", report.String())
+	}
+	if kind == config.HTTPConnect && (!strings.Contains(report.String(), "Proxy TLS") ||
+		!strings.Contains(report.String(), "HTTP CONNECT")) {
+		t.Fatal("missing TLS CONNECT stages")
+	}
+	if kind == config.SOCKS5 && (!strings.Contains(report.String(), "SOCKS5") ||
+		!strings.Contains(report.String(), "Proxy DNS requested")) {
+		t.Fatal("missing SOCKS5 stages")
+	}
 	client, err := transport.NewClientContext(t.Context(), nested)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +173,7 @@ func checkVMUpstream(
 		t.Fatal("proxy SFTP", dir, err)
 	}
 	checkVMForwards(t, nested)
-	if hits != nil && hits.Load() != 4 {
-		t.Fatalf("expected four first-hop connections, got %d", hits.Load())
+	if hits != nil && hits.Load() != 5 {
+		t.Fatalf("expected five first-hop connections, got %d", hits.Load())
 	}
 }

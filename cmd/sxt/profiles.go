@@ -71,15 +71,21 @@ func runQuickConnect(system string) error {
 	return nil
 }
 
-func runDirectConnect(id, system string) error {
+func runDirectConnect(id, system string, test bool) error {
 	profiles, err := localProfiles(system)
 	if err != nil {
 		return err
 	}
 	for _, c := range profiles {
 		if c.ID == id {
+			if test {
+				return runDiagnostic(c)
+			}
 			return connect(c)
 		}
+	}
+	if test {
+		return fmt.Errorf("unknown connection ID")
 	}
 	for _, c := range profiles {
 		fmt.Fprintf(os.Stderr, "  %s  (%s)\n", theme.Label(c.Name), theme.Label(c.ID))

@@ -54,6 +54,7 @@ press **F12** then **h**. **Ctrl+]** remains available as a prefix.
 - `sxt app` opens an alias. `sxt reader@app` or `sxt -as reader -ssh app` overrides the login once.
 - `sxt -G app` shows effective settings offline. Add `-F PATH` to choose another config or
   [`-system-config PATH`](docs/OPENSSH_COMPATIBILITY.md#shared-configuration) for shared defaults.
+- `sxt -test app` [tests a real SSH login](docs/CONTROLS.md#test-a-connection) and disconnects.
 - `sxt -v` or `sxt --version` shows the version. `sxt -h` or `sxt --help` shows usage.
 
 Direct and quick connections use the current terminal. Workspaces, transfer jobs and
@@ -116,6 +117,7 @@ an action. See [notifications](docs/CONTROLS.md#notifications) and [custom short
 
 Use **/** to search, **Tab** to cycle between all hosts, favorites and pins, and **Enter**
 to connect. Use **I** to inspect an imported alias or **u** for an alternate login.
+Use **Ctrl+G** to [test a connection](docs/CONTROLS.md#test-a-connection) and review timings.
 Press **Ctrl+P** on Hosts to choose an [upstream SOCKS5 or HTTP CONNECT proxy](docs/UPSTREAM.md).
 See [host shortcuts](docs/WORKSPACE.md#host-controls).
 

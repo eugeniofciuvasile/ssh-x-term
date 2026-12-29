@@ -116,7 +116,7 @@ def fixture(work, port, proxy_port):
     pub = (work / "host.pub").read_text()
     (ssh / "known_hosts").write_text(f"[127.0.0.1]:{port} {pub}echo.vm.test {pub}")
     (ssh / "config").write_text(
-        f"Host vm\n  HostName 127.0.0.1\n  Port {port}\n"
+        f"#sxt:id=vm-test\nHost vm\n  HostName 127.0.0.1\n  Port {port}\n"
         f"  DynamicForward 127.0.0.1:{proxy_port}\n"
         "Host nested\n  HostName echo.vm.test\n  ProxyJump vm\n"
         "Host *\n  User sxt\n  IdentityFile ~/.ssh/client\n  IdentitiesOnly yes\n"
@@ -189,6 +189,12 @@ def check_cli(work):
         )
         if expected not in output:
             raise RuntimeError(f"Unexpected result from sxt {args!r}: {output}")
+    for args in (["-test"], ["-test", "-G", "vm"], ["-test", "-i"]):
+        result = sp.run(
+            [work / "sxt", *args], check=False, cwd=work, capture_output=True, timeout=5
+        )
+        if result.returncode != 2:
+            raise RuntimeError(f"Expected usage error for {args!r}")
     print("PASS  CLI help, inventory and offline SSH resolution", flush=True)
 
 
@@ -245,6 +251,12 @@ def terminal_checks(work, proxy_port):
         print("PASS  CLI shell and SXT executable inside guest", flush=True)
         tmux("new-window", "./sxt")
         wait("Connections")
+        press("C-g", "Test SSH connection")
+        press("Enter", "Connection test · Passed")
+        wait("Host key")
+        wait("SSH login")
+        press("Escape", "Connections")
+        print("PASS  TUI login diagnostic and return to Hosts", flush=True)
         press("s", "guest-marker")
         press("Escape", "Connections")
         print("PASS  TUI SFTP directory", flush=True)
@@ -351,6 +363,39 @@ def main():
         try:
             wait_for_ssh(vm, port)
             print("Guest SSH ready", flush=True)
+            for args in (["vm"], ["nested"], ["-c", "vm-test"]):
+                report = sp.check_output(
+                    [work / "sxt", "-test", *args],
+                    cwd=work,
+                    text=True,
+                    timeout=15,
+                    stdin=sp.DEVNULL,
+                )
+                if "Connection test Passed" not in report or "SSH login" not in report:
+                    raise RuntimeError("Missing connection test outcome")
+                if args == ["nested"] and "Jump 1" not in report:
+                    raise RuntimeError("Missing diagnostic for jump host")
+                if "127.0.0.1" in report or "echo.vm.test" in report:
+                    raise RuntimeError("Diagnostic disclosed an address")
+            untrusted = work / "untrusted.conf"
+            untrusted.write_text(
+                f"Host probe\n  HostName 127.0.0.1\n  Port {port}\n"
+                "  User sxt\n  HostKeyAlias untrusted.invalid\n  StrictHostKeyChecking yes\n"
+            )
+            rejected = sp.run(
+                [work / "sxt", "-test", "-F", untrusted, "probe"],
+                check=False,
+                cwd=work,
+                text=True,
+                timeout=15,
+                stdin=sp.DEVNULL,
+                capture_output=True,
+            )
+            if rejected.returncode != 1 or "Host key" not in rejected.stdout:
+                raise RuntimeError("Missing negative host verification result")
+            if "SSH login" in rejected.stdout or "127.0.0.1" in rejected.stdout:
+                raise RuntimeError("Diagnostic crossed the verification boundary")
+            print("PASS  CLI direct, ID, jump and host rejection diagnostics", flush=True)
             run(
                 work / "vm.test",
                 "-test.v",

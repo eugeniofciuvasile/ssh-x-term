@@ -142,6 +142,21 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if v := m.connectionTest; v != nil {
+		if v.report.Status == "" && click {
+			d := v.preview(m.width, m.height-2)
+			if d.Fits() {
+				return m.dispatch(d.Hit(x, y-1))
+			}
+		}
+		if delta < 0 {
+			return m.dispatch("up")
+		}
+		if delta > 0 {
+			return m.dispatch("down")
+		}
+		return nil
+	}
 	if m.upstreamMenu != nil {
 		return m.upstreamMouse(x, y-1, delta, click)
 	}

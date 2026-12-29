@@ -34,6 +34,7 @@ func TestIsolatedLinuxDesktop(t *testing.T) {
 	t.Run("ProxyAddress", exerciseProxyClipboard)
 	t.Run("ProxyPassword", exerciseProxyPassword)
 	t.Run("Upstream", exerciseUpstreamKeyring)
+	t.Run("DiagnosticCopy", exerciseDiagnosticCopy)
 }
 
 func exerciseKeyring(t *testing.T) {
@@ -237,5 +238,26 @@ func exerciseUpstreamKeyring(t *testing.T) {
 	}
 	if _, err := proxy.Password(); err == nil {
 		t.Fatal("orphaned upstream password")
+	}
+}
+
+func exerciseDiagnosticCopy(t *testing.T) {
+	host := workspaceEndpoint(t)
+	host.Name = "private-host-label"
+	m := NewModel()
+	defer m.Close()
+	m.Init()
+	m.Update(tea.WindowSizeMsg{Width: 90, Height: 25})
+	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{host}})
+	m.Update(actionKey("ctrl+g"))
+	_, start := m.Update(actionKey("enter"))
+	m.Update(firstCommand(t, start))
+	_, copyReport := m.Update(actionKey("y"))
+	m.Update(runCommand(t, copyReport))
+	text, err := clipboard.ReadAll()
+	if err != nil || !strings.Contains(text, "Connection test Passed") ||
+		strings.Contains(text, host.Name) || strings.Contains(text, host.Host) ||
+		strings.Contains(text, host.Username) {
+		t.Fatal("clipboard did not contain a redacted diagnostic", err)
 	}
 }

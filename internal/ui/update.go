@@ -79,6 +79,18 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case vaultTimeout:
 		return m, m.onVaultTimeout(msg, time.Now())
+	case testUpdate:
+		return m, m.onTestUpdate(msg)
+	case testCopy:
+		if m.connectionTest != nil && m.connectionTest == msg.owner {
+			m.connectionTest.feedback = "Report copied"
+			if !msg.ok {
+				m.connectionTest.feedback = "Clipboard unavailable"
+			}
+			v := m.connectionTest
+			v.scroll("end", m.height-2, len(v.rows(m.width)))
+		}
+		return m, nil
 	case upstreamResult:
 		m.finishUpstream(msg)
 		return m, nil
