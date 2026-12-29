@@ -82,6 +82,11 @@ jobs:
           ./scripts/prepare-chocolatey.ps1 -Version $version -Binary $exe -Destination $target
           Set-Location $target
           choco pack ssh-x-term.nuspec
+      - name: Test SSH routing with the release resolver
+        if: runner.os == 'Linux'
+        env:
+          CGO_ENABLED: '0'
+        run: go test ./internal/ssh
       - run: go vet ./...
       - run: go test ./...
       - if: runner.os == 'Linux'

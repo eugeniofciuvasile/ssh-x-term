@@ -192,6 +192,23 @@ func TestUpstreamDNS(t *testing.T) {
 	}
 }
 
+func TestUpstreamMappedIPv4(t *testing.T) {
+	const mapped = "::ffff:192.0.2.5"
+	for _, network := range []string{"tcp", "tcp4"} {
+		name, err := proxyTarget(t.Context(), mapped, network, false)
+		if err != nil || name != "192.0.2.5" {
+			t.Fatalf("%s target = %q, err = %v", network, name, err)
+		}
+	}
+	if _, err := proxyTarget(t.Context(), mapped, "tcp6", true); err == nil {
+		t.Fatal("IPv4-mapped target bypassed IPv6-only policy")
+	}
+	name, err := proxyTarget(t.Context(), "2001:db8::5", "tcp6", false)
+	if err != nil || name != "2001:db8::5" {
+		t.Fatal("native IPv6 target changed", name, err)
+	}
+}
+
 func TestUpstreamTLSBeforeLogin(t *testing.T) {
 	// No trusted root for this server. Certificate failure must precede even a
 	// failed keyring lookup and must never send an HTTP request.

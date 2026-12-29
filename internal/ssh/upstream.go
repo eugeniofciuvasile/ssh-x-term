@@ -110,10 +110,7 @@ func proxyTarget(ctx context.Context, host, network string, local bool) (string,
 		return "", errors.New("unsupported upstream network")
 	}
 	if ip, err := netip.ParseAddr(host); err == nil {
-		if (family == "ip4" && !ip.Is4()) || (family == "ip6" && !ip.Is6()) {
-			return "", errors.New("SSH address family mismatch")
-		}
-		return ip.String(), nil
+		return proxyTargetIP(ip, family)
 	}
 	if !local {
 		if family != "ip" {
@@ -128,5 +125,15 @@ func proxyTarget(ctx context.Context, host, network string, local bool) (string,
 		}
 		return "", errors.New("local lookup of the first SSH endpoint failed")
 	}
-	return ips[0].String(), nil
+	return proxyTargetIP(ips[0], family)
+}
+
+// The Go resolver can return IPv4-mapped IPv6 addresses. Normalize before
+// checking AddressFamily and choosing the proxy's wire representation.
+func proxyTargetIP(ip netip.Addr, family string) (string, error) {
+	ip = ip.Unmap()
+	if (family == "ip4" && !ip.Is4()) || (family == "ip6" && !ip.Is6()) {
+		return "", errors.New("SSH address family mismatch")
+	}
+	return ip.String(), nil
 }

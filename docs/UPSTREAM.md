@@ -48,6 +48,7 @@ to work through the native Go SSH transport. SXT never executes ProxyCommand.
 - **Proxy DNS** passes the first SSH hostname to the proxy. This is the default.
 - **Local DNS** uses the first matching IP returned by the local resolver. Choose this when
   enforcing an SSH IPv4-only or IPv6-only address family for a hostname.
+  IPv4-mapped IPv6 addresses count as IPv4 for both address checks and proxy requests.
 - A literal IP needs no name lookup. The proxy endpoint itself must be reachable from this
   computer. Names after the first SSH hop are handled by the relevant SSH gateway.
 
