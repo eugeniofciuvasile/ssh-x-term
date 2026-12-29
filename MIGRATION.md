@@ -1,8 +1,21 @@
-# Upgrade to SSH-X-Term 3.2.0
+# Upgrade to SSH-X-Term 3.3.0
 
 Read [native SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) and the
 [release notes](CHANGELOG.md) before upgrading. Keep the current executable available
 until the new version has passed your own connection checks.
+
+## From 3.2.0
+
+Upgrade through your existing channel and confirm `sxt --version` reports
+`v3.3.0`. Existing SSH profiles need no migration. Press **T** to review
+saved routes. Listener recovery and proxy credentials are opt-in.
+
+**Before rolling back**, stop protected listeners. Version 3.2.0 refuses to
+start restricted routes. Avoid editing those routes with an older client.
+Older clients ignore [upstream assignments](docs/UPSTREAM.md) and can connect
+directly. If a proxy is mandatory, enforce that policy independently before
+using an earlier version. Keep a private backup of `upstreams-v1.json` with
+your SXT settings. Its credential references require the original keyring.
 
 ## From 3.1.x
 
@@ -23,7 +36,7 @@ requires Go 1.26 or newer. Prebuilt binaries do not require a separate Go instal
 
 ## From 3.0.0
 
-Install 3.2.0 using the same channel, restart SXT and check `sxt --version`.
+Install 3.3.0 using the same channel, restart SXT and check `sxt --version`.
 No profile migration or keyring changes are required. The clipboard timeout setting
 is preserved. Expiring copies now use a fresh, temporary comparison value and SXT
 checks for newer clipboard contents again before clearing.
@@ -50,7 +63,7 @@ checks for newer clipboard contents again before clearing.
 | SXT tries to launch inside tmux | The workspace runs directly. Use **o** on Hosts to change the new-window default. |
 | **s** opens the two-pane file manager | Files uses its own authenticated SFTP connection. **/** filters locally and **Ctrl+F** starts a recursive search while filtering. |
 | **Enter** in the tunnel form | Advances through fields and submits on Save. **Ctrl+S** saves from any field. |
-| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.2.0`. |
+| `go install github.com/eugeniofciuvasile/ssh-x-term/cmd/sxt@latest` | Use `go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.3.0`. |
 
 ## What changes from v2
 

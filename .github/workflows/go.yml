@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       manual_version:
-        description: 'Reviewed release tag matching package.json (e.g., v3.2.0)'
+        description: 'Reviewed release tag matching package.json (e.g., v3.3.0)'
         type: string
         required: true
 

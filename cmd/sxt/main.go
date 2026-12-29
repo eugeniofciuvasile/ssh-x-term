@@ -28,7 +28,7 @@ var (
 func versionString() string {
 	version := Version
 	if version == "" {
-		version = "v3.2.0-dev"
+		version = "v3.3.0-dev"
 		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" &&
 			info.Main.Version != "(devel)" {
 			version = info.Main.Version

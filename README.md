@@ -12,9 +12,14 @@
 [![npm downloads](https://img.shields.io/npm/dt/ssh-x-term?label=npm%20downloads&color=CB3837)](https://www.npmjs.com/package/ssh-x-term)
 [![Chocolatey downloads](https://img.shields.io/chocolatey/dt/ssh-x-term?label=Chocolatey%20downloads&color=80B5E3)](https://community.chocolatey.org/packages/ssh-x-term)
 
-**SSH-X-Term 3.2.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+**SSH-X-Term 3.3.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
 workspace. Find a host by tag, open shells side by side and keep working while files
 transfer. The native Go client runs without a system SSH or SFTP executable.
+
+**New in 3.3** · Press **T** for [Network Center](docs/TUNNELS.md#network-center).
+Track tunnel traffic, pause new SOCKS5 clients and check gateway latency.
+Use **Ctrl+P** on Hosts to choose an [upstream proxy](docs/UPSTREAM.md)
+or **Ctrl+G** to [test an SSH login](docs/CONTROLS.md#test-a-connection).
 
 [Release notes](CHANGELOG.md) · [Upgrade guide](MIGRATION.md) · [Workspace reference](docs/WORKSPACE.md)
 
@@ -22,7 +27,7 @@ transfer. The native Go client runs without a system SSH or SFTP executable.
 
 [![Play the 20-second tour of SSH-X-Term with fictional hosts](media/workspace.png)](media/tour-mobile.gif?raw=true)
 
-[Play short tour (20s)](media/tour-mobile.gif?raw=true) · [Full tour (1:27)](media/tour-full.gif?raw=true) · [Wide preview](media/tour.gif?raw=true)
+[Play short tour (20s)](media/tour-mobile.gif?raw=true) · [Full tour (1:40)](media/tour-full.gif?raw=true) · [Wide preview](media/tour.gif?raw=true)
 
 ## First run
 
@@ -68,7 +73,7 @@ If a package update is still pending, use the matching GitHub release or the sou
 ### npm
 
 ```sh
-npm install -g ssh-x-term@3.2.0
+npm install -g ssh-x-term@3.3.0
 ```
 
 ### Homebrew on macOS and Linux
@@ -80,7 +85,7 @@ brew install eugeniofciuvasile/tap/ssh-x-term
 ### Chocolatey on Windows x64
 
 ```powershell
-choco install ssh-x-term --version=3.2.0 -y
+choco install ssh-x-term --version=3.3.0 -y
 ```
 
 ### Go install
@@ -88,7 +93,7 @@ choco install ssh-x-term --version=3.2.0 -y
 Use Go 1.26 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
-go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.2.0
+go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.3.0
 ```
 
 ### Standalone binaries
