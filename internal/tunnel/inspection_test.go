@@ -45,7 +45,7 @@ func TestForwardingSampleDirections(t *testing.T) {
 				defer close(done)
 				defer listener.Close()
 				defer target.Close()
-				new(Engine).pipeBidirectional(listener, target, at)
+				new(Engine).pipeBidirectional(listener, target, at, nil)
 			}()
 			send := func(src, dst net.Conn, text string) {
 				t.Helper()

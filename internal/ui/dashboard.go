@@ -35,7 +35,7 @@ func (m *Model) sampleDashboard(now time.Time) tea.Cmd {
 	d := m.dashboard
 	d.Sample(now, tunnel.GetEngine().ListAllRuntimes())
 	delay := time.Second
-	if theme.Motion {
+	if theme.Motion && m.proxyClients == nil {
 		delay = 120 * time.Millisecond
 	}
 	return tea.Tick(delay, func(at time.Time) tea.Msg { return dashboardTick{d, at} })

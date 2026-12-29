@@ -149,7 +149,8 @@ from saved hosts.
 
 Press **t** on a host to manage local, reverse and SOCKS5 tunnels. Use **Space** to
 start or stop a tunnel. **Ctrl+P** drafts a loopback proxy. **Ctrl+Y** copies its address
-when listening. **Esc** or **q** returns to Hosts. See the
+when listening. **Ctrl+L** opens [live clients](docs/TUNNELS.md#live-proxy-clients) for
+the selected proxy. **Esc** or **q** returns to Hosts from Tunnels. See the
 [SOCKS5 setup and access limits](docs/TUNNELS.md#socks5-listeners) for dynamic forwarding.
 
 ### Tunnel form

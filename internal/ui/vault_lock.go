@@ -86,6 +86,7 @@ func (m *Model) lockVault() tea.Cmd {
 		m.preview(m.current)
 	}
 	m.scpManager = nil
+	m.proxyClients = nil
 	m.tunnelManager, m.tunnelGraph, m.tunnelForm = nil, nil, nil
 	m.listenerPrompt, m.currentTunnelConn, m.dashboard = nil, nil, nil
 	m.connectionForm = nil

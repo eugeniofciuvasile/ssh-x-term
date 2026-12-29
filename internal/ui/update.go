@@ -78,6 +78,18 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case vaultTimeout:
 		return m, m.onVaultTimeout(msg, time.Now())
+	case proxyTick:
+		if m.proxyClients != nil && msg.owner == m.proxyClients {
+			return m, m.refreshProxyClients()
+		}
+		return m, nil
+	case proxyStopped:
+		if msg.ok {
+			m.success("Proxy", "SOCKS5 listener stopped")
+		} else {
+			m.problem("Proxy", "The selected listener had already closed.")
+		}
+		return m, nil
 	case dashboardTick:
 		if m.state == StateTunnelOverview && msg.owner == m.dashboard && m.dashboard != nil {
 			return m, m.sampleDashboard(msg.at)

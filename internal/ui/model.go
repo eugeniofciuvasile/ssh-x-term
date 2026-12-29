@@ -57,6 +57,7 @@ type Model struct {
 	shutdown            context.CancelFunc
 	listenerPrompt      *listenerPrompt
 	dashboard           *components.TunnelOverview
+	proxyClients        *proxyClients
 	vaultProfile        *config.BitwardenProfile
 	connectAfterSetup   bool
 	tags                *config.HostTags

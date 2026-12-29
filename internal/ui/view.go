@@ -43,6 +43,10 @@ func (m *Model) header() string {
 			m.width,
 		)
 	}
+	if m.proxyClients != nil {
+		return theme.Between(theme.Chip("SXT")+"  "+theme.Accent("SOCKS5  /  Live clients"),
+			theme.Muted(m.settings.Theme+"  "), m.width)
+	}
 	if m.state == StateSSHTerminal && m.layouts == nil && !m.queue.visible {
 		return theme.Paint(m.tabBar())
 	}
@@ -131,6 +135,8 @@ func (m *Model) View() string {
 		body = m.challenge.view(w, h-2)
 	case m.alerts.open:
 		body = m.historyView()
+	case m.proxyClients != nil:
+		body = m.proxyClients.view(w, h-2)
 	case m.inspector != nil:
 		body = m.inspector.view(w, h-2)
 	case m.listenerPrompt != nil:

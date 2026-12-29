@@ -211,6 +211,7 @@ guarantee its destination is reachable. Space also stops a pending start.
 | `r` / `T` | Plan a route / open the system overview |
 | `Ctrl+P` | Draft a [SOCKS5 listener](TUNNELS.md#socks5-listeners) on loopback |
 | `Ctrl+Y` | Copy the address of the selected running loopback proxy |
+| `Ctrl+L` | [Manage live SOCKS5 clients](TUNNELS.md#live-proxy-clients) here or in System overview |
 | `v` / `g` | Open the topology graph and inspector |
 | `a` / `e` / `d` | Add / Edit / Delete tunnel configuration |
 | `Esc` / `q` | Return to host list |

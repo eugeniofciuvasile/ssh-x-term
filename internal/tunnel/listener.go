@@ -123,6 +123,9 @@ func (e *Engine) reserve(
 	at := &activeTunnel{
 		config: t, bind: bind, status: StatusStarting, ctx: ctx, cancel: cancel,
 	}
+	if t.Type == config.TunnelTypeDynamic {
+		at.proxy = newProxy(ctx, key, bind.Address())
+	}
 	e.tunnels[key] = at
 	return at, nil
 }

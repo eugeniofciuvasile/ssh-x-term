@@ -34,6 +34,7 @@ type RuntimeInfo struct {
 	Config      config.TunnelConfig
 	Status      Status
 	ActiveConns int64
+	Paused      bool
 	BytesIn     int64
 	BytesOut    int64
 	StartedAt   time.Time
@@ -59,6 +60,7 @@ type TrafficPacket struct {
 
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
+	proxy       *Proxy
 	ctx         context.Context
 	bind        Binding
 	config      config.TunnelConfig
@@ -193,7 +195,7 @@ func (e *Engine) StartTunnelWithPrompt(
 		case config.TunnelTypeRemote:
 			e.runRemoteForward(ctx, at)
 		case config.TunnelTypeDynamic:
-			e.runDynamicForward(ctx, at)
+			e.runDynamicForward(at)
 		}
 		if ctx.Err() == nil {
 			fail(errors.New("SSH transport or listener closed unexpectedly"))
@@ -249,13 +251,17 @@ func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 		}
 	}
 
+	return at.runtimeInfo()
+}
+
+func (at *activeTunnel) runtimeInfo() RuntimeInfo {
 	at.mu.RLock()
 	defer at.mu.RUnlock()
-
 	return RuntimeInfo{
 		Config:      at.config,
 		Status:      at.status,
 		ActiveConns: atomic.LoadInt64(&at.activeConns),
+		Paused:      at.proxy.isPaused(),
 		BytesIn:     atomic.LoadInt64(&at.bytesIn),
 		BytesOut:    atomic.LoadInt64(&at.bytesOut),
 		StartedAt:   at.startedAt,
@@ -270,17 +276,7 @@ func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 
 	res := make(map[string]RuntimeInfo)
 	for id, at := range e.tunnels {
-		at.mu.RLock()
-		res[id] = RuntimeInfo{
-			Config:      at.config,
-			Status:      at.status,
-			ActiveConns: atomic.LoadInt64(&at.activeConns),
-			BytesIn:     atomic.LoadInt64(&at.bytesIn),
-			BytesOut:    atomic.LoadInt64(&at.bytesOut),
-			StartedAt:   at.startedAt,
-			LastError:   at.lastError,
-		}
-		at.mu.RUnlock()
+		res[id] = at.runtimeInfo()
 	}
 	return res
 }
@@ -333,7 +329,7 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 			}
 			defer remoteConn.Close()
 
-			e.pipeBidirectional(c, remoteConn, at)
+			e.pipeBidirectional(c, remoteConn, at, nil)
 		}(clientConn)
 	}
 }
@@ -378,38 +374,9 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 			defer localConn.Close()
 			defer context.AfterFunc(ctx, func() { localConn.Close() })()
 
-			e.pipeBidirectional(rc, localConn, at)
+			e.pipeBidirectional(rc, localConn, at, nil)
 		}(remoteConn)
 	}
-}
-
-// runDynamicForward handles Dynamic SOCKS5 Forwarding (-D)
-func (e *Engine) runDynamicForward(ctx context.Context, at *activeTunnel) {
-	listener := at.listener
-
-	for {
-		client, err := listener.Accept()
-		if err != nil {
-			return
-		}
-		go e.serveDynamic(ctx, at, client)
-	}
-}
-
-func (e *Engine) serveDynamic(ctx context.Context, at *activeTunnel, client net.Conn) {
-	atomic.AddInt64(&at.activeConns, 1)
-	defer atomic.AddInt64(&at.activeConns, -1)
-	defer client.Close()
-	defer context.AfterFunc(ctx, func() { client.Close() })()
-
-	stream, err := openSOCKS5(ctx, client, at.sshClient.SSHClient().DialContext)
-	if err != nil {
-		// The protocol reply belongs to this client. A malformed request
-		// must not overwrite listener status or log private destinations.
-		return
-	}
-	defer stream.Close()
-	e.pipeBidirectional(client, stream, at)
 }
 
 // copyStream transfers data from src to dst, increments counter, and records samples
@@ -417,6 +384,7 @@ func (e *Engine) copyStream(
 	src io.Reader,
 	dst io.Writer,
 	counter *int64,
+	clientBytes *atomic.Int64,
 	dir DataDirection,
 	at *activeTunnel,
 ) {
@@ -425,6 +393,9 @@ func (e *Engine) copyStream(
 		n, err := src.Read(buf)
 		if n > 0 {
 			atomic.AddInt64(counter, int64(n))
+			if clientBytes != nil {
+				clientBytes.Add(int64(n))
+			}
 			if at != nil {
 				at.RecordPacket(dir, buf[:n])
 			}
@@ -439,7 +410,13 @@ func (e *Engine) copyStream(
 }
 
 // pipeBidirectional proxies data between two connections and tracks byte metrics
-func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
+func (e *Engine) pipeBidirectional(
+	connA, connB net.Conn, at *activeTunnel, client *proxyClient,
+) {
+	var sent, received *atomic.Int64
+	if client != nil {
+		sent, received = &client.sent, &client.received
+	}
 	var wg sync.WaitGroup
 	wg.Add(2)
 
@@ -451,7 +428,7 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 	}
 	go func() {
 		defer wg.Done()
-		e.copyStream(connA, connB, &at.bytesIn, request, at)
+		e.copyStream(connA, connB, &at.bytesIn, sent, request, at)
 		if tc, ok := connB.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		} else if sc, ok := connB.(ssh.Channel); ok {
@@ -461,7 +438,7 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 
 	go func() {
 		defer wg.Done()
-		e.copyStream(connB, connA, &at.bytesOut, reply, at)
+		e.copyStream(connB, connA, &at.bytesOut, received, reply, at)
 		if tc, ok := connA.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		}

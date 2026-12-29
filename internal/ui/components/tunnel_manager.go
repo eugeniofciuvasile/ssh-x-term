@@ -201,6 +201,9 @@ func tunnelStatus(rt tunnel.RuntimeInfo) string {
 	case tunnel.StatusStarting:
 		return theme.Ink(theme.P.Gold).Render("◌ Starting")
 	case tunnel.StatusActive:
+		if rt.Paused {
+			return theme.Ink(theme.P.Gold).Render("○ Paused")
+		}
 		return theme.Ink(theme.P.Good).Render("● Listening")
 	case tunnel.StatusError:
 		return errorStyle.Render("! Failed")

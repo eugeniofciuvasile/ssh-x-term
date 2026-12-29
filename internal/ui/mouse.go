@@ -142,6 +142,19 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if v := m.proxyClients; v != nil {
+		if v.confirming() {
+			d := v.dialog(m.width, m.height-2)
+			if click && d.Fits() {
+				return m.dispatch(d.Hit(x, y-1))
+			}
+		} else if delta != 0 {
+			v.table.Move(delta)
+		} else if click {
+			v.table.Point(m.width, m.height-2, y-1)
+		}
+		return nil
+	}
 	if m.inspector != nil || m.queue.visible && m.queue.detail {
 		if delta < 0 {
 			return m.dispatch("up")

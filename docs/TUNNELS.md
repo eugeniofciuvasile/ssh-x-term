@@ -114,6 +114,42 @@ With a disposable gateway and a known TCP test service, check the following.
 - Select a non-loopback bind in a disposable draft. Confirm the warning identifies
   unauthenticated access, then cancel. No listener should start.
 
+## Live proxy clients
+
+In **T** (System overview) or **t** (Tunnels), select a running SOCKS5 route and press
+**Ctrl+L**. The client list follows one start of one listener. Closing the list leaves
+the proxy running. A restarted proxy gets a fresh list and fresh controls.
+
+| Key | Action |
+| --- | --- |
+| **↑↓** or **j/k** | Select a client. Click a row or use the mouse wheel to move. |
+| **Home / End**, **PgUp / PgDn** | Jump or move through a long list. |
+| **s** | Sort by ID, combined rate, combined bytes, newest first or state. |
+| **v** | Reveal destinations for this view. Press again to hide them. |
+| **p** | Pause new connections or resume admissions. |
+| **x** | Review disconnecting the highlighted client. |
+| **Space** | Review stopping this listener and all its connections. |
+| **Esc** | Cancel a review or return to the originating screen. |
+
+The initial order is ascending ID. Refreshes and sorting follow the highlighted ID.
+Confirm disconnect or stop with **y** or click the action button. If a reviewed client
+disappears, its replacement cannot inherit that decision. SXT refuses confirmation
+when the full dialog does not fit.
+
+A paused proxy keeps its port bound. It closes new sockets immediately. Requests already
+admitted, including incomplete handshakes, may finish. Existing streams keep their SSH
+connection. Applications may retry independently. Resume before connecting a new client.
+
+The list shows **Handshake**, **Opening**, **Active** and **Closing**. Age starts at
+admission. Sent measures application data toward the gateway and received measures
+the return path. Rates use consecutive samples about one second apart. New rows start
+with zero rates. The summary adds rates for clients currently in the list. Short-lived
+connections can fall between samples and still contribute to the tunnel totals.
+
+Destinations are hidden on entry. Revealing them shows the requested hostname or IP
+and port. SXT keeps no client history and does not enable payload inspection. A visible
+destination can be sensitive. Hide names before sharing the screen.
+
 ## Read the dashboard
 
 The six counters summarize listeners, pending starts, clients, errors,

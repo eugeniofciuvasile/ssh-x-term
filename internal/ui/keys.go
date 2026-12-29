@@ -12,6 +12,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.alerts.open {
 		return m, m.notificationKey(msg)
 	}
+	if m.proxyClients != nil {
+		return m, m.proxyKey(msg)
+	}
 	if m.inspector != nil {
 		m.inspectKey(msg)
 		return m, nil
@@ -100,6 +103,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 			return m, m.enqueue(job)
 		}
+	}
+	if msg.Type == tea.KeyCtrlL && !msg.Paste && (m.state == StateTunnelOverview ||
+		m.state == StateTunnelManager && !m.tunnelManager.Confirming()) {
+		return m, m.openProxyClients()
 	}
 	switch m.state {
 	case StateConnectionList:

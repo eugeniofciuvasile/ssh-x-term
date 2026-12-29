@@ -46,6 +46,9 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if m.proxyClients != nil {
+		return m.proxyClients.hints()
+	}
 	if v := m.inspector; v != nil {
 		if len(v.pages) > 1 {
 			return hint("Esc", "Back", "↑↓", "Scroll", "Tab", "Next hop", "PgUp/PgDn", "Page")
@@ -183,6 +186,12 @@ func (m *Model) helpPairs() []string {
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)
 	case StateTunnelOverview:
+		if key, _ := m.selectedProxy(); key != "" {
+			return hint(
+				"Ctrl+L", "Clients", "Space", "Toggle", "Enter", "Manage",
+				"r", "Plan route", "g", "Topology", "Esc", "Hosts",
+			)
+		}
 		return hint(
 			"Enter", "Manage", "r", "Plan route", "Space", "Toggle", "g", "Topology",
 			"↑↓", "Select", "Esc", "Hosts",
@@ -191,7 +200,11 @@ func (m *Model) helpPairs() []string {
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
-		pairs := hint("Space", "Toggle", "r", "Plan route", "Ctrl+P", "SOCKS5")
+		pairs := hint("Space", "Toggle")
+		if key, _ := m.selectedProxy(); key != "" {
+			pairs = append(pairs, "Ctrl+L", "Clients")
+		}
+		pairs = append(pairs, "r", "Plan route", "Ctrl+P", "SOCKS5")
 		if _, ok := m.tunnelManager.ProxyAddress(); ok {
 			pairs = append(pairs, "Ctrl+Y", "Copy address")
 		}

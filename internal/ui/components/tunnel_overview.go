@@ -187,6 +187,9 @@ func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 		state := "Preview"
 		if d.runtimes[r.key].Status == tunnel.StatusActive {
 			state, frame = "Live", d.frame
+			if d.runtimes[r.key].Paused {
+				state = "Paused"
+			}
 		}
 		routeTitle = state + " · " + strings.ToUpper(string(t.Type)) + " · " + theme.Label(t.Name)
 		if w >= 72 {
@@ -323,3 +326,14 @@ func (s trafficSeries) bars(w int, label string, index int) string {
 }
 
 var asciiBars = strings.NewReplacer("█", "#", "▄", "=", "·", ".")
+
+// SelectedProxy returns the selected dynamic route's scoped key and display name.
+func (d *TunnelOverview) SelectedProxy() (key, name string) {
+	if len(d.routes) > 0 {
+		r := d.routes[d.index]
+		if r.tunnel.Type == config.TunnelTypeDynamic {
+			return r.key, r.tunnel.Name
+		}
+	}
+	return "", ""
+}
