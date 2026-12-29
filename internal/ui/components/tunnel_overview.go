@@ -31,7 +31,8 @@ type TunnelOverview struct {
 	runtimes                map[string]tunnel.RuntimeInfo
 	live, starting, failed  int
 	clients, forward, reply int64
-	series                  trafficSeries
+	series, routeSeries     trafficSeries
+	perRoute, reveal        bool
 }
 
 // NewTunnelOverview selects the first route for the highlighted host if present.
@@ -118,14 +119,45 @@ func (d *TunnelOverview) Selected() (string, int) {
 
 // Move changes the selected route, clamping at the list boundaries.
 func (d *TunnelOverview) Move(delta int) {
-	d.index = max(0, min(d.index+delta, len(d.routes)-1))
+	d.selectRoute(max(0, min(d.index+delta, len(d.routes)-1)))
 }
 
 // Jump selects the first or last item without changing the saved order.
 func (d *TunnelOverview) Jump(last bool) {
-	d.index = 0
 	if last {
-		d.index = max(0, len(d.routes)-1)
+		d.selectRoute(max(0, len(d.routes)-1))
+	} else {
+		d.selectRoute(0)
+	}
+}
+
+func (d *TunnelOverview) selectRoute(index int) {
+	if d.index != index {
+		d.index, d.reveal = index, false
+		d.routeSeries = trafficSeries{}
+	}
+}
+
+// ToggleCharts switches only the rate charts. Summary counters stay global.
+func (d *TunnelOverview) ToggleCharts() {
+	if len(d.routes) > 0 {
+		d.perRoute = !d.perRoute
+		d.routeSeries = trafficSeries{}
+	}
+}
+
+// ChartScope labels the current chart source in the application header.
+func (d *TunnelOverview) ChartScope() string {
+	if d.perRoute {
+		return "Selected route"
+	}
+	return "All SXT traffic"
+}
+
+// ToggleService changes the visibility of the selected fixed destination.
+func (d *TunnelOverview) ToggleService() {
+	if len(d.routes) > 0 && d.routes[d.index].tunnel.Type != config.TunnelTypeDynamic {
+		d.reveal = !d.reveal
 	}
 }
 
@@ -159,7 +191,7 @@ func (d *TunnelOverview) Point(w, h, y int) bool {
 	if row < 0 || row >= l.table-3 || row+l.start >= len(d.routes) {
 		return false
 	}
-	d.index = l.start + row
+	d.selectRoute(l.start + row)
 	return true
 }
 
@@ -168,6 +200,9 @@ func (d *TunnelOverview) Point(w, h, y int) bool {
 func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 	l := d.layout(w, h)
 	sections := []string{d.stats(w, l.stats, shells, jobs)}
+	series := &d.series
+	scope := theme.CountLabel(d.hostCount, "host", "hosts") + " · " +
+		theme.CountLabel(len(d.routes), "route", "routes")
 	routeTitle := "Plan your first route · r"
 	art := "  No configured routes. Press r to plan one from a saved connection."
 	if len(d.routes) == 0 && d.suggested.id != "" {
@@ -177,41 +212,55 @@ func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 			"Choose a listener",
 			"Choose a service",
 		)
-		art = renderRoute(nodes, links, w-2, l.art, -d.frame-2, -1)
+		art = renderRoute(nodes, links, w-2, l.art, d.frame, -1)
 	}
 	if len(d.routes) > 0 {
 		r := d.routes[d.index]
 		t := r.tunnel
-		nodes, links := d.services.scene(r.gateway, t)
-		frame := -d.frame - 2
+		nodes, links := d.services.monitorScene(r.gateway, t, d.reveal)
 		state := "Preview"
 		rt := d.runtimes[r.key]
 		if rt.Recovering() {
 			state = recoveryDetail(rt)
 		}
 		if rt.Status == tunnel.StatusActive {
-			state, frame = "Live", d.frame
-			if d.runtimes[r.key].Paused {
+			state = "Live"
+			clients := theme.CountLabel(int(rt.ActiveConns), "client", "clients")
+			scope = clients + " · " + gatewayLabel(rt)
+			if w < 78 {
+				scope = gatewayLabel(rt)
+			}
+			if rt.Paused {
 				state = "Paused"
 			}
 		}
 		routeTitle = state + " · " + strings.ToUpper(string(t.Type)) + " · " + theme.Label(t.Name)
-		if w >= 72 {
+		if w >= 104 {
 			routeTitle += " · " + routeLegend(t.Type)
 		}
-		art = renderRoute(nodes, links, w-2, l.art, frame, -1)
+		if rt.Status == tunnel.StatusActive && w >= 44 {
+			routeTitle = theme.Clip(routeTitle, w-lipgloss.Width(scope)-10)
+		}
+		art = renderScene(nodes, links, w-2, l.art, d.frame, -1, rt.Rate)
+		if d.perRoute {
+			series = &d.routeSeries
+			columns := chartWidth(w)
+			if l.graphs == 6 {
+				columns = (w/2 - 4) / 2
+			}
+			series.refresh(tunnel.GetEngine(), r.key, rt, columns)
+		}
 	}
-	scope := fmt.Sprintf("%d hosts · %d routes", d.hostCount, len(d.routes))
 	sections = append(sections, theme.Panel(w, l.art+2, routeTitle, scope, art, false))
 	if l.graphs == 6 {
 		left := w / 2
 		sections = append(sections, lipgloss.JoinHorizontal(lipgloss.Top,
-			d.series.bars(left, "Forward", 0), d.series.bars(w-left, "Reply", 1)))
+			series.bars(left, "Forward", 0), series.bars(w-left, "Reply", 1)))
 	} else if l.graphs > 0 {
 		sections = append(
 			sections,
-			d.series.chart(w, "Forward", 0),
-			d.series.chart(w, "Reply  ", 1),
+			series.chart(w, "Forward", 0),
+			series.chart(w, "Reply  ", 1),
 		)
 	}
 	sections = append(sections, d.table(w, l))
@@ -281,55 +330,6 @@ func (d *TunnelOverview) table(w int, l overviewLayout) string {
 	}
 	return theme.Panel(w, l.table, title, pos, strings.Join(rows, "\n"), true)
 }
-
-// bars draws a bounded, independently scaled four-row history in bytes/sec.
-func (s trafficSeries) bars(w int, label string, index int) string {
-	samples := s.history[index]
-	width := max(1, (w-4)/2)
-	samples = samples[max(0, len(samples)-width):]
-	peak := int64(1)
-	for _, n := range samples {
-		peak = max(peak, n)
-	}
-	value := "Sampling…"
-	if len(samples) > 0 {
-		value = formatBytes(samples[len(samples)-1]) + "/s"
-	}
-	color := theme.P.Accent
-	if index == 1 {
-		color = theme.P.Link
-	}
-	var rows []string
-	for y := 3; y >= 0; y-- {
-		var line strings.Builder
-		for i := 0; i < width; i++ {
-			amount := int64(0)
-			if offset := i + len(samples) - width; offset >= 0 {
-				amount = samples[offset]
-			}
-			level := int(float64(amount)*8/float64(peak)) - 2*y
-			symbol := "  "
-			switch {
-			case level > 1:
-				symbol = "██"
-			case level == 1:
-				symbol = "▄▄"
-			case y == 0:
-				symbol = "··"
-			case i%5 == 0:
-				symbol = "· "
-			}
-			if theme.Plain() {
-				symbol = asciiBars.Replace(symbol)
-			}
-			line.WriteString(symbol)
-		}
-		rows = append(rows, " "+theme.Ink(color).Render(line.String()))
-	}
-	return theme.Panel(w, 6, label+" · B/s", value, strings.Join(rows, "\n"), false)
-}
-
-var asciiBars = strings.NewReplacer("█", "#", "▄", "=", "·", ".")
 
 // SelectedProxy returns the selected dynamic route's scoped key and display name.
 func (d *TunnelOverview) SelectedProxy() (key, name string) {

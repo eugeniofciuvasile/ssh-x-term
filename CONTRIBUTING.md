@@ -56,6 +56,7 @@ proxy changes and locked vaults. The VM also checks actual forwarding after tran
 ```sh
 go test -race -count=5 ./internal/tunnel
 go test -race -run Recovery ./internal/config ./internal/tunnel ./internal/ui/...
+go test -race -run 'Route|Metrics|GatewayTiming|Inspection' ./internal/tunnel ./internal/ui/...
 go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
 go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Password$' -fuzztime=15s
 ```

@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -120,9 +121,14 @@ func centerCell(text string, width int) string {
 	return theme.Fit(strings.Repeat(" ", left)+text, width)
 }
 
-// renderRoute draws the planner and live topology from the same three nodes.
-// Animation illustrates direction. Only the traffic counters represent I/O.
+// renderRoute draws the planner without suggesting that a listener is active.
 func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int) string {
+	return renderScene(nodes, links, w, h, frame, selected, tunnel.RateSample{})
+}
+
+func renderScene(
+	nodes [3]routeNode, links [2]string, w, h, frame, selected int, rate tunnel.RateSample,
+) string {
 	if w < 84 || h < 9 {
 		var rows []string
 		for i, n := range nodes {
@@ -140,5 +146,5 @@ func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int)
 		}
 		return theme.Frame(strings.Join(rows, "\n"), w, h)
 	}
-	return routeCity(nodes, links, w, h, frame, selected)
+	return routeCity(nodes, links, w, h, frame, selected, rate)
 }

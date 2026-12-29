@@ -262,6 +262,11 @@ def terminal_checks(work, proxy_port):
         print("PASS  TUI SFTP directory", flush=True)
         press("T", "Saved tunnels")
         press("Space", "Live · DYNAMIC")
+        press("Tab", "Selected route")
+        wait("SSH RTT")
+        wait(" ms")
+        press("Tab", "All SXT traffic")
+        print("PASS  TUI route charts and gateway RTT", flush=True)
         press("C-l", "Live clients")
         with request() as first, request() as second:
             if "echo.vm.test" in wait("Clients · 2"):

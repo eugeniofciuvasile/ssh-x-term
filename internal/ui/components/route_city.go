@@ -3,32 +3,35 @@ package components
 import (
 	"strings"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
 // routeCity draws in cells so the skyline, sprites and links share the same
 // projection. The skyline is deterministic across frames and resizes.
-func routeCity(nodes [3]routeNode, links [2]string, w, h, frame, selected int) string {
+func routeCity(
+	nodes [3]routeNode, links [2]string, w, h, frame, selected int, rate tunnel.RateSample,
+) string {
 	if !theme.Motion {
 		frame = -1
 	}
 	base := h - 3
+	reverse := nodes[0].icon == service
 	centers := [3]int{w / 6, w / 2, w - w/6 - 1}
 	rows := []string{nodeLabels(nodes, w, selected, 0)}
 	for y := 1; y <= base; y++ {
-		ambient := frame
-		if ambient < -1 {
-			ambient = -frame - 2
-		}
-		row := skyline(y, w, base, ambient)
+		row := skyline(y, w, base, frame)
 		for j, protocol := range links {
 			left, right := centers[j]+8, centers[j+1]-8
 			if y == base-3 {
 				text := centerCell(protocol, right-left)
 				copy(row[left:right], []rune(text))
 			}
-			if y == base-2 {
-				signal(row[left:right], frame, j)
+			switch y {
+			case base - 2:
+				signal(row[left:right], frame, reverse, rate.Forward > 0)
+			case base - 1:
+				signal(row[left:right], frame, !reverse, rate.Reply > 0)
 			}
 		}
 		for i, n := range nodes {
@@ -38,6 +41,9 @@ func routeCity(nodes [3]routeNode, links [2]string, w, h, frame, selected int) s
 				sprite = asciiSprites[n.icon]
 			}
 			line := y - base + 5
+			if line == 2 && n.icon == workstation && frame >= 0 && frame%8 < 4 {
+				sprite[line] = strings.Replace(sprite[line], ">_", "> ", 1)
+			}
 			if line >= 0 {
 				copy(row[x:x+16], []rune(centerCell(sprite[line], 16)))
 			}
@@ -87,7 +93,7 @@ func skyline(y, w, base, frame int) []rune {
 				row[x] = '|'
 			} else if (x+y)%2 == 0 {
 				row[x] = '.'
-				if frame >= 0 && (block*3+y*5+frame/5)%11 == 0 {
+				if frame >= 0 && (block*3+y*5+(frame+4)/5)%11 == 0 {
 					row[x] = '+'
 				}
 			}
@@ -98,28 +104,31 @@ func skyline(y, w, base, frame int) []rune {
 	return row
 }
 
-// Two illustrative pulses meet and flare. No packet data is read here.
-func signal(path []rune, frame, index int) {
-	line, pulse, flash := '─', '◆', '✦'
-	left, right := '◀', '▶'
+// A moving marker means bytes were counted during the latest interval.
+// Arrowheads remain visible when idle. Marker speed carries no measurement.
+func signal(path []rune, frame int, reverse, active bool) {
+	line, marker, arrow := '─', '◆', '▶'
 	if theme.Plain() {
-		line, pulse, flash = '-', 'o', '*'
-		left, right = '<', '>'
+		line, marker, arrow = '-', 'o', '>'
 	}
 	for i := range path {
 		path[i] = line
 	}
-	path[0], path[len(path)-1] = left, right
-	path = path[1 : len(path)-1]
-	if frame < 0 {
-		return
+	if reverse {
+		arrow = '◀'
+		if theme.Plain() {
+			arrow = '<'
+		}
+		path[0] = arrow
+	} else {
+		path[len(path)-1] = arrow
 	}
-	n := len(path)
-	x := (frame + index*n/2) % n
-	other := n - 1 - x
-	path[x], path[other] = pulse, pulse
-	if x-other >= -1 && x-other <= 1 {
-		path[x], path[other] = flash, flash
+	if frame >= 0 && active && len(path) > 2 {
+		x := 1 + frame%(len(path)-2)
+		if reverse {
+			x = len(path) - 1 - x
+		}
+		path[x] = marker
 	}
 }
 
@@ -130,12 +139,17 @@ func tintRow(row []rune, nodes [3]routeNode, centers [3]int, y, base int) string
 	start := 0
 	for x, r := range row {
 		c := theme.P.Line
-		if r == '+' || r == '✦' || r == '*' {
+		if r == '+' {
 			c = theme.P.Gold
 		}
-		if y == base-2 && x >= centers[0] && x < centers[2] {
-			c = theme.P.Accent
-			if r == '✦' || r == '*' {
+		if x >= centers[0] && x < centers[2] {
+			switch y {
+			case base - 2:
+				c = theme.P.Accent
+			case base - 1:
+				c = theme.P.Link
+			}
+			if r == '◆' || r == 'o' {
 				c = theme.P.Gold
 			}
 		}

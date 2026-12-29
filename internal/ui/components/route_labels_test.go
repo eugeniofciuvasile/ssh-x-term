@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
@@ -25,6 +27,15 @@ func TestRemoteServiceAndListener(t *testing.T) {
 	graph := NewTunnelGraphView(hosts[0], 0)
 	graph.SetServiceNames(hosts)
 	overview := NewTunnelOverview(hosts, hosts[0].ID)
+	graph.SetSize(118, 34)
+	for _, screen := range []string{graph.View(), overview.View(118, 34, 0, 0)} {
+		if !strings.Contains(screen, "Hidden") || strings.Contains(screen, "Store") ||
+			strings.Contains(screen, rule.TargetHost) {
+			t.Fatal("fixed destination visible before reveal", screen)
+		}
+	}
+	overview.ToggleService()
+	graph.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("V")})
 	for _, width := range []int{56, 118, 180} {
 		graph.SetSize(width, 34)
 		for _, screen := range []string{graph.View(), overview.View(width, 34, 0, 0)} {

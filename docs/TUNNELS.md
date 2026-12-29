@@ -46,7 +46,8 @@ app.internal:80  ↔ TCP ↔ This computer  ↔ SSH ↔  gateway:9999
 Clients connect to the gateway. Requests travel from right to left over SSH
 to this computer, which opens a TCP connection to the service. Replies travel
 back from left to right. A local forward has the listener on the left.
-A service name is shown if its address matches exactly one loaded profile.
+Press **V** in the overview or topology to reveal a fixed service. A name appears
+if its address matches exactly one loaded profile.
 This is a display hint. The configured service address and port stay unchanged.
 
 A bind such as `0.0.0.0:9999` requests all IPv4 interfaces on the listener.
@@ -209,13 +210,51 @@ The dashboard does not collect host CPU, memory, or traffic from other programs.
 - **Space** toggles the selected listener. **g** opens its detailed graph.
 - **r** starts the planner. **Esc** returns to Hosts.
 
-Forward and reply charts use counter deltas divided by elapsed sample time.
-Each chart scales independently across its visible history. Sampling starts
-when you open the screen. A restarted listener gets a new baseline. A moving
-pulse or spark illustrates direction and does not indicate a real packet,
-collision or error. Inspection stays off until you explicitly enable it on a
-single graph. Use reduced motion or plain glyphs in Settings for simpler
-rendering. Small windows use a compact route summary.
+## Route measurements
+
+Press **Tab** in System overview to switch between **All SXT traffic** and
+**Selected route**. The top counters always cover the whole process. The map
+follows the selection, including in the all-traffic view.
+
+- **Forward** measures bytes from clients toward the service. **Reply** measures
+  bytes back to clients. On a reverse tunnel the forward lane points left.
+- Each moving diamond means the latest interval had traffic in that direction.
+  Its speed is decorative. The skyline and cursor can animate while idle.
+  Choose **Settings → Motion → Reduced** for a static diagram. Rates still update.
+- The number beside a chart is its latest rate. SXT divides byte changes by
+  elapsed time. Each chart scales independently. When samples share a column,
+  the tallest peak wins. Narrow terminals use compact charts.
+- **SSH RTT** measures how long the selected gateway takes to answer an SSH
+  request on the current connection. It includes any jumps, proxy, queueing
+  and server processing. It cannot confirm whether the final service is up.
+
+### Timing and retention
+
+**Settings → Gateway timing** defaults to **On**. While viewing the selected
+live route in the overview or topology, SXT sends at most one SSH keepalive
+request every ten seconds. An SSH rejection also confirms a round trip.
+A probe never dials a separate address. SXT ignores replies taking more than
+five seconds and expires a reading after fifteen seconds. A dash means no fresh
+reading. A pending probe blocks further probes on that listener. Switching
+timing off clears readings and stops new requests. Configured SSH keepalives
+remain independent.
+
+**Settings → Route history** offers **Off**, **1**, **5**, **15** or **30 minutes**.
+The default is five minutes. Each active listener samples rates about once per
+second, including while you use other screens. Shortening the window takes
+effect on save. **Off** clears retained route samples and keeps current rates.
+Stopping a listener, reconnecting or exiting SXT clears its history. The
+all-traffic chart keeps up to 60 samples while System overview is open.
+
+History stays in memory and contains only times and rates. **V** reveals or
+hides the selected fixed service. Changing routes hides it again. Gateway
+addresses, listener addresses and user-defined names remain visible. The
+planner and manager show configuration details. For individual SOCKS5
+destinations, use [live proxy clients](#live-proxy-clients).
+
+Monitoring never enables packet inspection. Press **x** on a running route's
+topology only when authorized. Switching routes or losing the transport ends
+inspection and clears captured samples.
 
 ## Listener recovery
 

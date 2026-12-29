@@ -150,14 +150,17 @@ class Tour:
 
     def routes(self, port):
         if not self.tunnels:
-            self.chapter("Monitor tunnels across the workspace", "T     Space")
+            self.chapter("Monitor tunnels across the workspace", "T     Space     Tab")
         self.keys("T")
         self.wait("Saved tunnels")
         self.pause(1.0)
         self.keys("Space")
         self.wait("Live · LOCAL · Metrics stream")
         with traffic(port):
-            self.pause(6)
+            self.pause(2)
+            self.keys("Tab")
+            self.wait("Selected route")
+            self.pause(4)
             self.preview(3.2)
             self.keys("Down")
             self.pause(1.25)
@@ -263,13 +266,16 @@ class Tour:
         self.keys("Escape", "Escape")
         self.wait("Connections")
 
-        self.chapter("Monitor live tunnels", "T    Space")
+        self.chapter("Monitor live tunnels", "T    Space    Tab")
         self.keys("T")
         self.wait("Saved tunnels")
         self.keys("Space")
         self.wait("Live · LOCAL")
         with traffic(port):
-            self.pause(6.7)
+            self.pause(2)
+            self.keys("Tab")
+            self.wait("Selected route")
+            self.pause(4.7)
             self.preview(4.0)
         self.keys("Space")
         self.wait("Tunnel stopped")
@@ -554,7 +560,7 @@ set -g allow-rename off
             if mobile:
                 tour.chapter("Find favorite hosts", "Tab")
             elif tunnels:
-                tour.chapter("Monitor tunnels across the workspace", "T     Space")
+                tour.chapter("Monitor tunnels across the workspace", "T     Space     Tab")
             else:
                 tour.chapter("Browse favorites, pins and tags", "Tab     Tags")
             time.sleep(0.7)

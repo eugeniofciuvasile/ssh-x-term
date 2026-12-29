@@ -2,9 +2,7 @@ package tunnel
 
 import (
 	"context"
-	"fmt"
 	"io"
-	"log"
 	"net"
 	"strconv"
 	"sync"
@@ -31,6 +29,8 @@ const (
 
 // RuntimeInfo contains real-time status and traffic statistics of a tunnel.
 type RuntimeInfo struct {
+	Rate        RateSample
+	GatewayRTT  time.Duration
 	Config      config.TunnelConfig
 	Status      Status
 	ActiveConns int64
@@ -67,6 +67,7 @@ type TrafficPacket struct {
 
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
+	metrics     routeMetrics
 	proxy       *Proxy
 	ctx         context.Context
 	bind        Binding
@@ -92,8 +93,10 @@ type activeTunnel struct {
 
 // Engine manages the lifecycle of all SSH tunnels.
 type Engine struct {
-	tunnels map[string]*activeTunnel
-	mu      sync.RWMutex
+	retention time.Duration
+	timing    bool
+	tunnels   map[string]*activeTunnel
+	mu        sync.RWMutex
 }
 
 var globalEngine *Engine
@@ -131,9 +134,11 @@ func (at *activeTunnel) stop() {
 
 func (at *activeTunnel) stopStreams() {
 	at.closeOnce.Do(func() {
-		at.mu.RLock()
+		at.mu.Lock()
+		at.metrics = routeMetrics{}
+		at.inspect(false)
 		listener, client := at.listener, at.sshClient
-		at.mu.RUnlock()
+		at.mu.Unlock()
 		// Interrupt any outstanding SSH request before closing the listener.
 		if client != nil {
 			client.Close()
@@ -163,6 +168,8 @@ func (at *activeTunnel) runtimeInfo() RuntimeInfo {
 	at.mu.RLock()
 	defer at.mu.RUnlock()
 	return RuntimeInfo{
+		Rate:        at.metrics.latest,
+		GatewayRTT:  at.metrics.gateway.latency(time.Now()),
 		Config:      at.config,
 		Status:      at.status,
 		ActiveConns: atomic.LoadInt64(&at.activeConns),
@@ -199,6 +206,15 @@ func (e *Engine) StopAll() {
 	}
 }
 
+// Keep the target and any untrusted server response out of the dashboard.
+func (at *activeTunnel) serviceFailure() {
+	at.mu.Lock()
+	defer at.mu.Unlock()
+	if at.status == StatusActive && at.ctx.Err() == nil {
+		at.lastError = "Service unavailable. Check the target and forwarding policy."
+	}
+}
+
 // runLocalForward handles Local Port Forwarding (-L)
 func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 	listener := at.listener
@@ -222,10 +238,7 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 
 			remoteConn, err := at.sshClient.SSHClient().DialContext(ctx, "tcp", targetAddr)
 			if err != nil {
-				log.Printf("[Tunnel %s] Dial to %s failed: %v", at.config.Name, targetAddr, err)
-				at.mu.Lock()
-				at.lastError = fmt.Sprintf("Dial to %s failed: %v", targetAddr, err)
-				at.mu.Unlock()
+				at.serviceFailure()
 				return
 			}
 			defer remoteConn.Close()
@@ -258,12 +271,7 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 
 			localConn, err := (&net.Dialer{}).DialContext(ctx, "tcp", targetAddr)
 			if err != nil {
-				log.Printf(
-					"[Remote Tunnel %s] Local dial to %s failed: %v",
-					at.config.Name,
-					targetAddr,
-					err,
-				)
+				at.serviceFailure()
 				return
 			}
 			defer localConn.Close()

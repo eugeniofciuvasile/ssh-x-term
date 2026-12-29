@@ -149,6 +149,7 @@ func (m *Model) Init() tea.Cmd {
 	}
 	m.connectionList.Upstreams = m.upstreams
 	m.settings = settings
+	applyMetrics(settings)
 	m.current = appearance(settings)
 	m.preview(m.current)
 	m.startupVault = settings.Startup == "bitwarden"

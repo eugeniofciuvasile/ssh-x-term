@@ -151,9 +151,11 @@ func TestQEMU(t *testing.T) {
 		}
 	})
 	t.Run("SOCKS5", func(t *testing.T) {
-		e, id, at := startDynamic(t, host)
+		e, rule := startRecoverable(t, host)
+		e.ConfigureMetrics(time.Minute, true)
+		id := host.TunnelKey(rule.ID)
 		p := e.Proxy(id)
-		addr := at.listener.Addr().String()
+		addr := ListenerFor(host.Host, rule).Address()
 		request := func(port byte, code byte) net.Conn {
 			c := dynamicClient(t, addr)
 			buf := append([]byte{5, 1, 0, 3, 12}, []byte("echo.vm.test")...)
@@ -164,12 +166,24 @@ func TestQEMU(t *testing.T) {
 			return c
 		}
 		request(23, 1).Close() // Denied by the guest's PermitOpen policy.
+		waitClients(t, p, 0)
 		first := request(22, 0)
-		second := request(22, 0)
+		second := dynamicClient(t, addr)
+		if _, err := second.Write([]byte{5, 1, 0, 1, 127, 0, 0, 1, 0, 22}); err != nil {
+			t.Fatal(err)
+		}
+		readReply(t, second, []byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
 		readReply(t, first, []byte("SSH-2.0-OpenSSH"))
 		clients := waitClients(t, p, 2)
+		revealed, ok := p.Snapshot(true)
+		if !ok || revealed.Clients[0].Destination == revealed.Clients[1].Destination {
+			t.Fatal("expected distinct client destinations")
+		}
 		var oldest uint64
 		for _, c := range clients {
+			if c.Destination != "" {
+				t.Fatal("unmasked client")
+			}
 			if oldest == 0 || c.ID < oldest {
 				oldest = c.ID
 			}
@@ -181,6 +195,19 @@ func TestQEMU(t *testing.T) {
 			t.Fatal("disconnect blocked")
 		}
 		readReply(t, second, []byte("SSH-2.0-OpenSSH"))
+		checkGatewayMetrics(t, e, id)
+		if rt := e.GetRuntimeInfo(id); rt.ActiveConns != 1 || !rt.Paused || rt.BytesOut < 30 {
+			t.Fatal("lost running client or reply counters")
+		}
+		dropTransport(t, e, id)
+		if _, err := io.Copy(io.Discard, second); os.IsTimeout(err) {
+			t.Fatal("second client survived transport loss")
+		}
+		e.RetryNow(id)
+		if rt := waitStatus(t, e, id, StatusActive); !rt.Paused || rt.ActiveConns != 0 {
+			t.Fatal("proxy resumed admission or retained old clients")
+		}
+		p = e.Proxy(id)
 		if !p.SetPaused(false) {
 			t.Fatal("resume failed")
 		}
@@ -222,7 +249,13 @@ func checkVMForwards(t *testing.T, host config.SSHConnection, reconnect bool) {
 	}
 	roundTripForward(t, l, local.BindPort)
 	if reconnect {
+		e.ConfigureMetrics(time.Minute, true)
 		for _, rule := range []config.TunnelConfig{remote, local} {
+			key := host.TunnelKey(rule.ID)
+			checkGatewayMetrics(t, e, key)
+			if rt := e.GetRuntimeInfo(key); rt.BytesIn != 7 || rt.BytesOut != 8 {
+				t.Fatal("expected 7 request and 8 reply bytes", rt.BytesIn, rt.BytesOut)
+			}
 			dropTransport(t, e, host.TunnelKey(rule.ID))
 		}
 		for _, rule := range []config.TunnelConfig{remote, local} {

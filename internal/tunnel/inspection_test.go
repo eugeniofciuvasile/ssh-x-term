@@ -10,7 +10,7 @@ import (
 )
 
 func TestInspectionRequiresOptInAndClears(t *testing.T) {
-	at := &activeTunnel{}
+	at := &activeTunnel{ctx: t.Context(), status: StatusActive, startedAt: time.Now()}
 	e := &Engine{tunnels: map[string]*activeTunnel{"one": at}}
 	at.RecordPacket(DirLocalToRemote, []byte("before"))
 	if len(e.GetRecentPackets("one")) != 0 {

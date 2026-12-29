@@ -236,20 +236,23 @@ guarantee its destination is reachable. Space also stops a pending start.
 
 ### Topology graph and traffic inspection
 
-The moving signals illustrate the route, including in preview mode. The listener status, client
-count, byte totals and recent rates come from the tunnel engine. Rate samples are collected only
-while the graph is open. Press **f** to freeze the tracer or inspector. Press **x** to start
-viewing payload samples. Leaving inspection or switching tunnels releases the previous sample
-history.
+Open **T** for the overview. **Tab** switches between aggregate and selected
+[route measurements](TUNNELS.md#route-measurements). Link markers show which
+directions carried traffic during the last interval. **V** reveals or hides
+a fixed service in the overview or topology.
 
+Press **x** to inspect a running listener. Leaving inspection, switching
+tunnels or losing transport clears the samples. Freezing only pauses the
+display. It leaves sampling and traffic running.
 
 | Key | Action |
 | --- | --- |
 | `Space` / `Enter` | Activate / Deactivate tunnel |
+| `V` | Reveal or hide the fixed service in the topology |
 | `x` | Toggle **Live Traffic Inspector** / Topology View |
 | `y` / `Ctrl+Y` | **Copy all captured packets to clipboard** |
 | `m` | Toggle Hex + ASCII Dump / ASCII Text Stream mode |
-| `f` | Pause / Resume live packet stream |
+| `f` | Freeze or resume the tracer and chart or packet display |
 | `c` | Clear packet capture buffer |
 | `←` / `→` | Switch between tunnels |
 | `↑` / `↓` / `PgUp` / `PgDn` | Scroll packet stream |

@@ -142,6 +142,7 @@ func (at *activeTunnel) fail(message string) {
 
 func (e *Engine) serve(parent context.Context, at *activeTunnel, plan *recovery) {
 	stop := context.AfterFunc(parent, at.stop)
+	go e.trackTraffic(at)
 	go func() {
 		switch at.config.Type {
 		case config.TunnelTypeLocal:

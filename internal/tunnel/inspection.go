@@ -2,15 +2,26 @@ package tunnel
 
 import "time"
 
-// SetInspection enables sampling only while the user is inspecting the
-// selected tunnel. Disabling it also releases all buffered samples.
-func (e *Engine) SetInspection(id string, enabled bool) {
+// SetInspection enables sampling only for the current active listener.
+// It returns its start time so a view can detect transport replacement.
+// Disabling inspection releases the buffered samples.
+func (e *Engine) SetInspection(id string, enabled bool) time.Time {
 	e.mu.RLock()
+	defer e.mu.RUnlock()
 	at := e.tunnels[id]
-	e.mu.RUnlock()
 	if at == nil {
-		return
+		return time.Time{}
 	}
+	at.mu.RLock()
+	defer at.mu.RUnlock()
+	if enabled && (at.status != StatusActive || at.ctx.Err() != nil) {
+		return time.Time{}
+	}
+	at.inspect(enabled)
+	return at.startedAt
+}
+
+func (at *activeTunnel) inspect(enabled bool) {
 	at.packetMu.Lock()
 	defer at.packetMu.Unlock()
 	at.inspecting = enabled

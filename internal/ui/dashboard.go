@@ -33,7 +33,11 @@ func (m *Model) openDashboard() tea.Cmd {
 
 func (m *Model) sampleDashboard(now time.Time) tea.Cmd {
 	d := m.dashboard
-	d.Sample(now, tunnel.GetEngine().ListAllRuntimes())
+	engine := tunnel.GetEngine()
+	if m.proxyClients == nil {
+		engine.MeasureGateway(d.SelectedKey())
+	}
+	d.Sample(now, engine.ListAllRuntimes())
 	delay := time.Second
 	if theme.Motion && m.proxyClients == nil {
 		delay = 120 * time.Millisecond
@@ -59,6 +63,10 @@ func (m *Model) dashboardKey(key string) tea.Cmd {
 	case "esc", "q", "T":
 		m.dashboard = nil
 		m.state = StateConnectionList
+	case "tab":
+		d.ToggleCharts()
+	case "V":
+		d.ToggleService()
 	case "up", "k":
 		d.Move(-1)
 	case "down", "j":

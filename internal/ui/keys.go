@@ -125,6 +125,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case StateConnectionList:
 		return m.hostKey(msg)
 	case StateTunnelOverview:
+		if msg.Paste {
+			return m, nil
+		}
 		return m, m.dashboardKey(msg.String())
 	case StateTunnelManager:
 		if msg.String() == "T" && !m.tunnelManager.Confirming() {

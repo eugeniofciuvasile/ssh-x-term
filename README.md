@@ -169,6 +169,10 @@ Reconnect interrupted clients when the listener returns.
 
 ### Topology graph and traffic inspection
 
+Press **T** for System overview. **Tab** switches between all traffic and the selected
+route. View [gateway round-trip times and recent rates](docs/TUNNELS.md#route-measurements)
+without recording payloads. Press **V** to reveal a fixed service.
+
 Press **g** in Tunnels for the topology. Press **x** to inspect traffic only when
 authorized. See [inspection controls](docs/WORKSPACE.md#topology-graph-and-traffic-inspection).
 

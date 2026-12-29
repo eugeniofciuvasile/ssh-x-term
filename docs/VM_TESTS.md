@@ -50,9 +50,12 @@ in the test image.
    and check that upload refuses an existing file. They send data in both directions
    through a local forward connected to a reverse listener on the guest. The recovery
    test closes both SSH transports, waits for the real retry timers and repeats the
-   round trip through the replacement listeners.
+   round trip through the replacement listeners. Both routes must report a gateway
+   round trip and count the exact request and reply lengths, excluding SSH probes.
 5. The SOCKS5 check uses a name defined only in the guest's hosts file. It exercises
-   an allowed service and a destination denied by OpenSSH policy. A protected listener
+   a denied destination and two allowed destinations. After pausing admission, it
+   disconnects one client, verifies the other still works, interrupts the transport
+   and confirms recovery preserves the pause and clears the clients. A protected listener
    recovers after transport loss, rejects anonymous access and a wrong password,
    accepts the test login and enforces a one-client limit.
    The Go test uses a mock keyring. The [Linux desktop check](../CONTRIBUTING.md#native-linux-desktop-check)
@@ -66,8 +69,9 @@ in the test image.
    The upstream fixtures check diagnostic stages for both proxy protocols and TLS.
 8. A private tmux server drives the real CLI and workspace. It checks the remote login,
    runs the SXT version command inside the guest, confirms a login diagnostic,
-   returns to Hosts, browses SFTP, starts a SOCKS5 route
-   and checks two clients. The test reveals and masks destinations, pauses admissions,
+   returns to Hosts, browses SFTP and starts a SOCKS5 route. It switches between
+   aggregate and selected charts and waits for an SSH round-trip measurement.
+   With two clients connected, it reveals and masks destinations, pauses admissions,
    verifies a third connection is refused, disconnects one client, reads from the other,
    resumes and stops. It compares the SSH config with the original fixture.
 

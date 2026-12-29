@@ -78,7 +78,7 @@ func (m *Model) header() string {
 		if m.inVault() {
 			provider = "Bitwarden"
 		}
-		left += theme.Muted("  /  " + provider + " routes · All SXT traffic")
+		left += theme.Muted("  /  " + provider + " routes · " + m.dashboard.ChartScope())
 	case StateTunnelManager, StateTunnelGraph:
 		if m.currentTunnelConn != nil {
 			left += theme.Muted("  /  ") + theme.Text(theme.Label(m.currentTunnelConn.Name))

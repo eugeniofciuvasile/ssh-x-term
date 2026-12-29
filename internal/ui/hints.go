@@ -198,12 +198,13 @@ func (m *Model) helpPairs() []string {
 		}
 		if key, _ := m.selectedProxy(); key != "" {
 			return hint(
-				"Ctrl+L", "Clients", "Space", "Toggle", "Enter", "Manage",
+				"Ctrl+L", "Clients", "Tab", "Charts", "Space", "Toggle", "Enter", "Manage",
 				"r", "Plan route", "g", "Topology", "Esc", "Hosts",
 			)
 		}
 		return hint(
-			"Enter", "Manage", "r", "Plan route", "Space", "Toggle", "g", "Topology",
+			"Enter", "Manage", "Tab", "Charts", "V", "Service", "g", "Topology",
+			"r", "Plan route", "Space", "Toggle",
 			"↑↓", "Select", "Esc", "Hosts",
 		)
 	case StateTunnelManager:
@@ -228,7 +229,7 @@ func (m *Model) helpPairs() []string {
 			return recovery
 		}
 		return hint(
-			"Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back",
+			"Space", "Toggle", "←→", "Switch", "V", "Service", "x", "Inspect", "Esc", "Back",
 			"f", "Freeze", "m", "Format", "y", "Copy",
 		)
 	case StateAddTunnel, StateEditTunnel:
