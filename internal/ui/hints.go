@@ -46,6 +46,9 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if m.upstreamMenu != nil {
+		return m.upstreamMenu.hints()
+	}
 	if m.proxyClients != nil {
 		return m.proxyClients.hints()
 	}
@@ -182,7 +185,8 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint(
 			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
-			"t", "Tunnels", "T", "Overview", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin",
+			"t", "Tunnels", "Ctrl+P", "Proxy", "T", "Overview", "w", "Layouts",
+			"Q", "Queue", "*", "Star", "f", "Pin",
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)
 	case StateTunnelOverview:

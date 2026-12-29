@@ -79,6 +79,7 @@ configuration examples.
 | `Enter` | Connect using your saved window preference |
 | `Space` | Resume the active tab |
 | `H` | Review or change host key verification for the selected profile |
+| `Ctrl+P` | Choose a reusable [upstream proxy](UPSTREAM.md) for the next connection |
 | `v` / `V` | Add the selected host as a column / row in the active tab |
 | `w` | Manage saved workspaces |
 | `Q` | View background transfers |

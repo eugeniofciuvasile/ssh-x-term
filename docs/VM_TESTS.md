@@ -54,7 +54,12 @@ in the test image.
    also rejects a wrong password, accepts the test login and enforces a one-client limit.
    The Go test uses a mock keyring. The [Linux desktop check](../CONTRIBUTING.md#native-linux-desktop-check)
    separately exercises saving and removing a password with a disposable system keyring.
-6. A private tmux server drives the real CLI and workspace. It checks the remote login,
+6. The upstream checks route a shell, SFTP and both forwarding directions through a
+   jump host with two different loopback proxies. One uses the authenticated SXT SOCKS5
+   listener with a guest-only name. The other accepts HTTP CONNECT over TLS only for
+   this guest's forwarded SSH port. A temporary certificate is trusted only in the
+   test process. The CLI inspection output must match its baseline plus the proxy summary.
+7. A private tmux server drives the real CLI and workspace. It checks the remote login,
    runs the SXT version command inside the guest, browses SFTP, starts a SOCKS5 route
    and checks two clients. The test reveals and masks destinations, pauses admissions,
    verifies a third connection is refused, disconnects one client, reads from the other,
@@ -77,6 +82,6 @@ Normal exit, failure and handled interrupts tear down tmux and QEMU and remove t
 temporary directory. An uncatchable process kill can require manual cleanup.
 
 The jump test reaches the same guest through a second SSH handshake. The file test uses
-a RAM-backed filesystem. This check covers neither an external upstream proxy nor a
+a RAM-backed filesystem. This check does not cover a third-party production proxy, a
 multi-machine DNS deployment, real vault accounts, physical disks, macOS or Windows.
 See [deployment checks](RELEASE_CHECKLIST.md#before-broad-deployment) for those trials.

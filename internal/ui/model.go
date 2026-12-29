@@ -44,7 +44,9 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
-	inspector *sshInspector
+	inspector    *sshInspector
+	upstreamMenu *upstreamMenu
+	upstreams    *config.Upstreams
 	// SystemConfigPath selects an optional shared SSH file before Init.
 	SystemConfigPath    string
 	credentialClipboard *credentialClipboard
@@ -137,6 +139,11 @@ func (m *Model) Init() tea.Cmd {
 		m.problem("Tags", err.Error())
 	}
 	m.connectionList.Tags = m.tags
+	m.upstreams, err = config.LoadUpstreams()
+	if err != nil {
+		m.problem("Upstream", err.Error())
+	}
+	m.connectionList.Upstreams = m.upstreams
 	m.settings = settings
 	m.current = appearance(settings)
 	m.preview(m.current)

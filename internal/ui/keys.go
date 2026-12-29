@@ -12,6 +12,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.alerts.open {
 		return m, m.notificationKey(msg)
 	}
+	if m.upstreamMenu != nil {
+		return m, m.upstreamKey(msg)
+	}
 	if m.proxyClients != nil {
 		return m, m.proxyKey(msg)
 	}

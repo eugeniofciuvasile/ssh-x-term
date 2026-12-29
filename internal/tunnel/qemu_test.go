@@ -115,6 +115,9 @@ func TestQEMU(t *testing.T) {
 		}
 	})
 	t.Run("forwards", func(t *testing.T) { checkVMForwards(t, host) })
+	for _, kind := range []string{config.SOCKS5, config.HTTPConnect} {
+		t.Run("upstream-"+kind, func(t *testing.T) { checkVMUpstream(t, store, host, kind) })
+	}
 	t.Run("protected-SOCKS5", func(t *testing.T) {
 		e, id, addr := protectedListener(t, host, 1)
 		p := e.Proxy(id)

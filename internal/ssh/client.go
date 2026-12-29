@@ -36,9 +36,13 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		}
 		chain = c.Options.Jumps
 	}
+	upstream, err := config.UpstreamFor(c)
+	if err != nil {
+		return nil, err
+	}
 	client := &Client{}
 	for _, hop := range chain {
-		next, err := dialEndpoint(ctx, hop, client.conn, true)
+		next, err := dialEndpoint(ctx, hop, client.conn, true, upstream)
 		if err != nil {
 			client.Close()
 			if ctx.Err() != nil {
@@ -62,7 +66,7 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		}
 		client.conn = next
 	}
-	target, err := dialEndpoint(ctx, c, client.conn, false)
+	target, err := dialEndpoint(ctx, c, client.conn, false, upstream)
 	if err != nil {
 		client.Close()
 		return nil, err
@@ -79,6 +83,7 @@ func dialEndpoint(
 	c config.SSHConnection,
 	parent *ssh.Client,
 	jump bool,
+	upstream *config.Upstream,
 ) (*ssh.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -149,11 +154,16 @@ func dialEndpoint(
 			}
 		},
 	}
-	dial := (&net.Dialer{}).DialContext
-	if parent != nil {
-		dial = parent.DialContext
+	var raw net.Conn
+	switch {
+	case parent != nil:
+		raw, err = dialTransport(ctx, parent.DialContext, o, addr)
+	case upstream != nil:
+		host, _, _ := net.SplitHostPort(addr)
+		raw, err = dialUpstream(ctx, *upstream, o, host, c.Port)
+	default:
+		raw, err = dialTransport(ctx, (&net.Dialer{}).DialContext, o, addr)
 	}
-	raw, err := dialTransport(ctx, dial, o, addr)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s: %w", addr, err)
 	}

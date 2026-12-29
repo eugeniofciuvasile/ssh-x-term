@@ -1,0 +1,116 @@
+package ssh
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"time"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+)
+
+// dialUpstream uses ConnectionAttempts for the TCP link only. The caller
+// keeps the original SSH endpoint for host key verification and authentication.
+func dialUpstream(
+	ctx context.Context, p config.Upstream, o *config.SSHOptions, host string, port int,
+) (net.Conn, error) {
+	if o.ConnectTimeout == 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+	}
+	target, err := proxyTarget(ctx, host, o.Network, p.LocalDNS)
+	if err != nil {
+		return nil, err
+	}
+	if port < 1 || port > 65535 {
+		return nil, errors.New("invalid SSH destination port")
+	}
+	link := *o
+	link.Network = "tcp"
+	raw, err := dialTransport(ctx, (&net.Dialer{}).DialContext, &link, p.Address())
+	if err != nil {
+		return nil, fmt.Errorf("upstream TCP connection: %w", err)
+	}
+	stop := context.AfterFunc(ctx, func() { raw.Close() })
+	conn, err := negotiateUpstream(ctx, raw, p, target, port)
+	if !stop() || ctx.Err() != nil {
+		raw.Close()
+		return nil, context.Cause(ctx)
+	}
+	if err != nil {
+		raw.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+func negotiateUpstream(
+	ctx context.Context, conn net.Conn, p config.Upstream, target string, port int,
+) (net.Conn, error) {
+	if p.TLS {
+		secured := tls.Client(conn, &tls.Config{ServerName: p.Host, MinVersion: tls.VersionTLS12})
+		if err := secured.HandshakeContext(ctx); err != nil {
+			return nil, errors.New("upstream TLS verification failed. Check proxy name and CA")
+		}
+		conn = secured
+	}
+	// Check the keyring only after verifying the proxy's TLS identity.
+	password, err := p.Password()
+	if err != nil {
+		return nil, err
+	}
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	switch p.Kind {
+	case config.SOCKS5:
+		if err := connectSOCKS(conn, target, port, p.User, password); err != nil {
+			return nil, err
+		}
+		return conn, nil
+	case config.HTTPConnect:
+		return connectHTTP(conn, target, port, p.User, password)
+	default:
+		return nil, errors.New("unsupported upstream protocol")
+	}
+}
+
+func proxyTarget(ctx context.Context, host, network string, local bool) (string, error) {
+	if !config.ValidProxyHost(host) {
+		return "", errors.New("invalid upstream destination")
+	}
+	family := "ip"
+	switch network {
+	case "tcp4":
+		family = "ip4"
+	case "tcp6":
+		family = "ip6"
+	case "tcp":
+	default:
+		return "", errors.New("unsupported upstream network")
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		if (family == "ip4" && !ip.Is4()) || (family == "ip6" && !ip.Is6()) {
+			return "", errors.New("SSH address family mismatch")
+		}
+		return ip.String(), nil
+	}
+	if !local {
+		if family != "ip" {
+			return "", errors.New("choose local DNS to enforce the configured SSH address family")
+		}
+		return host, nil
+	}
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, family, host)
+	if err != nil || len(ips) == 0 {
+		if ctx.Err() != nil {
+			return "", context.Cause(ctx)
+		}
+		return "", errors.New("local lookup of the first SSH endpoint failed")
+	}
+	return ips[0].String(), nil
+}

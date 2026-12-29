@@ -96,6 +96,7 @@ func (m *Model) actions() []action {
 			{"enter", "Connect"},
 			{"s", "Browse files with SFTP"},
 			{"t", "Manage tunnels"},
+			{"ctrl+p", "Upstream proxy · Direct / SOCKS5 / HTTP CONNECT"},
 			{"*", "Toggle favorite"},
 			{"f", "Toggle pin"},
 			{"r", "Rename"},

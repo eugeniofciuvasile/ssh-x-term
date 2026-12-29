@@ -36,6 +36,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(cmd, alarm)
 	}
 	if m.connectionList != nil {
+		m.connectionList.Upstreams = m.upstreams
 		m.connectionList.SearchKey = m.keyLabel(hostKeys, "/")
 		m.connectionList.TagsKey = m.keyLabel(hostKeys, "#")
 		m.connectionList.SortKey = m.keyLabel(hostKeys, "O")
@@ -78,6 +79,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case vaultTimeout:
 		return m, m.onVaultTimeout(msg, time.Now())
+	case upstreamResult:
+		m.finishUpstream(msg)
+		return m, nil
 	case proxyTick:
 		if m.proxyClients != nil && msg.owner == m.proxyClients {
 			return m, m.refreshProxyClients()

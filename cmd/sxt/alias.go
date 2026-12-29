@@ -27,6 +27,13 @@ func runAlias(alias, user, file, system string, inspect bool) error {
 		return err
 	}
 	if inspect {
+		proxy, err := config.UpstreamFor(c)
+		if err != nil {
+			return err
+		}
+		if proxy != nil {
+			fmt.Println("upstream", theme.Clean(proxy.Summary()))
+		}
 		o := c.Options
 		for _, row := range c.SSHSettings() {
 			if row.Key != "blocked" {

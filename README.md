@@ -116,6 +116,7 @@ an action. See [notifications](docs/CONTROLS.md#notifications) and [custom short
 
 Use **/** to search, **Tab** to cycle between all hosts, favorites and pins, and **Enter**
 to connect. Use **I** to inspect an imported alias or **u** for an alternate login.
+Press **Ctrl+P** on Hosts to choose an [upstream SOCKS5 or HTTP CONNECT proxy](docs/UPSTREAM.md).
 See [host shortcuts](docs/WORKSPACE.md#host-controls).
 
 ### Tags and categories

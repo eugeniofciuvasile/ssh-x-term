@@ -33,6 +33,7 @@ func TestIsolatedLinuxDesktop(t *testing.T) {
 	t.Run("Clipboard", exerciseClipboard)
 	t.Run("ProxyAddress", exerciseProxyClipboard)
 	t.Run("ProxyPassword", exerciseProxyPassword)
+	t.Run("Upstream", exerciseUpstreamKeyring)
 }
 
 func exerciseKeyring(t *testing.T) {
@@ -207,5 +208,34 @@ func exerciseProxyPassword(t *testing.T) {
 	}
 	if _, err := saved.ProxyPassword(rule); !errors.Is(err, config.ErrProxyKeyring) {
 		t.Fatal("keyring retained removed listener password")
+	}
+}
+
+func exerciseUpstreamKeyring(t *testing.T) {
+	s, err := config.LoadUpstreams()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := config.Upstream{
+		Name: "Test", Kind: config.HTTPConnect, Host: "proxy.invalid",
+		Port: 443, TLS: true, User: "example",
+	}
+	id, err := s.SaveProfile(p, "temporary-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := config.LoadUpstreams()
+	if err != nil || len(loaded.Profiles) != 1 {
+		t.Fatal("upstream not saved", err)
+	}
+	proxy := loaded.Profiles[0]
+	if got, err := proxy.Password(); err != nil || got != "temporary-fixture" {
+		t.Fatal("keyring read failed")
+	}
+	if err := loaded.Remove(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := proxy.Password(); err == nil {
+		t.Fatal("orphaned upstream password")
 	}
 }

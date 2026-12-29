@@ -6,6 +6,10 @@ tunnels use this engine. SXT never launches the system SSH or SFTP client. The o
 Bitwarden provider still uses `bw`. Opening another tmux window is a separate, optional user
 action.
 
+The [upstream picker](UPSTREAM.md) can route the first SSH connection through SOCKS5 or
+HTTP CONNECT, including an SSH jump chain. It reads a separate local catalog and leaves
+SSH config intact.
+
 ## Review without connecting
 
 Run these commands from the repository root with the Linux review build. The

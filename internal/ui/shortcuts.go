@@ -30,6 +30,7 @@ var bindings = []binding{
 	{hostKeys, "hosts.files", "s", "Browse files"},
 	{hostKeys, "hosts.dashboard", "T", "System overview"},
 	{hostKeys, "hosts.tunnels", "t", "Manage tunnels"},
+	{hostKeys, "hosts.upstream", "ctrl+p", "Upstream proxy"},
 	{hostKeys, "hosts.inspect", "I", "Inspect SSH settings"},
 	{hostKeys, "hosts.user", "u", "Connect as"},
 	{hostKeys, "hosts.add", "a", "Add host"},
@@ -114,7 +115,7 @@ func (m *Model) shellPrefixLabel() string {
 }
 
 func (m *Model) keyScope() string {
-	if m.proxyClients != nil || m.inspector != nil ||
+	if m.upstreamMenu != nil || m.proxyClients != nil || m.inspector != nil ||
 		m.challenge != nil || m.listenerPrompt != nil ||
 		m.tagMenu != nil || m.preferences != nil ||
 		m.trustEditor != nil ||
@@ -181,6 +182,8 @@ func actionKey(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyLeft}
 	case "right":
 		return tea.KeyMsg{Type: tea.KeyRight}
+	case "ctrl+d":
+		return tea.KeyMsg{Type: tea.KeyCtrlD}
 	case "ctrl+k":
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
 	case "ctrl+u":

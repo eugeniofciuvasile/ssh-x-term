@@ -142,6 +142,9 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.upstreamMenu != nil {
+		return m.upstreamMouse(x, y-1, delta, click)
+	}
 	if v := m.proxyClients; v != nil {
 		if v.confirming() {
 			d := v.dialog(m.width, m.height-2)
