@@ -125,6 +125,7 @@ func (e *Engine) reserve(
 	}
 	if t.Type == config.TunnelTypeDynamic {
 		at.proxy = newProxy(ctx, key, bind.Address())
+		at.proxy.limit = t.MaxClients
 	}
 	e.tunnels[key] = at
 	return at, nil

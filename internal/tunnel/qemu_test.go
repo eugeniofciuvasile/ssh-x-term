@@ -115,6 +115,24 @@ func TestQEMU(t *testing.T) {
 		}
 	})
 	t.Run("forwards", func(t *testing.T) { checkVMForwards(t, host) })
+	t.Run("protected-SOCKS5", func(t *testing.T) {
+		e, id, addr := protectedListener(t, host, 1)
+		p := e.Proxy(id)
+		proxyLogin(t, proxySocket(t, addr), "wrong", 1)
+		waitClients(t, p, 0)
+		client := proxySocket(t, addr)
+		proxyLogin(t, client, "fixture-secret", 0)
+		request := append([]byte{5, 1, 0, 3, 12}, []byte("echo.vm.test")...)
+		if _, err := client.Write(append(request, 0, 22)); err != nil {
+			t.Fatal(err)
+		}
+		readReply(t, client, []byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
+		readReply(t, client, []byte("SSH-2.0-OpenSSH"))
+		overflow := proxySocket(t, addr)
+		if n, err := overflow.Read(make([]byte, 1)); n != 0 || err == nil || timeoutError(err) {
+			t.Fatal("proxy did not enforce capacity")
+		}
+	})
 	t.Run("SOCKS5", func(t *testing.T) {
 		e, id, at := startDynamic(t, host)
 		p := e.Proxy(id)

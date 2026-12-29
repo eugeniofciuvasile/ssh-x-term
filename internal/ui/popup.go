@@ -90,6 +90,7 @@ func (item notification) badge() string {
 func (m *Model) popupRect() rect {
 	if (m.proxyClients != nil && m.proxyClients.confirming()) ||
 		(m.connectionForm != nil && m.connectionForm.Review() != nil) ||
+		(m.tunnelForm != nil && m.tunnelForm.ReviewingAccess()) ||
 		(m.queue.visible && m.queue.detail) ||
 		m.inspector != nil || m.loginPicker != nil || m.challenge != nil ||
 		m.listenerPrompt != nil ||

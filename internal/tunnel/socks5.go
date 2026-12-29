@@ -37,21 +37,23 @@ const (
 // HandleSOCKS5Conn negotiates TCP CONNECT through an established SSH gateway.
 // The caller owns both the accepted socket and any returned stream.
 func HandleSOCKS5Conn(client net.Conn, gateway *ssh.Client) (net.Conn, error) {
-	return openSOCKS5(context.Background(), client, gateway.DialContext)
+	return openSOCKS5(context.Background(), client, gateway.DialContext, nil)
 }
 
 type socksDial func(context.Context, string, string) (net.Conn, error)
 
 // openSOCKS5 shares one setup budget across every read, reply and channel open.
 // The tunnel owns the client socket and closes it on shutdown, including mid-read.
-func openSOCKS5(parent context.Context, client net.Conn, dial socksDial) (net.Conn, error) {
+func openSOCKS5(
+	parent context.Context, client net.Conn, dial socksDial, auth *proxyAuth,
+) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(parent, socks5SetupTimeout)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 	if err := client.SetDeadline(deadline); err != nil {
 		return nil, err
 	}
-	target, err := negotiateSOCKS5(client)
+	target, err := negotiateSOCKS5(client, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +82,7 @@ func openSOCKS5(parent context.Context, client net.Conn, dial socksDial) (net.Co
 
 // Read only the greeting and request. A client may already have sent data
 // for the destination in the same TCP segment.
-func negotiateSOCKS5(client io.ReadWriter) (string, error) {
+func negotiateSOCKS5(client io.ReadWriter, auth *proxyAuth) (string, error) {
 	var greeting [2]byte
 	if _, err := io.ReadFull(client, greeting[:]); err != nil {
 		return "", err
@@ -92,11 +94,16 @@ func negotiateSOCKS5(client io.ReadWriter) (string, error) {
 	if _, err := io.ReadFull(client, methods); err != nil {
 		return "", err
 	}
-	if bytes.IndexByte(methods, socks5AuthNone) < 0 {
+	method := auth.method()
+	if bytes.IndexByte(methods, method) < 0 {
 		_, _ = client.Write([]byte{socks5Version, socks5NoMethod})
 		return "", errors.New("no compatible SOCKS5 authentication method")
 	}
-	if _, err := client.Write([]byte{socks5Version, socks5AuthNone}); err != nil {
+	if _, err := client.Write([]byte{socks5Version, method}); err != nil {
+		return "", err
+	}
+
+	if err := auth.authenticate(client); err != nil {
 		return "", err
 	}
 

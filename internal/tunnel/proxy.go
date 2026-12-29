@@ -20,9 +20,11 @@ type ProxyClient struct {
 
 // ProxySnapshot contains only live clients of one listener instance.
 type ProxySnapshot struct {
-	Address string
-	Paused  bool
-	Clients []ProxyClient
+	MaxClients       int
+	PasswordRequired bool
+	Address          string
+	Paused           bool
+	Clients          []ProxyClient
 }
 
 type proxyClient struct {
@@ -37,6 +39,8 @@ type proxyClient struct {
 // Proxy owns the clients of a single listener start. A handle never transfers
 // to a replacement listener, even if the saved route and port are identical.
 type Proxy struct {
+	limit        int
+	auth         *proxyAuth
 	ctx          context.Context
 	key, address string
 	mu           sync.Mutex
@@ -92,6 +96,7 @@ func (p *Proxy) Snapshot(reveal bool) (ProxySnapshot, bool) {
 	}
 	s := ProxySnapshot{
 		Address: p.address, Paused: p.paused,
+		MaxClients: p.limit, PasswordRequired: p.auth != nil,
 		Clients: make([]ProxyClient, 0, len(p.clients)),
 	}
 	for _, c := range p.clients {
@@ -144,7 +149,7 @@ func (p *Proxy) Disconnect(id uint64) bool {
 func (p *Proxy) admit() *proxyClient {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.paused || p.ctx.Err() != nil {
+	if p.paused || p.ctx.Err() != nil || (p.limit > 0 && len(p.clients) >= p.limit) {
 		return nil
 	}
 	p.next++
@@ -191,7 +196,7 @@ func (e *Engine) serveDynamic(at *activeTunnel, c *proxyClient, client net.Conn)
 		at.proxy.mu.Unlock()
 		return at.sshClient.SSHClient().DialContext(ctx, network, target)
 	}
-	stream, err := openSOCKS5(c.ctx, client, dial)
+	stream, err := openSOCKS5(c.ctx, client, dial, at.proxy.auth)
 	if err != nil {
 		return
 	}

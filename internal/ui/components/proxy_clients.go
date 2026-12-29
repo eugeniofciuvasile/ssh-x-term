@@ -18,6 +18,7 @@ var proxyOrders = [...]string{"ID", "Rate", "Bytes", "Newest", "State"}
 // ProxyTable displays the live clients of one listener. Only the current
 // sample survives a refresh. Rate comparisons use IDs, never row positions.
 type ProxyTable struct {
+	Limit        int
 	rows         []proxyRow
 	at           time.Time
 	index, order int

@@ -32,6 +32,7 @@ func TestIsolatedLinuxDesktop(t *testing.T) {
 	t.Run("Keyring", exerciseKeyring)
 	t.Run("Clipboard", exerciseClipboard)
 	t.Run("ProxyAddress", exerciseProxyClipboard)
+	t.Run("ProxyPassword", exerciseProxyPassword)
 }
 
 func exerciseKeyring(t *testing.T) {
@@ -158,5 +159,53 @@ func exerciseProxyClipboard(t *testing.T) {
 	m.Update(actionKey("ctrl+y"))
 	if got, err := clipboard.ReadAll(); err != nil || got != "leave intact" {
 		t.Fatal("inactive proxy overwrote the clipboard", err)
+	}
+}
+
+func exerciseProxyPassword(t *testing.T) {
+	// Use a real system keyring on the temporary desktop. Only the fixture
+	// password is entered through the form. Nothing is copied to the clipboard.
+	m := inputFixture(t)
+	defer m.Close()
+	c := config.SSHConnection{ID: "gateway", Name: "Gateway", Host: "gateway.invalid", Port: 22}
+	if err := m.sshConfigManager.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	m.connectionList.SetConnections(m.storageBackend.ListConnections())
+	press := func(key string) { m.Update(actionKey(key)) }
+	keys := []string{"t", "ctrl+p", "ctrl+k", "ctrl+u", "3", "ctrl+p", "local-user", "tab"}
+	for _, k := range keys {
+		press(k)
+	}
+	const secret = "synthetic-listener-password"
+	press(secret)
+	if strings.Contains(m.View(), secret) {
+		t.Fatal("password visible in editor")
+	}
+	press("ctrl+s")
+	_, save := m.Update(actionKey("ctrl+s"))
+	if save == nil || !m.loading {
+		t.Fatal("save not submitted")
+	}
+	batch := save().(tea.BatchMsg)
+	m.Update(batch[len(batch)-1]())
+	if err := m.sshConfigManager.Load(); err != nil {
+		t.Fatal(err)
+	}
+	saved := m.sshConfigManager.ListConnections()[0]
+	if len(saved.Tunnels) != 1 {
+		t.Fatal("missing proxy after save")
+	}
+	rule := saved.Tunnels[0]
+	got, err := saved.ProxyPassword(rule)
+	if err != nil || got != secret || rule.MaxClients != 3 {
+		t.Fatal("wrong listener secret or limit", err)
+	}
+	_, err = config.SaveTunnel(m.storageBackend, saved, config.TunnelConfig{}, rule.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saved.ProxyPassword(rule); !errors.Is(err, config.ErrProxyKeyring) {
+		t.Fatal("keyring retained removed listener password")
 	}
 }

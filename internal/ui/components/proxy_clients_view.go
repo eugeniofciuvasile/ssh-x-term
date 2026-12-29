@@ -97,6 +97,9 @@ func (v *ProxyTable) View(
 ) string {
 	l := v.layout(w, h)
 	status := theme.Ink(theme.P.Good).Render("● Accepting")
+	if v.Limit > 0 && len(v.rows) >= v.Limit {
+		status = theme.Ink(theme.P.Gold).Render("● At capacity")
+	}
 	if paused {
 		status = theme.Ink(theme.P.Gold).Render("○ Paused · new clients refused")
 	}
@@ -123,6 +126,9 @@ func (v *ProxyTable) View(
 		rows = append(rows, theme.Muted("  "+empty))
 	}
 	title := fmt.Sprintf("Clients · %d", len(v.rows))
+	if v.Limit > 0 {
+		title += fmt.Sprintf(" / %d", v.Limit)
+	}
 	aside := "Sort · " + proxyOrders[v.order]
 	lines = append(lines, theme.Panel(w, l.count+3, title, aside, strings.Join(rows, "\n"), true))
 	if l.detail > 0 {

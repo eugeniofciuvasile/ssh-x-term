@@ -16,6 +16,7 @@ type proxyClients struct {
 	listener       *tunnel.Proxy
 	table          components.ProxyTable
 	name, address  string
+	policy         string
 	paused, reveal bool
 	disconnect     uint64
 	stop           bool
@@ -58,6 +59,11 @@ func (m *Model) refreshProxyClients() tea.Cmd {
 		return nil
 	}
 	v.address, v.paused = s.Address, s.Paused
+	v.policy = "No login"
+	if s.PasswordRequired {
+		v.policy = "Password required"
+	}
+	v.table.Limit = s.MaxClients
 	v.table.Sample(time.Now(), s.Clients)
 	return tea.Tick(time.Second, func(time.Time) tea.Msg { return proxyTick{v} })
 }
@@ -170,5 +176,5 @@ func (v *proxyClients) view(w, h int) string {
 	if v.name != "" && v.name != "dynamicforward "+v.address {
 		route += " · " + v.name
 	}
-	return v.table.View(w, h, route, v.paused, v.reveal)
+	return v.table.View(w, h, v.policy+" · "+route, v.paused, v.reveal)
 }

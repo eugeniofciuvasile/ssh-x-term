@@ -54,6 +54,7 @@ covers an active stream, an incomplete request and a pending SSH channel at the 
 ```sh
 go test -race -count=5 ./internal/tunnel
 go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
+go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Password$' -fuzztime=15s
 ```
 
 See the [manual checks](docs/TUNNELS.md#check-a-dynamic-listener) for the UI workflow.

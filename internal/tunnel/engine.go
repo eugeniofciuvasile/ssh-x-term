@@ -123,6 +123,9 @@ func (e *Engine) StartTunnelWithPrompt(
 		tun.Type != config.TunnelTypeDynamic {
 		return errors.New("unknown tunnel type")
 	}
+	if err := tun.ValidateAccess(); err != nil {
+		return err
+	}
 	bind := ListenerFor(connConfig.Host, tun)
 	at, err := e.reserve(parent, connConfig.TunnelKey(tun.ID), bind, tun, policy)
 	if err != nil || at == nil {
@@ -148,6 +151,16 @@ func (e *Engine) StartTunnelWithPrompt(
 		if check := CheckLocalPort(bind.host, bind.port); !check.Available {
 			return fail(fmt.Errorf("cannot bind %s: %w", addr, check.Error))
 		}
+	}
+	if tun.ProxyRef != "" {
+		password, err := connConfig.ProxyPassword(tun)
+		if err != nil {
+			return fail(err)
+		}
+		if ctx.Err() != nil {
+			return fail(ctx.Err())
+		}
+		at.proxy.auth = newProxyAuth(tun.ProxyUser, password)
 	}
 	client, err := sshclient.NewClientContext(sshclient.WithPrompt(ctx, prompt), connConfig)
 	if err != nil {

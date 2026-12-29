@@ -300,6 +300,12 @@ func (tm *TunnelManager) View() string {
 		formatBytes(rt.BytesOut),
 		formatBytes(rt.BytesIn),
 	)
+	if t.Type == config.TunnelTypeDynamic {
+		foot += "    " + t.ClientLimitLabel()
+		if t.ProxyRef != "" {
+			foot += "    Password required"
+		}
+	}
 	if t.AutoStart {
 		foot += "    Auto-start"
 	}

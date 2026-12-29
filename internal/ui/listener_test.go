@@ -189,3 +189,17 @@ func TestSOCKS5ExposureReview(t *testing.T) {
 		t.Fatal("cancel left the prompt open")
 	}
 }
+
+func TestProtectedProxyExposureReview(t *testing.T) {
+	p := listenerPrompt{
+		rule: config.TunnelConfig{
+			Type: config.TunnelTypeDynamic, BindHost: "0.0.0.0", BindPort: 1080,
+			ProxyUser: "private-user", ProxyRef: "private-ref", MaxClients: 5,
+		},
+	}
+	view := p.view(96, 24)
+	if !strings.Contains(view, "cleartext") || !strings.Contains(view, "Limit 5") ||
+		strings.Contains(view, "private-") || strings.Contains(view, "No client authentication") {
+		t.Fatal("misleading exposure review")
+	}
+}

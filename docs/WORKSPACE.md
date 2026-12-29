@@ -222,6 +222,9 @@ guarantee its destination is reachable. Space also stops a pending start.
 | --- | --- |
 | `Tab` / `Shift+Tab` | Navigate fields |
 | `Ctrl+T` | Cycle tunnel type (`Local -L` / `Remote -R` / `Dynamic -D`) |
+| `Ctrl+K` | Set [SOCKS5 access and client limits](TUNNELS.md#proxy-access) in Dynamic mode |
+| `Ctrl+P` in Access | Switch proxy authentication method |
+| `Ctrl+S` in Access | Apply to the draft. Save the tunnel separately. |
 | `Ctrl+A` | Toggle **Auto-start on Connect** |
 | `Ctrl+R` / `Ctrl+S` | Reopen route picker / save tunnel |
 | `Enter` | Advance to the next field, or submit when Save is selected |

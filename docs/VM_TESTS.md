@@ -50,7 +50,10 @@ in the test image.
    and check that upload refuses an existing file. They send data in both directions
    through a local forward connected to a reverse listener on the guest.
 5. The SOCKS5 check uses a name defined only in the guest's hosts file. It exercises
-   an allowed service and a destination denied by OpenSSH policy.
+   an allowed service and a destination denied by OpenSSH policy. A protected listener
+   also rejects a wrong password, accepts the test login and enforces a one-client limit.
+   The Go test uses a mock keyring. The [Linux desktop check](../CONTRIBUTING.md#native-linux-desktop-check)
+   separately exercises saving and removing a password with a disposable system keyring.
 6. A private tmux server drives the real CLI and workspace. It checks the remote login,
    runs the SXT version command inside the guest, browses SFTP, starts a SOCKS5 route
    and checks two clients. The test reveals and masks destinations, pauses admissions,

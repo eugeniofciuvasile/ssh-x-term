@@ -184,24 +184,7 @@ func (m *Model) handleComponentResult(model tea.Model, cmd tea.Cmd) tea.Cmd {
 				}
 				conn = hosts[i]
 			}
-			conn.Tunnels = slices.Clone(conn.Tunnels)
-			if m.state == StateEditTunnel {
-				for i, t := range conn.Tunnels {
-					if t.ID == tun.ID {
-						conn.Tunnels[i] = tun
-						break
-					}
-				}
-			} else {
-				conn.Tunnels = append(conn.Tunnels, tun)
-			}
-			idx := slices.IndexFunc(
-				conn.Tunnels,
-				func(t config.TunnelConfig) bool { return t.ID == tun.ID },
-			)
-			m.tunnelForm = nil
-			m.state = StateTunnelManager
-			return m.saveTunnels(conn, idx, "")
+			return m.saveTunnel(conn, tun, "", m.tunnelForm.ProxyPassword())
 		}
 	}
 	return cmd

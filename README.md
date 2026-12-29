@@ -156,7 +156,9 @@ the selected proxy. **Esc** or **q** returns to Hosts from Tunnels. See the
 ### Tunnel form
 
 Press **a** to add or **e** to edit. Use **Ctrl+T** to cycle types and **Ctrl+S** to
-save. See [listener approval](docs/TUNNELS.md#listener-approval-and-conflicts).
+save. For SOCKS5, press **Ctrl+K** to configure [client limits and optional password
+access](docs/TUNNELS.md#proxy-access). Keep the default loopback bind. See
+[listener approval](docs/TUNNELS.md#listener-approval-and-conflicts).
 
 ### Topology graph and traffic inspection
 

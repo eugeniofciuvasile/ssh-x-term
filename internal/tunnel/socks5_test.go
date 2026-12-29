@@ -81,7 +81,7 @@ func TestSOCKS5Negotiation(t *testing.T) {
 				t.Cleanup(func() { peer.Close(); local.Close() })
 				return local, nil
 			}
-			stream, err := openSOCKS5(t.Context(), client, dial)
+			stream, err := openSOCKS5(t.Context(), client, dial, nil)
 			if tc.target == "" {
 				if err == nil || dials != 0 || stream != nil {
 					t.Fatal("invalid request reached gateway")
@@ -102,7 +102,7 @@ func TestSOCKS5GatewayFailureIsPrivate(t *testing.T) {
 	dial := func(context.Context, string, string) (net.Conn, error) {
 		return nil, errors.New("private.test: confidential detail")
 	}
-	_, err := openSOCKS5(t.Context(), client, dial)
+	_, err := openSOCKS5(t.Context(), client, dial, nil)
 	if err == nil || strings.Contains(err.Error(), "private") ||
 		strings.Contains(err.Error(), "detail") {
 		t.Fatal("gateway failure was not sanitized")
@@ -132,7 +132,7 @@ func TestSOCKS5SetupTimeout(t *testing.T) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}
-		_, err := openSOCKS5(t.Context(), client, dial)
+		_, err := openSOCKS5(t.Context(), client, dial, nil)
 		if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != 15*time.Second {
 			t.Fatal("blocked dial exceeded budget", err)
 		}
@@ -146,7 +146,7 @@ func FuzzSOCKS5Request(f *testing.F) {
 	f.Add([]byte{5, 1, 0, 5, 1, 0, 4})
 	f.Fuzz(func(t *testing.T, input []byte) {
 		client := newExchange(input)
-		target, err := negotiateSOCKS5(client)
+		target, err := negotiateSOCKS5(client, nil)
 		if err != nil {
 			if target != "" {
 				t.Fatal("invalid request produced a destination")
@@ -173,7 +173,7 @@ func TestSOCKS5EstablishedStreamOutlivesSetup(t *testing.T) {
 				b.Close()
 				return a, nil
 			}
-			target, err := openSOCKS5(t.Context(), server, dial)
+			target, err := openSOCKS5(t.Context(), server, dial, nil)
 			if target != nil {
 				target.Close()
 			}

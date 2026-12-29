@@ -113,9 +113,14 @@ func CardRow(w, h, rows, x, y int) int {
 
 // PointField selects a tunnel input or its type and auto-start controls.
 func (f *TunnelForm) PointField(x, y int) string {
+	if f.editor != nil || f.removeAuth {
+		return f.accessPoint(x, y)
+	}
 	fields := []int{0, -1, -2, -1, 1, 2, -1}
 	if string(f.tunnelType) != "dynamic" {
 		fields = append(fields, 3, 4)
+	} else {
+		fields = append(fields, -4)
 	}
 	fields = append(fields, 5, -1, -3, -1, len(f.inputs))
 	if f.errorMessage != "" {
@@ -132,6 +137,8 @@ func (f *TunnelForm) PointField(x, y int) string {
 		return "ctrl+t"
 	case -3:
 		return "ctrl+a"
+	case -4:
+		return "ctrl+k"
 	}
 	f.focusIndex = fields[row]
 	f.updateFocus()

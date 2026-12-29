@@ -220,6 +220,9 @@ func (m *Model) helpPairs() []string {
 			return hint("Enter", "Choose", "/", "Search", "Backspace", "Back",
 				"Esc", "Cancel", "↑↓", "Select")
 		}
+		if access := m.tunnelForm.ProxyAccessHints(); access != nil {
+			return access
+		}
 		return hint(
 			"Tab", "Next", "Ctrl+R", "Plan route", "Ctrl+S", "Save",
 			"Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",

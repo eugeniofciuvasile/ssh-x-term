@@ -74,8 +74,9 @@ SSH gateway. The proxy applies only to applications configured to use it.
 1. Select a gateway on Hosts and press **t**, then **Ctrl+P**. This creates a draft.
    SXT suggests an available loopback port between 1080 and 1095, skipping conflicts
    with saved routes in the loaded source. If none is available, enter a port manually.
-2. Keep the loopback bind and review the port. **Ctrl+S** saves the route without
-   starting it. **Esc** discards the draft.
+2. Keep the loopback bind and review the port. Press **Ctrl+K** for
+   [proxy access](#proxy-access). **Ctrl+S** in the tunnel form saves the route
+   without starting it. **Esc** discards the draft.
 3. Press **Space** to start. When the loopback proxy is listening, press **Ctrl+Y**
    to copy its `host:port` address, such as `127.0.0.1:1080`. Stopped listeners and
    non-loopback binds cannot be copied. Both shortcuts can be remapped in Settings.
@@ -86,33 +87,77 @@ SSH gateway. The proxy applies only to applications configured to use it.
 To choose a different gateway first, use **r** → **This computer** → a saved SSH
 gateway → **SOCKS5 proxy**. The manual path **a** → **Ctrl+T** → **Dynamic** also works.
 
-**The listener has no client authentication.** Anyone who can reach the listener can request
-TCP connections through your gateway. This includes other users on the same machine.
+**Client authentication is optional and off by default.** With it off, anyone who can
+reach the listener can request TCP connections through your gateway. This includes
+other users on the same machine.
 Keep the loopback default. Review the [exposure policy](#listener-approval-and-conflicts)
 before choosing a wider bind. SSH verifies and authenticates the gateway separately.
 
-The client must offer the no-authentication method. SXT supports SOCKS5 TCP CONNECT for
+The client must offer the configured method. SXT supports SOCKS5 TCP CONNECT for
 IPv4, IPv6 and hostnames. BIND and UDP ASSOCIATE are unsupported. When the application
 sends a hostname, the gateway resolves it. An application that resolves names locally
 sends an IP address instead. See [RFC 1928](https://www.rfc-editor.org/rfc/rfc1928).
 
-The greeting, request and SSH channel open share a 15-second timeout. Established
+The greeting, login, request and SSH channel open share a 15-second timeout. Established
 connections have no SOCKS5 setup deadline. A rejected request affects only that client.
 SXT never retries a failed gateway connection by dialing the destination directly.
 The counters include pending clients. Byte totals exclude SOCKS5 setup.
+
+## Proxy access
+
+Stop a running route before editing it. From a new or existing **Dynamic** tunnel,
+press **Ctrl+K** or click **Access**.
+
+1. Set **Client limit**. New proxy drafts suggest **32** simultaneous clients.
+   Enter **0** for unlimited access or choose a limit from 1 to 65535. Existing routes
+   without a limit retain their previous unlimited behavior. Each pending handshake,
+   opening channel and active connection occupies a slot until it closes.
+2. Press **Ctrl+P** to switch between anonymous access and username/password. Enter a
+   dedicated proxy user and password. **Tab** advances. Each field accepts 1–255 bytes.
+   Use a separate password from your SSH or vault login.
+3. Press **Ctrl+S** to apply access settings to the draft, then **Ctrl+S** in the
+   tunnel form to save. **Esc** inside Access cancels just those edits. Removing a
+   saved login requires **Shift+Y** at the final review.
+4. Start with **Space** and supply the proxy login in your application. **Ctrl+L**
+   shows current clients, the limit and whether a password is required. At capacity,
+   new sockets close immediately. Existing clients continue.
+
+**The client-to-listener link is unencrypted.** SOCKS5 sends username and password in
+cleartext on that link. See [RFC 1929](https://www.rfc-editor.org/rfc/rfc1929#section-3).
+Keep the listener on loopback. Wider binds always need a separate exposure review.
+The SSH connection from SXT to the gateway has its own authentication and verification.
+
+The proxy password stays in the local system keyring. The route stores the username,
+limit and an opaque credential reference. These settings can be visible to others with
+access to a shared Bitwarden item. A password-only update on an existing route stays on
+this device. To provision a second device, edit the existing proxy and set its password
+there. Changing the username requires a new password. Changing the route and password
+together creates a new reference, which can require provisioning other devices again.
+
+Leave a matching saved password blank to keep it. A missing or locked keyring prevents
+protected startup. Unlock it or enter a new password, then retry. There is no anonymous
+fallback. SXT reads the password at startup and checks client logins in memory. Locking
+the keyring later does not stop a running listener. Stop the listener to end access.
+SOCKS5 setup bytes stay out of traffic totals and packet inspection.
+
+Restricted routes use distinct saved types so the 3.2.0 engine refuses to start them.
+Stop restricted routes before a downgrade and avoid editing them with older versions.
 
 ### Check a dynamic listener
 
 With a disposable gateway and a known TCP test service, check the following.
 
-- A client with proxy DNS reaches the test service by name. A client offering only
-  password authentication receives a refusal. A second valid client can still connect.
+- An anonymous listener accepts a client offering no authentication and refuses a
+  password-only client. Verify that a hostname supplied by the client reaches the gateway.
+- On a protected listener, verify that anonymous and incorrect logins fail. At a limit
+  of one, a second connection is refused until the first closes.
 - An idle client that never completes setup closes after 15 seconds. A previously
   established connection still carries traffic after that interval.
 - Stop the listener while a client is connecting. Confirm that existing and pending
   clients close and the same port can be started again.
 - Select a non-loopback bind in a disposable draft. Confirm the warning identifies
-  unauthenticated access, then cancel. No listener should start.
+  the authentication mode and cleartext risk where applicable, then cancel. No listener
+  should start.
 
 ## Live proxy clients
 

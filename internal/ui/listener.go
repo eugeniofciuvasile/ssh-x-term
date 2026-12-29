@@ -85,9 +85,14 @@ func (p *listenerPrompt) body(w int) string {
 	}
 	warning := "Other devices may be able to connect. Start once?"
 	if p.rule.Type == config.TunnelTypeDynamic {
-		target = "SOCKS5 · clients select destinations"
-		warning = "No client authentication. Anyone who can reach this port can " +
-			"request TCP connections through your gateway. Start once?"
+		target = "SOCKS5 · clients select destinations · " + p.rule.ClientLimitLabel()
+		if p.rule.ProxyRef != "" {
+			warning = "Password required. SOCKS5 sends credentials in cleartext to this " +
+				"listener. Use a trusted network only. Start once?"
+		} else {
+			warning = "No client authentication. Anyone who can reach this port can " +
+				"request TCP connections through your gateway. Start once?"
+		}
 	}
 	rows := []string{
 		"Tunnel    " + p.rule.Name + " · " + string(p.rule.Type),
