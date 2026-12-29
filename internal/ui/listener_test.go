@@ -160,3 +160,32 @@ func TestExposedAutoStartSkipped(t *testing.T) {
 		t.Fatal("skipping a listener should not block the shell")
 	}
 }
+
+func TestSOCKS5ExposureReview(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	rule := config.TunnelConfig{
+		ID: "proxy", Name: "Test proxy", Type: config.TunnelTypeDynamic,
+		BindHost: "0.0.0.0", BindPort: 1080,
+	}
+	host := config.SSHConnection{
+		ID: "example", Name: "Gateway", Host: "edge.invalid", Tunnels: []config.TunnelConfig{rule},
+	}
+	m.connectionList.SetConnections([]config.SSHConnection{host})
+	m.requestToggle(host, rule)
+	view := m.View()
+	for _, text := range []string{"No client authentication", "0.0.0.0:1080", "SOCKS5"} {
+		if !strings.Contains(view, text) {
+			t.Fatalf("missing %q in %s", text, view)
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 42, Height: 10})
+	m.Update(runeKey("y"))
+	if m.listenerPrompt == nil {
+		t.Fatal("approved listener with clipped warning")
+	}
+	m.Update(actionKey("esc"))
+	if m.listenerPrompt != nil {
+		t.Fatal("cancel left the prompt open")
+	}
+}

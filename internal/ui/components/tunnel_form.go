@@ -134,7 +134,9 @@ func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 		bindHost = "127.0.0.1"
 	}
 	targetHost := tf.inputs[3].Value()
-	if tf.tunnelType != config.TunnelTypeDynamic && targetHost == "" {
+	if tf.tunnelType == config.TunnelTypeDynamic {
+		targetHost, targetPort = "", 0
+	} else if targetHost == "" {
 		targetHost = "127.0.0.1"
 	}
 
@@ -381,7 +383,9 @@ func (tf *TunnelForm) View() string {
 		field(2, "Bind port"),
 		"  " + tf.portStatus,
 	}
-	if tf.tunnelType != config.TunnelTypeDynamic {
+	if tf.tunnelType == config.TunnelTypeDynamic {
+		rows[3] = theme.Ink(theme.P.Gold).Render("SOCKS5 · No client authentication · TCP only")
+	} else {
 		rows = append(rows, field(3, "Target host"), field(4, "Target port"))
 	}
 	rows = append(rows, field(5, "Notes"), "")

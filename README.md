@@ -148,7 +148,8 @@ from saved hosts.
 ### Tunnel manager
 
 Press **t** on a host to manage local, reverse and SOCKS5 tunnels. Use **Space** to
-start or stop a tunnel. **Esc** or **q** returns to Hosts.
+start or stop a tunnel. **Esc** or **q** returns to Hosts. See the
+[SOCKS5 setup and access limits](docs/TUNNELS.md#socks5-listeners) for dynamic forwarding.
 
 ### Tunnel form
 

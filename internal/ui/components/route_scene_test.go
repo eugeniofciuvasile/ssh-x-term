@@ -174,3 +174,23 @@ func TestOverviewSharedBindingsAcrossProfiles(t *testing.T) {
 		t.Fatal("remote socket belongs to a different machine")
 	}
 }
+
+func TestDynamicFormDropsHiddenTarget(t *testing.T) {
+	f := NewTunnelForm(routeFixture()[0], nil)
+	f.inputs[0].SetValue("Proxy")
+	f.inputs[1].SetValue("0.0.0.0")
+	f.inputs[3].SetValue("old.invalid")
+	f.autoStart = true
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	if !strings.Contains(f.View(), "No client authentication") {
+		t.Fatal("missing SOCKS5 authentication notice")
+	}
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	got := f.Tunnel()
+	if !f.IsSubmitted() || got.Type != config.TunnelTypeDynamic ||
+		got.BindHost != "127.0.0.1" || got.AutoStart ||
+		got.TargetHost != "" || got.TargetPort != 0 {
+		t.Fatalf("unexpected dynamic route %+v", got)
+	}
+}

@@ -63,8 +63,47 @@ copied into the route. If that target's address changes later, edit the tunnel.
 Existing routes stay on their original SSH profile. Stop active tunnels before
 editing. **Ctrl+R** reopens the planner inside the form. Changing the listener
 side or gateway resets the bind address to loopback and turns off auto-start.
-For a SOCKS5 listener, use **a** to configure manually and **Ctrl+T** to
-select Dynamic. The client supplies the destination for each request.
+
+## SOCKS5 listeners
+
+Use a dynamic listener when an application needs multiple TCP destinations through one
+SSH gateway. The proxy applies only to applications configured to use it.
+
+1. Select the gateway on Hosts. Press **t**, then **a**.
+2. Enter a name. Press **Ctrl+T** until the type shows **Dynamic**.
+3. Keep the loopback bind and choose a free port such as `1080`. Use **Ctrl+S** to save.
+4. Press **Space** on the saved tunnel to start it. Set the application's SOCKS5 host to
+   `127.0.0.1` and its port to your chosen port. Keep SXT running.
+5. Check the client count and traffic in **T**. Stop the listener with **Space** and
+   clear the application's proxy setting when finished.
+
+**The listener has no client authentication.** Anyone who can reach the listener can request
+TCP connections through your gateway. This includes other users on the same machine.
+Keep the loopback default. Review the [exposure policy](#listener-approval-and-conflicts)
+before choosing a wider bind. SSH verifies and authenticates the gateway separately.
+
+The client must offer the no-authentication method. SXT supports SOCKS5 TCP CONNECT for
+IPv4, IPv6 and hostnames. BIND and UDP ASSOCIATE are unsupported. When the application
+sends a hostname, the gateway resolves it. An application that resolves names locally
+sends an IP address instead. See [RFC 1928](https://www.rfc-editor.org/rfc/rfc1928).
+
+The greeting, request and SSH channel open share a 15-second timeout. Established
+connections have no SOCKS5 setup deadline. A rejected request affects only that client.
+SXT never retries a failed gateway connection by dialing the destination directly.
+The counters include pending clients. Byte totals exclude SOCKS5 setup.
+
+### Check a dynamic listener
+
+With a disposable gateway and a known TCP test service, check the following.
+
+- A client with proxy DNS reaches the test service by name. A client offering only
+  password authentication receives a refusal. A second valid client can still connect.
+- An idle client that never completes setup closes after 15 seconds. A previously
+  established connection still carries traffic after that interval.
+- Stop the listener while a client is connecting. Confirm that existing and pending
+  clients close and the same port can be started again.
+- Select a non-loopback bind in a disposable draft. Confirm the warning identifies
+  unauthenticated access, then cancel. No listener should start.
 
 ## Read the dashboard
 

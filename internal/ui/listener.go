@@ -83,8 +83,11 @@ func (p *listenerPrompt) body(w int) string {
 	if p.rule.TargetHost == "" {
 		target = fmt.Sprintf("127.0.0.1 · port %d", p.rule.TargetPort)
 	}
+	warning := "Other devices may be able to connect. Start once?"
 	if p.rule.Type == config.TunnelTypeDynamic {
 		target = "SOCKS5 · clients select destinations"
+		warning = "No client authentication. Anyone who can reach this port can " +
+			"request TCP connections through your gateway. Start once?"
 	}
 	rows := []string{
 		"Tunnel    " + p.rule.Name + " · " + string(p.rule.Type),
@@ -93,7 +96,7 @@ func (p *listenerPrompt) body(w int) string {
 		"Gateway   " + p.server,
 		"Service   " + target,
 		"",
-		"Other devices may be able to connect. Start once?",
+		warning,
 	}
 	for i, row := range rows {
 		rows[i] = ansi.Wrap(theme.Label(row), max(1, min(64, w-6)), "")

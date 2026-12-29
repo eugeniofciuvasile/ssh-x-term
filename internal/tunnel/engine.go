@@ -388,33 +388,28 @@ func (e *Engine) runDynamicForward(ctx context.Context, at *activeTunnel) {
 	listener := at.listener
 
 	for {
-		clientConn, err := listener.Accept()
+		client, err := listener.Accept()
 		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Dynamic Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
+			return
 		}
-
-		go func(c net.Conn) {
-			atomic.AddInt64(&at.activeConns, 1)
-			defer atomic.AddInt64(&at.activeConns, -1)
-			defer c.Close()
-			defer context.AfterFunc(ctx, func() { c.Close() })()
-
-			targetConn, err := HandleSOCKS5Conn(c, at.sshClient.SSHClient())
-			if err != nil {
-				log.Printf("[Dynamic Tunnel %s] SOCKS5 handshake error: %v", at.config.Name, err)
-				return
-			}
-			defer targetConn.Close()
-
-			e.pipeBidirectional(c, targetConn, at)
-		}(clientConn)
+		go e.serveDynamic(ctx, at, client)
 	}
+}
+
+func (e *Engine) serveDynamic(ctx context.Context, at *activeTunnel, client net.Conn) {
+	atomic.AddInt64(&at.activeConns, 1)
+	defer atomic.AddInt64(&at.activeConns, -1)
+	defer client.Close()
+	defer context.AfterFunc(ctx, func() { client.Close() })()
+
+	stream, err := openSOCKS5(ctx, client, at.sshClient.SSHClient().DialContext)
+	if err != nil {
+		// The protocol reply belongs to this client. A malformed request
+		// must not overwrite listener status or log private destinations.
+		return
+	}
+	defer stream.Close()
+	e.pipeBidirectional(client, stream, at)
 }
 
 // copyStream transfers data from src to dst, increments counter, and records samples

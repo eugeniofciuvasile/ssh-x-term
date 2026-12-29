@@ -1,153 +1,189 @@
 package tunnel
 
 import (
+	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/ssh"
 )
 
 const (
-	socks5Version = 0x05
+	socks5SetupTimeout = 15 * time.Second
+	socks5Version      = 5
+	socks5AuthNone     = 0
+	socks5NoMethod     = 0xff
+	socks5CmdConnect   = 1
 
-	// Auth methods
-	socks5AuthNone = 0x00
+	socks5IPv4   = 1
+	socks5Domain = 3
+	socks5IPv6   = 4
 
-	// Commands
-	socks5CmdConnect = 0x01
-
-	// Address types
-	socks5AtypIPv4   = 0x01
-	socks5AtypDomain = 0x03
-	socks5AtypIPv6   = 0x04
-
-	// Reply codes
-	socks5RepSuccess          = 0x00
-	socks5RepGeneralFailure   = 0x01
-	socks5RepCmdNotSupported  = 0x07
-	socks5RepAtypNotSupported = 0x08
+	socks5Success            = 0
+	socks5Failure            = 1
+	socks5UnsupportedCommand = 7
+	socks5UnsupportedAddress = 8
 )
 
-// HandleSOCKS5Conn handles a SOCKS5 client connection and forwards it through the SSH client.
-func HandleSOCKS5Conn(clientConn net.Conn, sshClient *ssh.Client) (net.Conn, error) {
-	// 1. Negotiation phase
-	// Read version and number of methods
-	header := make([]byte, 2)
-	if _, err := io.ReadFull(clientConn, header); err != nil {
-		return nil, fmt.Errorf("failed to read SOCKS5 header: %w", err)
-	}
+// HandleSOCKS5Conn negotiates TCP CONNECT through an established SSH gateway.
+// The caller owns both the accepted socket and any returned stream.
+func HandleSOCKS5Conn(client net.Conn, gateway *ssh.Client) (net.Conn, error) {
+	return openSOCKS5(context.Background(), client, gateway.DialContext)
+}
 
-	if header[0] != socks5Version {
-		return nil, fmt.Errorf("unsupported SOCKS version: %d", header[0])
-	}
+type socksDial func(context.Context, string, string) (net.Conn, error)
 
-	numMethods := int(header[1])
-	methods := make([]byte, numMethods)
-	if _, err := io.ReadFull(clientConn, methods); err != nil {
-		return nil, fmt.Errorf("failed to read SOCKS5 auth methods: %w", err)
+// openSOCKS5 shares one setup budget across every read, reply and channel open.
+// The tunnel owns the client socket and closes it on shutdown, including mid-read.
+func openSOCKS5(parent context.Context, client net.Conn, dial socksDial) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(parent, socks5SetupTimeout)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	if err := client.SetDeadline(deadline); err != nil {
+		return nil, err
 	}
-
-	// Reply with NO AUTHENTICATION REQUIRED
-	if _, err := clientConn.Write([]byte{socks5Version, socks5AuthNone}); err != nil {
-		return nil, fmt.Errorf("failed to write SOCKS5 auth reply: %w", err)
+	target, err := negotiateSOCKS5(client)
+	if err != nil {
+		return nil, err
 	}
-
-	// 2. Request phase
-	reqHeader := make([]byte, 4)
-	if _, err := io.ReadFull(clientConn, reqHeader); err != nil {
-		return nil, fmt.Errorf("failed to read SOCKS5 request: %w", err)
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-
-	if reqHeader[0] != socks5Version {
-		return nil, fmt.Errorf("invalid SOCKS version in request: %d", reqHeader[0])
-	}
-
-	if reqHeader[1] != socks5CmdConnect {
-		// Send command not supported
-		_, _ = clientConn.Write(
-			[]byte{socks5Version, socks5RepCmdNotSupported, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
-		)
-		return nil, fmt.Errorf(
-			"unsupported SOCKS5 command: %d (only CONNECT is supported)",
-			reqHeader[1],
-		)
-	}
-
-	var destAddr string
-	switch reqHeader[3] {
-	case socks5AtypIPv4:
-		ipv4 := make([]byte, 4)
-		if _, err := io.ReadFull(clientConn, ipv4); err != nil {
-			return nil, fmt.Errorf("failed to read IPv4 address: %w", err)
+	stream, err := dial(ctx, "tcp", target)
+	if err != nil {
+		_ = socksReply(client, socks5Failure)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
-		destAddr = net.IP(ipv4).String()
+		// The gateway's error may include a private hostname or arbitrary text.
+		return nil, errors.New("SOCKS5 gateway could not open the requested connection")
+	}
+	if err := socksReply(client, socks5Success); err != nil {
+		stream.Close()
+		return nil, err
+	}
+	if err := client.SetDeadline(time.Time{}); err != nil {
+		stream.Close()
+		return nil, err
+	}
+	return stream, nil
+}
 
-	case socks5AtypDomain:
-		lenBuf := make([]byte, 1)
-		if _, err := io.ReadFull(clientConn, lenBuf); err != nil {
-			return nil, fmt.Errorf("failed to read domain length: %w", err)
-		}
-		domainLen := int(lenBuf[0])
-		domainBuf := make([]byte, domainLen)
-		if _, err := io.ReadFull(clientConn, domainBuf); err != nil {
-			return nil, fmt.Errorf("failed to read domain: %w", err)
-		}
-		destAddr = string(domainBuf)
+// Read only the greeting and request. A client may already have sent data
+// for the destination in the same TCP segment.
+func negotiateSOCKS5(client io.ReadWriter) (string, error) {
+	var greeting [2]byte
+	if _, err := io.ReadFull(client, greeting[:]); err != nil {
+		return "", err
+	}
+	if greeting[0] != socks5Version {
+		return "", errors.New("invalid SOCKS5 greeting")
+	}
+	methods := make([]byte, int(greeting[1]))
+	if _, err := io.ReadFull(client, methods); err != nil {
+		return "", err
+	}
+	if bytes.IndexByte(methods, socks5AuthNone) < 0 {
+		_, _ = client.Write([]byte{socks5Version, socks5NoMethod})
+		return "", errors.New("no compatible SOCKS5 authentication method")
+	}
+	if _, err := client.Write([]byte{socks5Version, socks5AuthNone}); err != nil {
+		return "", err
+	}
 
-	case socks5AtypIPv6:
-		ipv6 := make([]byte, 16)
-		if _, err := io.ReadFull(clientConn, ipv6); err != nil {
-			return nil, fmt.Errorf("failed to read IPv6 address: %w", err)
-		}
-		destAddr = net.IP(ipv6).String()
+	var request [4]byte
+	if _, err := io.ReadFull(client, request[:]); err != nil {
+		return "", err
+	}
+	if request[0] != socks5Version || request[2] != 0 {
+		_ = socksReply(client, socks5Failure)
+		return "", errors.New("invalid SOCKS5 request header")
+	}
+	if request[1] != socks5CmdConnect {
+		_ = socksReply(client, socks5UnsupportedCommand)
+		return "", errors.New("SOCKS5 supports TCP CONNECT only")
+	}
+	host, err := socksHost(client, request[3])
+	if err != nil {
+		_ = socksReply(client, socks5UnsupportedAddress)
+		return "", err
+	}
+	var port [2]byte
+	if _, err := io.ReadFull(client, port[:]); err != nil {
+		return "", err
+	}
+	number := binary.BigEndian.Uint16(port[:])
+	if number == 0 {
+		_ = socksReply(client, socks5Failure)
+		return "", errors.New("invalid SOCKS5 destination port")
+	}
+	return net.JoinHostPort(host, strconv.Itoa(int(number))), nil
+}
 
+func socksHost(r io.Reader, kind byte) (string, error) {
+	switch kind {
+	case socks5IPv4:
+		var ip [4]byte
+		if _, err := io.ReadFull(r, ip[:]); err != nil {
+			return "", err
+		}
+		return netip.AddrFrom4(ip).String(), nil
+	case socks5IPv6:
+		var ip [16]byte
+		if _, err := io.ReadFull(r, ip[:]); err != nil {
+			return "", err
+		}
+		return netip.AddrFrom16(ip).String(), nil
+	case socks5Domain:
+		var size [1]byte
+		if _, err := io.ReadFull(r, size[:]); err != nil {
+			return "", err
+		}
+		name := make([]byte, int(size[0]))
+		if _, err := io.ReadFull(r, name); err != nil {
+			return "", err
+		}
+		host := string(name)
+		if !validSOCKSHost(host) {
+			return "", errors.New("invalid SOCKS5 hostname")
+		}
+		return host, nil
 	default:
-		_, _ = clientConn.Write(
-			[]byte{
-				socks5Version,
-				socks5RepAtypNotSupported,
-				0x00,
-				socks5AtypIPv4,
-				0,
-				0,
-				0,
-				0,
-				0,
-				0,
-			},
-		)
-		return nil, errors.New("unsupported address type")
+		return "", errors.New("unsupported SOCKS5 address type")
 	}
+}
 
-	portBuf := make([]byte, 2)
-	if _, err := io.ReadFull(clientConn, portBuf); err != nil {
-		return nil, fmt.Errorf("failed to read destination port: %w", err)
+// Keep single-label intranet names and a final DNS root dot intact. The
+// gateway resolves the name, so validation must not consult the local resolver.
+func validSOCKSHost(host string) bool {
+	name := strings.TrimSuffix(host, ".")
+	if !utf8.ValidString(name) || len(name) > 253 || strings.ContainsAny(name, ":/\\[]@?#") {
+		return false
 	}
-	destPort := binary.BigEndian.Uint16(portBuf)
-
-	target := net.JoinHostPort(destAddr, strconv.Itoa(int(destPort)))
-
-	// Dial target through SSH connection
-	targetConn, err := sshClient.Dial("tcp", target)
-	if err != nil {
-		_, _ = clientConn.Write(
-			[]byte{socks5Version, socks5RepGeneralFailure, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
-		)
-		return nil, fmt.Errorf("failed to dial target %s via SSH: %w", target, err)
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return false
+		}
 	}
-
-	// Reply SUCCESS
-	_, err = clientConn.Write(
-		[]byte{socks5Version, socks5RepSuccess, 0x00, socks5AtypIPv4, 0, 0, 0, 0, 0, 0},
-	)
-	if err != nil {
-		_ = targetConn.Close()
-		return nil, fmt.Errorf("failed to write SOCKS5 success reply: %w", err)
+	for label := range strings.SplitSeq(name, ".") {
+		if len(label) == 0 || len(label) > 63 {
+			return false
+		}
 	}
+	return true
+}
 
-	return targetConn, nil
+// SSH direct-tcpip does not report the gateway's outbound bind address.
+func socksReply(w io.Writer, code byte) error {
+	_, err := w.Write([]byte{socks5Version, code, 0, socks5IPv4, 0, 0, 0, 0, 0, 0})
+	return err
 }

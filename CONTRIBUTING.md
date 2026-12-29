@@ -45,6 +45,19 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## SOCKS5 forwarding checks
+
+The tunnel tests use synthetic requests and a loopback SSH gateway that echoes a fixed
+service. They require no external network, DNS or saved credentials. The lifecycle test
+covers an active stream, an incomplete request and a pending SSH channel at the same time.
+
+```sh
+go test -race -count=5 ./internal/tunnel
+go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
+```
+
+See the [manual checks](docs/TUNNELS.md#check-a-dynamic-listener) for the UI workflow.
+
 ## Certificate renewal and optional Bitwarden CLI check
 
 The loopback jump test issues two synthetic user certificates for the same profile.
