@@ -17,8 +17,15 @@ func (b *BitwardenManager) DeleteConnection(id string) error {
 	if id == "" {
 		return errors.New("missing vault item ID")
 	}
-	_, err := b.run(nil, "delete", "item", id)
-	return err
+	c, _ := b.GetConnection(id)
+	if _, err := b.run(nil, "delete", "item", id); err != nil {
+		return err
+	}
+	var cleanup error
+	for _, rule := range c.Tunnels {
+		cleanup = errors.Join(cleanup, c.removeProxyPassword(rule))
+	}
+	return cleanup
 }
 
 // AddConnection creates a personal SSH login.

@@ -72,6 +72,8 @@ func (m *Model) lockVault() tea.Cmd {
 	if m.bitwardenManager == nil {
 		return nil
 	}
+	m.cancelTest()
+	m.connectionTest = nil
 	m.cancelChallenge()
 	m.requireVaultUnlock = true
 	m.vaultClock = nil
@@ -86,6 +88,8 @@ func (m *Model) lockVault() tea.Cmd {
 		m.preview(m.current)
 	}
 	m.scpManager = nil
+	m.proxyClients = nil
+	m.upstreamMenu = nil
 	m.tunnelManager, m.tunnelGraph, m.tunnelForm = nil, nil, nil
 	m.listenerPrompt, m.currentTunnelConn, m.dashboard = nil, nil, nil
 	m.connectionForm = nil

@@ -68,6 +68,19 @@ func (names serviceNames) scene(
 	return nodes, links
 }
 
+// monitorScene hides both an inferred service name and its address until
+// the operator reveals this route. The planner still shows the full draft.
+func (names serviceNames) monitorScene(
+	gateway routeHost, t config.TunnelConfig, reveal bool,
+) ([3]routeNode, [2]string) {
+	nodes, links := names.scene(gateway, t)
+	if !reveal && t.Type != config.TunnelTypeDynamic {
+		node := &nodes[serviceSlot(t.Type)]
+		node.name, node.endpoint = "Hidden", "V to reveal"
+	}
+	return nodes, links
+}
+
 func routeDirections(kind config.TunnelType) (string, string) {
 	if kind == config.TunnelTypeRemote {
 		return "Requests ←", "Replies →"

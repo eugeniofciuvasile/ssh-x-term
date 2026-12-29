@@ -54,6 +54,10 @@ const (
 
 // TunnelConfig represents a port forwarding tunnel configuration.
 type TunnelConfig struct {
+	Reconnect  bool       `json:"reconnect,omitempty"`
+	MaxClients int        `json:"max_clients,omitempty"`
+	ProxyUser  string     `json:"proxy_user,omitempty"`
+	ProxyRef   string     `json:"proxy_ref,omitempty"`
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Type       TunnelType `json:"type"`        // local, remote, dynamic

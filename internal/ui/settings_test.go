@@ -102,3 +102,67 @@ func TestSettingsRejectStaleWriter(t *testing.T) {
 		t.Fatal("stale preferences replaced changes")
 	}
 }
+
+func TestRoutePreferences(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	defer applyMetrics(config.DefaultSettings())
+	if m.settings.RouteHistoryMinutes != 5 || !m.settings.GatewayTiming {
+		t.Fatal("new route preference defaults")
+	}
+	key := func(k string) { m.Update(actionKey(k)) }
+	key(",")
+	key("up")
+	if !strings.Contains(m.View(), "Gateway timing") {
+		t.Fatal(m.View())
+	}
+	key("right")
+	key("up")
+	key("up")
+	key("left")
+	key("left")
+	if m.preferences.draft.RouteHistoryMinutes != 0 {
+		t.Fatal("missing history off option")
+	}
+	key("enter")
+	s, err := config.LoadSettings()
+	if err != nil || s.RouteHistoryMinutes != 0 || s.GatewayTiming {
+		t.Fatal("measurement opt-outs did not persist", err)
+	}
+	s.RouteHistoryMinutes = 31
+	if err := m.settings.Save(s); err == nil {
+		t.Fatal("accepted out-of-bounds route history")
+	}
+}
+
+func TestRouteStylePreference(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	defer m.preview(config.DefaultSettings())
+	key := func(k string) { m.Update(actionKey(k)) }
+	if theme.Route3D {
+		t.Fatal("expected icons by default")
+	}
+	key(",")
+	key("up")
+	key("up")
+	key("right")
+	if !theme.Route3D || !strings.Contains(m.View(), "Route style") {
+		t.Fatal(m.View())
+	}
+	key("esc")
+	if theme.Route3D {
+		t.Fatal("cancel kept draft style")
+	}
+	key(",")
+	key("up")
+	key("up")
+	key("right")
+	key("enter")
+	fresh := NewModel()
+	fresh.Init()
+	defer fresh.Close()
+	if !fresh.settings.Route3D || !theme.Route3D {
+		t.Fatal("style not restored")
+	}
+}

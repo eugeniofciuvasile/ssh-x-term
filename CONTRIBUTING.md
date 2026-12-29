@@ -45,6 +45,38 @@ workspace with isolated services. Use a race-enabled Go toolchain and a C compil
 run. For interactive testing, use a temporary home and a disposable test account. Keep personal
 profiles, keys, vault exports, captured data and binaries out of commits.
 
+## SOCKS5 forwarding checks
+
+The tunnel tests use synthetic requests and a loopback SSH gateway that echoes a fixed
+service. They require no external network, DNS or saved credentials. The lifecycle test
+covers an active stream, an incomplete request and a pending SSH channel at the same time.
+Recovery checks exercise countdowns, cancellation, stale controls, trust and login failures,
+proxy changes and locked vaults. The VM also checks actual forwarding after transport loss.
+
+```sh
+go test -race -count=5 ./internal/tunnel
+go test -race -run Recovery ./internal/config ./internal/tunnel ./internal/ui/...
+go test -race -run 'Route|Metrics|GatewayTiming|Inspection' ./internal/tunnel ./internal/ui/...
+go test -race -run 'Network|Projected|ManagerMap' ./internal/tunnel ./internal/ui/...
+go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
+go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Password$' -fuzztime=15s
+```
+
+See the [manual checks](docs/TUNNELS.md#check-a-dynamic-listener) for the UI workflow.
+
+## Disposable OpenSSH VM
+
+For changes to SSH, SFTP or tunnels, run the opt-in VM check on x86-64 Linux after
+the fast Go tests. Run from a trusted checkout as a normal user.
+
+```sh
+python3 scripts/test-qemu.py
+```
+
+The [VM test guide](docs/VM_TESTS.md) covers prerequisites, isolation, expected
+output and limitations. The runner builds the CLI and the race-enabled Go integration
+test itself. A normal `go test ./...` run never starts QEMU.
+
 ## Certificate renewal and optional Bitwarden CLI check
 
 The loopback jump test issues two synthetic user certificates for the same profile.

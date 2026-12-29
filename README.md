@@ -12,9 +12,14 @@
 [![npm downloads](https://img.shields.io/npm/dt/ssh-x-term?label=npm%20downloads&color=CB3837)](https://www.npmjs.com/package/ssh-x-term)
 [![Chocolatey downloads](https://img.shields.io/chocolatey/dt/ssh-x-term?label=Chocolatey%20downloads&color=80B5E3)](https://community.chocolatey.org/packages/ssh-x-term)
 
-**SSH-X-Term 3.2.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
+**SSH-X-Term 3.3.0** brings SSH sessions, SFTP transfers and tunnels into one terminal
 workspace. Find a host by tag, open shells side by side and keep working while files
 transfer. The native Go client runs without a system SSH or SFTP executable.
+
+**New in 3.3** · Press **T** for [Network Center](docs/TUNNELS.md#network-center).
+Track tunnel traffic, pause new SOCKS5 clients and check gateway latency.
+Use **Ctrl+P** on Hosts to choose an [upstream proxy](docs/UPSTREAM.md)
+or **Ctrl+G** to [test an SSH login](docs/CONTROLS.md#test-a-connection).
 
 [Release notes](CHANGELOG.md) · [Upgrade guide](MIGRATION.md) · [Workspace reference](docs/WORKSPACE.md)
 
@@ -22,7 +27,7 @@ transfer. The native Go client runs without a system SSH or SFTP executable.
 
 [![Play the 20-second tour of SSH-X-Term with fictional hosts](media/workspace.png)](media/tour-mobile.gif?raw=true)
 
-[Play short tour (20s)](media/tour-mobile.gif?raw=true) · [Full tour (1:27)](media/tour-full.gif?raw=true) · [Wide preview](media/tour.gif?raw=true)
+[Play short tour (20s)](media/tour-mobile.gif?raw=true) · [Full tour (1:40)](media/tour-full.gif?raw=true) · [Wide preview](media/tour.gif?raw=true)
 
 ## First run
 
@@ -54,6 +59,7 @@ press **F12** then **h**. **Ctrl+]** remains available as a prefix.
 - `sxt app` opens an alias. `sxt reader@app` or `sxt -as reader -ssh app` overrides the login once.
 - `sxt -G app` shows effective settings offline. Add `-F PATH` to choose another config or
   [`-system-config PATH`](docs/OPENSSH_COMPATIBILITY.md#shared-configuration) for shared defaults.
+- `sxt -test app` [tests a real SSH login](docs/CONTROLS.md#test-a-connection) and disconnects.
 - `sxt -v` or `sxt --version` shows the version. `sxt -h` or `sxt --help` shows usage.
 
 Direct and quick connections use the current terminal. Workspaces, transfer jobs and
@@ -67,7 +73,7 @@ If a package update is still pending, use the matching GitHub release or the sou
 ### npm
 
 ```sh
-npm install -g ssh-x-term@3.2.0
+npm install -g ssh-x-term@3.3.0
 ```
 
 ### Homebrew on macOS and Linux
@@ -79,7 +85,7 @@ brew install eugeniofciuvasile/tap/ssh-x-term
 ### Chocolatey on Windows x64
 
 ```powershell
-choco install ssh-x-term --version=3.2.0 -y
+choco install ssh-x-term --version=3.3.0 -y
 ```
 
 ### Go install
@@ -87,7 +93,7 @@ choco install ssh-x-term --version=3.2.0 -y
 Use Go 1.26 or newer. Ensure the Go binary directory is on PATH.
 
 ```sh
-go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.2.0
+go install github.com/eugeniofciuvasile/ssh-x-term/v3/cmd/sxt@v3.3.0
 ```
 
 ### Standalone binaries
@@ -116,6 +122,8 @@ an action. See [notifications](docs/CONTROLS.md#notifications) and [custom short
 
 Use **/** to search, **Tab** to cycle between all hosts, favorites and pins, and **Enter**
 to connect. Use **I** to inspect an imported alias or **u** for an alternate login.
+Use **Ctrl+G** to [test a connection](docs/CONTROLS.md#test-a-connection) and review timings.
+Press **Ctrl+P** on Hosts to choose an [upstream SOCKS5 or HTTP CONNECT proxy](docs/UPSTREAM.md).
 See [host shortcuts](docs/WORKSPACE.md#host-controls).
 
 ### Tags and categories
@@ -140,22 +148,38 @@ Press **s** for Files, **Tab** to switch panes, **u** to upload or **g** to down
 Open **Q** to pause, resume, cancel or inspect jobs. See [file transfers](docs/WORKSPACE.md#background-transfers)
 and [recovery](docs/CONTROLS.md#transfer-recovery).
 
-### System overview and route planner
+### Network Center and route planner
 
-Press **T** for the dashboard. Use **r** to [plan a route](docs/TUNNELS.md#choose-a-route)
-from saved hosts.
+Press **T** for [Network Center](docs/TUNNELS.md#network-center). Use **1–5** to switch
+between the route map, tunnels, SOCKS5 proxies, gateways and recent activity.
+Press **g** to see traffic between icons. Change **Settings → Route style** to
+**3D** if you prefer rotatable models.
+Use **r** to [plan a route](docs/TUNNELS.md#choose-a-route) from saved hosts.
 
 ### Tunnel manager
 
 Press **t** on a host to manage local, reverse and SOCKS5 tunnels. Use **Space** to
-start or stop a tunnel. **Esc** or **q** returns to Hosts.
+start or stop a tunnel. **Ctrl+P** drafts a loopback proxy. **Ctrl+Y** copies its address
+when listening. **Ctrl+L** opens [live clients](docs/TUNNELS.md#live-proxy-clients) for
+the selected proxy. **Esc** or **q** returns to Hosts from Tunnels. See the
+[SOCKS5 setup and access limits](docs/TUNNELS.md#socks5-listeners) for dynamic forwarding.
 
 ### Tunnel form
 
 Press **a** to add or **e** to edit. Use **Ctrl+T** to cycle types and **Ctrl+S** to
-save. See [listener approval](docs/TUNNELS.md#listener-approval-and-conflicts).
+save. For SOCKS5, press **Ctrl+K** to configure [client limits and optional password
+access](docs/TUNNELS.md#proxy-access). Keep the default loopback bind. See
+[listener approval](docs/TUNNELS.md#listener-approval-and-conflicts).
+
+Use **Ctrl+E** in the form to enable [listener recovery](docs/TUNNELS.md#listener-recovery)
+after SSH loss. During the countdown, **Ctrl+R** retries now and **Space** cancels.
+Reconnect interrupted clients when the listener returns.
 
 ### Topology graph and traffic inspection
+
+Press **T** for Network Center. **Tab** switches between all traffic and the selected
+route. View [gateway round-trip times and recent rates](docs/TUNNELS.md#route-measurements)
+without recording payloads. Press **V** to reveal a fixed service.
 
 Press **g** in Tunnels for the topology. Press **x** to inspect traffic only when
 authorized. See [inspection controls](docs/WORKSPACE.md#topology-graph-and-traffic-inspection).

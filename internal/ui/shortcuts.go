@@ -28,8 +28,10 @@ var bindings = []binding{
 	{hostKeys, "hosts.actions", "ctrl+k", "Search actions"},
 	{hostKeys, "hosts.search", "/", "Search hosts"},
 	{hostKeys, "hosts.files", "s", "Browse files"},
-	{hostKeys, "hosts.dashboard", "T", "System overview"},
+	{hostKeys, "hosts.dashboard", "T", "Network Center"},
 	{hostKeys, "hosts.tunnels", "t", "Manage tunnels"},
+	{hostKeys, "hosts.upstream", "ctrl+p", "Upstream proxy"},
+	{hostKeys, "hosts.test", "ctrl+g", "Test SSH connection"},
 	{hostKeys, "hosts.inspect", "I", "Inspect SSH settings"},
 	{hostKeys, "hosts.user", "u", "Connect as"},
 	{hostKeys, "hosts.add", "a", "Add host"},
@@ -61,8 +63,10 @@ var bindings = []binding{
 	{fileKeys, "files.rename", "r", "Rename"},
 	{fileKeys, "files.remove", "d", "Delete"},
 	{fileKeys, "files.path", "c", "Change directory"},
-	{tunnelKeys, "tunnels.dashboard", "T", "System overview"},
+	{tunnelKeys, "tunnels.dashboard", "T", "Network Center"},
 	{tunnelKeys, "tunnels.plan", "r", "Plan a route"},
+	{tunnelKeys, "tunnels.proxy", "ctrl+p", "New SOCKS5 proxy"},
+	{tunnelKeys, "tunnels.copy-proxy", "ctrl+y", "Copy proxy address"},
 	{tunnelKeys, "tunnels.graph", "g", "Topology"},
 	{tunnelKeys, "tunnels.add", "a", "New tunnel"},
 	{tunnelKeys, "tunnels.edit", "e", "Edit tunnel"},
@@ -112,7 +116,9 @@ func (m *Model) shellPrefixLabel() string {
 }
 
 func (m *Model) keyScope() string {
-	if m.inspector != nil || m.challenge != nil || m.listenerPrompt != nil ||
+	if m.connectionTest != nil || m.upstreamMenu != nil || m.proxyClients != nil ||
+		m.inspector != nil ||
+		m.challenge != nil || m.listenerPrompt != nil ||
 		m.tagMenu != nil || m.preferences != nil ||
 		m.trustEditor != nil ||
 		m.alerts.open ||
@@ -178,6 +184,12 @@ func actionKey(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyLeft}
 	case "right":
 		return tea.KeyMsg{Type: tea.KeyRight}
+	case "ctrl+e":
+		return tea.KeyMsg{Type: tea.KeyCtrlE}
+	case "ctrl+g":
+		return tea.KeyMsg{Type: tea.KeyCtrlG}
+	case "ctrl+d":
+		return tea.KeyMsg{Type: tea.KeyCtrlD}
 	case "ctrl+k":
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
 	case "ctrl+u":
@@ -190,6 +202,8 @@ func actionKey(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyCtrlT}
 	case "ctrl+p":
 		return tea.KeyMsg{Type: tea.KeyCtrlP}
+	case "ctrl+y":
+		return tea.KeyMsg{Type: tea.KeyCtrlY}
 	case "ctrl+a":
 		return tea.KeyMsg{Type: tea.KeyCtrlA}
 	case "ctrl+f":

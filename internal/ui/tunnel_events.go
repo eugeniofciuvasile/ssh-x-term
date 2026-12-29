@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -15,10 +16,15 @@ import (
 func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := event.(type) {
 	case components.TunnelAddRequestMsg:
-		m.tunnelForm = components.NewTunnelForm(msg.Connection, nil)
-		m.tunnelForm.SetRouteHosts(m.connectionList.Connections, m.tags)
-		if msg.Plan {
-			m.tunnelForm.OpenRoutePicker()
+		hosts := m.connectionList.Connections
+		if msg.Proxy {
+			m.tunnelForm = components.NewProxyForm(msg.Connection, hosts, m.tags)
+		} else {
+			m.tunnelForm = components.NewTunnelForm(msg.Connection, nil)
+			m.tunnelForm.SetRouteHosts(hosts, m.tags)
+			if msg.Plan {
+				m.tunnelForm.OpenRoutePicker()
+			}
 		}
 		m.tunnelForm.SetSize(m.width, m.listHeight())
 		m.state = StateAddTunnel
@@ -27,7 +33,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	case components.TunnelEditRequestMsg:
 		key := msg.Connection.TunnelKey(msg.Tunnel.ID)
 		status := tunnel.GetEngine().GetRuntimeInfo(key).Status
-		if status == tunnel.StatusActive || status == tunnel.StatusStarting {
+		if status.Busy() {
 			m.problem("Tunnels", "Stop the tunnel before editing its route.")
 			return m, nil
 		}
@@ -38,28 +44,34 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.tunnelForm.Init()
 
 	case components.TunnelDeleteRequestMsg:
-		idx := m.tunnelManager.SelectedIndex()
-		conn := msg.Connection
-		conn.Tunnels = slices.Clone(conn.Tunnels)
-		for i, tun := range conn.Tunnels {
-			if tun.ID == msg.TunnelID {
-				conn.Tunnels = append(conn.Tunnels[:i], conn.Tunnels[i+1:]...)
-				break
-			}
-		}
-		return m, m.saveTunnels(conn, idx, msg.TunnelID)
+		return m, m.saveTunnel(msg.Connection, config.TunnelConfig{}, msg.TunnelID, "")
 	case tunnelSaved:
 		m.loading = false
-		if msg.err != nil {
-			m.storageProblem("Tunnels", msg.err)
+		if msg.err != nil && !errors.Is(msg.err, config.ErrProxyCleanup) {
+			if errors.Is(msg.err, config.ErrProxyKeyring) {
+				m.problem("Proxy", msg.err.Error())
+			} else {
+				m.storageProblem("Tunnels", msg.err)
+			}
+			if m.tunnelForm != nil {
+				m.tunnelForm.ResumeTunnel()
+				m.tunnelForm.SetSize(m.width, m.listHeight())
+				return m, nil
+			}
 			return m, m.tunnelManager.Init()
 		}
+		m.tunnelForm = nil
+		m.state = StateTunnelManager
 		m.connectionList.SetConnections(m.storageBackend.ListConnections())
 		m.currentTunnelConn = &msg.conn
 		m.tunnelManager = components.NewTunnelManager(msg.conn)
 		m.tunnelManager.SetSize(m.width, m.listHeight())
 		m.tunnelManager.Select(msg.index)
-		m.success("Tunnels", "Tunnel settings saved")
+		if msg.err != nil {
+			m.problem("Proxy", msg.err.Error())
+		} else {
+			m.success("Tunnels", "Tunnel settings saved")
+		}
 		return m, m.tunnelManager.Init()
 	case components.TunnelToggleMsg:
 		key := msg.Connection.TunnelKey(msg.Tunnel.ID)
@@ -82,7 +94,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			rt := tunnel.GetEngine().GetRuntimeInfo(msg.ID)
 			if rt.Status == tunnel.StatusActive {
 				m.success("Tunnel", "Listening · "+rt.Config.Name)
-			} else {
+			} else if rt.Status == tunnel.StatusStopped {
 				m.success("Tunnel", "Tunnel stopped")
 			}
 		}
@@ -110,21 +122,67 @@ type tunnelSaved struct {
 
 // Snapshot the edit before leaving the UI thread. Only stop a removed tunnel
 // once its definition was successfully removed from storage.
-func (m *Model) saveTunnels(conn config.SSHConnection, index int, removeID string) tea.Cmd {
+func (m *Model) saveTunnel(
+	conn config.SSHConnection, next config.TunnelConfig, removeID, password string,
+) tea.Cmd {
 	backend := m.storageBackend
+	index := m.tunnelManager.SelectedIndex()
 	m.loading = true
 	return tea.Batch(m.spinner.Tick, func() tea.Msg {
-		err := backend.EditConnection(conn)
-		if err == nil {
+		saved, err := config.SaveTunnel(backend, conn, next, removeID, password)
+		if err == nil || errors.Is(err, config.ErrProxyCleanup) {
 			if removeID != "" {
 				_ = tunnel.GetEngine().StopTunnel(conn.TunnelKey(removeID))
 			}
 			if vault, ok := backend.(*config.BitwardenManager); ok {
 				if updated, ok := vault.GetConnection(conn.ID); ok {
-					conn = updated
+					saved = updated
 				}
 			}
+			if removeID == "" {
+				index = slices.IndexFunc(saved.Tunnels, func(t config.TunnelConfig) bool {
+					return t.ID == next.ID
+				})
+			}
 		}
-		return tunnelSaved{conn, index, err}
+		return tunnelSaved{saved, index, err}
 	})
+}
+
+// Capture only the address. A delayed clipboard operation must not hold
+// the profile or pick up a different route after the cursor moves.
+func (m *Model) copyProxyAddress() tea.Cmd {
+	addr, ok := m.tunnelManager.ProxyAddress()
+	if !ok {
+		m.problem("Tunnels", "Select a running loopback SOCKS5 proxy to copy its address.")
+		return nil
+	}
+	return func() tea.Msg {
+		return copyResult{err: components.CopyToClipboard(addr), label: "Proxy address copied"}
+	}
+}
+
+func (m *Model) waitForRecovery() tea.Msg {
+	select {
+	case event := <-m.recoveryEvents:
+		return event
+	case <-m.lifetime.Done():
+		return nil
+	}
+}
+
+func (m *Model) reportRecovery(msg tunnel.RecoveryEvent) {
+	rt := tunnel.GetEngine().GetRuntimeInfo(msg.Key)
+	if rt.Status != msg.Status || rt.Attempt != msg.Attempt {
+		return
+	}
+	port := fmt.Sprintf("Port %d", rt.Config.BindPort)
+	switch msg.Status {
+	case tunnel.StatusRetrying:
+		m.problem("Tunnels", port+" disconnected. Retrying. Clients must reconnect.")
+	case tunnel.StatusActive:
+		m.success("Tunnels", port+" restored. Reconnect interrupted clients.")
+	case tunnel.StatusError:
+		m.problem("Tunnels", port+" · "+rt.LastError)
+	}
 }

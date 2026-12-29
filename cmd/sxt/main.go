@@ -28,7 +28,7 @@ var (
 func versionString() string {
 	version := Version
 	if version == "" {
-		version = "v3.2.0-dev"
+		version = "v3.3.0-dev"
 		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" &&
 			info.Main.Version != "(devel)" {
 			version = info.Main.Version
@@ -58,6 +58,7 @@ func run() error {
 		"Apply a shared SSH configuration after personal rules",
 	)
 	configFile := flag.String("F", "", "Read an alternate SSH config for a destination")
+	test := flag.Bool("test", false, "Test SSH login and disconnect without opening a shell")
 	inspect := flag.Bool("G", false, "Print native settings without connecting")
 	asUser := flag.String("as", "", "Use a one-time SSH username")
 	version := flag.Bool("v", false, "Show version information")
@@ -95,6 +96,9 @@ func run() error {
 			modes++
 		}
 	}
+	if *test && (*inspect || (alias == "" && *id == "")) {
+		usageError()
+	}
 	if modes > 1 || (requestAlias && alias == "") {
 		usageError()
 	}
@@ -106,12 +110,15 @@ func run() error {
 		*system = path
 	}
 	if requestAlias {
-		return runAlias(alias, username, *configFile, *system, *inspect)
+		return runAlias(alias, username, *configFile, *system, *inspect, *test)
 	}
 	if *check {
 		return runInitialization(*system)
 	}
 
+	if *test {
+		return runDirectConnect(*id, *system, true)
+	}
 	logFile, err := openLog()
 	if err != nil {
 		return err
@@ -119,7 +126,7 @@ func run() error {
 	defer logFile.Close()
 	switch {
 	case *id != "":
-		return runDirectConnect(*id, *system)
+		return runDirectConnect(*id, *system, false)
 	case *list:
 		return runQuickConnect(*system)
 	default:
@@ -151,12 +158,14 @@ Options
   -F PATH       Read an alternate configuration for an alias
   -system-config PATH  Apply shared SSH defaults after personal rules
   -G            Inspect resolved SSH settings offline
+  -test         Test SSH login with saved credentials and disconnect
   -ssh ALIAS    Connect to a destination
   -as USER      Override the username for one connection
 
 Examples
   sxt                     Open the workspace
   sxt -G app              Review the native settings for app
+  sxt -test app           Check a real connection without opening a shell
   sxt ops@app             Connect as ops for this session
   sxt -as ops -ssh app    Specify the user and alias separately
 

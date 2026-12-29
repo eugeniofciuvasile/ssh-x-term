@@ -2,7 +2,7 @@
 
 The [README](../README.md#workspace-tour) displays a static dashboard frame with a
 play label. Selecting the image opens the [compact 20-second GIF](../media/tour-mobile.gif?raw=true).
-The [wide preview](../media/tour.gif?raw=true) and [full 87-second GIF](../media/tour-full.gif?raw=true)
+The [wide preview](../media/tour.gif?raw=true) and [full 100-second GIF](../media/tour-full.gif?raw=true)
 also open on request. The README itself loads no animated tour or video.
 
 [Watch the chaptered MP4](../media/tour.mp4) for higher resolution and seekable chapters.
@@ -20,12 +20,12 @@ The video contains these chapter markers. Timing may vary by a few seconds on a 
 | 0:20 | Move and stack panes | F12 then m, H, -, `\|` |
 | 0:26 | Save a layout | F12 then w, n |
 | 0:30 | Download, pause and inspect a transfer | s, Tab, g, Q, p, Enter |
-| 0:41 | Tunnel activity | T, Space |
-| 0:51 | Route topology and sample traffic | g, x, m |
-| 0:58 | Plan a reverse forward | r, Enter, / |
-| 1:10 | Bitwarden setup | Ctrl+K, Enter |
-| 1:16 | Palettes and shortcuts | comma, arrows, Tab |
-| 1:22 | Return to the live shells | Space, F12 then z |
+| 0:41 | Network Center and live SOCKS5 clients | T, Space, Tab, 1–5, p |
+| 1:03 | Route topology and sample traffic | g, x, m |
+| 1:10 | Plan a reverse forward | r, Enter, / |
+| 1:22 | Bitwarden setup | Ctrl+K, Enter |
+| 1:28 | Palettes and shortcuts | comma, arrows, Tab |
+| 1:35 | Return to the live shells | Space, F12 then z |
 
 ## Reproduce locally
 

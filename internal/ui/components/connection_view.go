@@ -171,6 +171,17 @@ func (cl *ConnectionList) details(w, h int) string {
 			auth = "SSH keys or password"
 		}
 		info := auth + "   ·   " + theme.CountLabel(len(c.Tunnels), "tunnel", "tunnels")
+		upstream := ""
+		if cl.Upstreams != nil {
+			if p, err := cl.Upstreams.Route(*c); err != nil {
+				upstream = "! " + err.Error()
+			} else if p != nil {
+				upstream = theme.Label(p.Name)
+			}
+		}
+		if upstream != "" {
+			info = "Proxy · " + upstream + "   " + info
+		}
 		if c.Options != nil && len(c.Options.Blocked) > 0 {
 			info = "! " + theme.Label(c.Options.Blocked[0])
 		}
@@ -198,6 +209,9 @@ func (cl *ConnectionList) details(w, h int) string {
 				}
 			}
 			field("Destination", dest)
+			if upstream != "" {
+				field("Upstream proxy", upstream)
+			}
 			if tagText != "" {
 				field("Tags", tagText)
 			}

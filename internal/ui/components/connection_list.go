@@ -53,6 +53,7 @@ func newConnectionItem(c *config.SSHConnection, tags []string) connectionItem {
 
 // ConnectionList coordinates the host table, search scopes and host-specific dialogs.
 type ConnectionList struct {
+	Upstreams       *config.Upstreams
 	list            list.Model
 	Connections     []config.SSHConnection
 	selectedConn    *config.SSHConnection

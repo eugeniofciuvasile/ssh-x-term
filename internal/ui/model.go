@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -44,12 +45,16 @@ const (
 
 // Model is the main Bubble Tea model coordinating all views, forms, and states.
 type Model struct {
-	inspector *sshInspector
+	inspector      *sshInspector
+	connectionTest *connectionTest
+	upstreamMenu   *upstreamMenu
+	upstreams      *config.Upstreams
 	// SystemConfigPath selects an optional shared SSH file before Init.
 	SystemConfigPath    string
 	credentialClipboard *credentialClipboard
 	vaultClock          *vaultClock
 	requireVaultUnlock  bool
+	recoveryEvents      chan tunnel.RecoveryEvent
 	authInbox           chan *authRequest
 	pendingAuth         []*authRequest
 	challenge           *challengeForm
@@ -57,6 +62,7 @@ type Model struct {
 	shutdown            context.CancelFunc
 	listenerPrompt      *listenerPrompt
 	dashboard           *components.TunnelOverview
+	proxyClients        *proxyClients
 	vaultProfile        *config.BitwardenProfile
 	connectAfterSetup   bool
 	tags                *config.HostTags
@@ -108,6 +114,7 @@ func NewModel() *Model {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Model{
 		credentialClipboard: newCredentialClipboard(),
+		recoveryEvents:      make(chan tunnel.RecoveryEvent, 32),
 		authInbox:           make(chan *authRequest),
 		lifetime:            ctx,
 		shutdown:            cancel,
@@ -136,7 +143,13 @@ func (m *Model) Init() tea.Cmd {
 		m.problem("Tags", err.Error())
 	}
 	m.connectionList.Tags = m.tags
+	m.upstreams, err = config.LoadUpstreams()
+	if err != nil {
+		m.problem("Upstream", err.Error())
+	}
+	m.connectionList.Upstreams = m.upstreams
 	m.settings = settings
+	applyMetrics(settings)
 	m.current = appearance(settings)
 	m.preview(m.current)
 	m.startupVault = settings.Startup == "bitwarden"
@@ -147,7 +160,7 @@ func (m *Model) Init() tea.Cmd {
 	scm, err := config.NewSSHConfigManager()
 	if err != nil {
 		m.problem("Hosts", err.Error())
-		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge)
+		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge, m.waitForRecovery)
 	}
 	scm.SystemConfigPath = m.SystemConfigPath
 	m.storageBackend, m.sshConfigManager = scm, scm
@@ -158,6 +171,7 @@ func (m *Model) Init() tea.Cmd {
 		enableMouse,
 		m.popupTimer(),
 		m.waitForChallenge,
+		m.waitForRecovery,
 	)
 }
 

@@ -6,11 +6,13 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -35,7 +37,7 @@ func (m *Model) openSettings() {
 func (m *Model) capturing() bool { return m.preferences != nil && m.preferences.capture }
 
 const vaultOption = 8
-const optionCount = vaultOption + 3
+const optionCount = vaultOption + 6
 
 func appearance(settings config.Settings) config.Settings {
 	if v := os.Getenv("SXT_THEME"); v != "" {
@@ -54,8 +56,14 @@ func appearance(settings config.Settings) config.Settings {
 
 func (m *Model) preview(s config.Settings) {
 	theme.Configure(s.Theme, s.Glyphs, s.ReducedMotion)
+	theme.Route3D = s.Route3D
 	components.ApplyTheme()
 	m.spinner.Style = theme.Ink(theme.P.Accent)
+}
+
+func applyMetrics(s config.Settings) {
+	window := time.Duration(s.RouteHistoryMinutes) * time.Minute
+	tunnel.GetEngine().ConfigureMetrics(window, s.GatewayTiming)
 }
 
 func (m *Model) saveSettings(next config.Settings) bool {
@@ -107,6 +115,7 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 	case "enter":
 		if m.saveSettings(*s) {
 			m.current = *s
+			applyMetrics(*s)
 			m.preferences = nil
 			m.preview(*s)
 			m.success("Settings", "Defaults saved")
@@ -180,6 +189,13 @@ func (m *Model) settingsKey(k tea.KeyMsg) {
 		case 10:
 			choices := []int{0, 15, 30, 60, 120}
 			s.CredentialSeconds = cycleDuration(s.CredentialSeconds, delta, choices)
+		case 11:
+			choices := []int{0, 1, 5, 15, 30}
+			s.RouteHistoryMinutes = cycleDuration(s.RouteHistoryMinutes, delta, choices)
+		case 12:
+			s.Route3D = !s.Route3D
+		case 13:
+			s.GatewayTiming = !s.GatewayTiming
 		}
 		m.preview(*s)
 	case "r":
@@ -217,6 +233,14 @@ func (m *Model) settingsView() string {
 	mouse := "Off"
 	if s.Mouse {
 		mouse = "On"
+	}
+	routeStyle := "Icons"
+	if s.Route3D {
+		routeStyle = "3D"
+	}
+	timing := "Off"
+	if s.GatewayTiming {
+		timing = "On"
 	}
 	options := [optionCount]struct{ label, value, help string }{
 		{
@@ -264,6 +288,18 @@ func (m *Model) settingsView() string {
 		{
 			"Credential clipboard", durationSetting(s.CredentialSeconds, "sec"),
 			"Clear copied passwords if the clipboard is unchanged. History tools may keep copies.",
+		},
+		{
+			"Route history", durationSetting(s.RouteHistoryMinutes, "min"),
+			"Keep rates in memory per listener. Off clears route history on save.",
+		},
+		{
+			"Route style", routeStyle,
+			"Choose compact line icons or rotatable 3D models. Plain terminals use ASCII.",
+		},
+		{
+			"Gateway timing", timing,
+			"Time SSH keepalive replies on the selected dashboard or topology route.",
 		},
 	}
 	rows := []string{menu.tabs(), ""}

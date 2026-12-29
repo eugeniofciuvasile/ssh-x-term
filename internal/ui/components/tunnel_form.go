@@ -17,7 +17,11 @@ import (
 
 // TunnelForm is a form for adding or editing a tunnel configuration.
 type TunnelForm struct {
+	access       proxyDraft
+	editor       *accessEditor
+	removeAuth   bool
 	hosts        []routeHost
+	savedPorts   map[int][]tunnel.Binding
 	gateway      routeHost
 	picker       *routePicker
 	customTarget bool
@@ -28,6 +32,7 @@ type TunnelForm struct {
 	focusIndex   int
 	tunnelType   config.TunnelType
 	autoStart    bool
+	reconnect    bool
 	submitted    bool
 	canceled     bool
 	errorMessage string
@@ -54,6 +59,27 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 		}
 	}
 
+	f := newTunnelForm(conn, tun, editing)
+	f.updatePortStatus()
+	return f
+}
+
+// DuplicateTunnel prepares an independent, stopped loopback draft. A new
+// listener must supply its own port and any required proxy password.
+func DuplicateTunnel(c config.SSHConnection, t config.TunnelConfig) *TunnelForm {
+	t.ID, t.ProxyRef, t.BindHost, t.BindPort = "", "", "127.0.0.1", 0
+	t.AutoStart, t.Reconnect = false, false
+	t.Name += " copy"
+	f := newTunnelForm(c, t, false)
+	if t.Type == config.TunnelTypeDynamic {
+		f.access.limit = t.MaxClients
+	}
+	f.focusIndex = 2
+	f.updateFocus()
+	return f
+}
+
+func newTunnelForm(conn config.SSHConnection, tun config.TunnelConfig, editing bool) *TunnelForm {
 	// 0: Name, 1: BindHost, 2: BindPort, 3: TargetHost, 4: TargetPort, 5: Notes
 	inputs := make([]textinput.Model, 6)
 
@@ -88,7 +114,12 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 	inputs[0].PromptStyle = focusedStyle
 	inputs[0].TextStyle = focusedStyle
 
-	tf := &TunnelForm{
+	limit := tun.MaxClients
+	if !editing || tun.Type != config.TunnelTypeDynamic {
+		limit = config.DefaultProxyLimit
+	}
+	return &TunnelForm{
+		access:     proxyDraft{limit: limit, user: tun.ProxyUser},
 		gateway:    routeProfile(conn, nil),
 		Connection: conn,
 		editing:    editing,
@@ -97,12 +128,10 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 		focusIndex: 0,
 		tunnelType: tun.Type,
 		autoStart:  tun.AutoStart,
+		reconnect:  tun.Reconnect,
 		width:      80,
 		height:     24,
 	}
-
-	tf.updatePortStatus()
-	return tf
 }
 
 // Init initializes the form inputs and cursor blinking.
@@ -134,7 +163,9 @@ func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 		bindHost = "127.0.0.1"
 	}
 	targetHost := tf.inputs[3].Value()
-	if tf.tunnelType != config.TunnelTypeDynamic && targetHost == "" {
+	if tf.tunnelType == config.TunnelTypeDynamic {
+		targetHost, targetPort = "", 0
+	} else if targetHost == "" {
 		targetHost = "127.0.0.1"
 	}
 
@@ -143,7 +174,7 @@ func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 		id = fmt.Sprintf("tun_%d", time.Now().UnixNano())
 	}
 
-	return config.TunnelConfig{
+	rule := config.TunnelConfig{
 		ID:         id,
 		Name:       tf.inputs[0].Value(),
 		Type:       tf.tunnelType,
@@ -152,9 +183,17 @@ func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 		TargetHost: targetHost,
 		TargetPort: targetPort,
 		AutoStart:  tf.autoStart,
+		Reconnect:  tf.reconnect,
 		Enabled:    true,
 		Notes:      tf.inputs[5].Value(),
 	}
+	if tf.tunnelType == config.TunnelTypeDynamic {
+		rule.MaxClients, rule.ProxyUser = tf.access.limit, tf.access.user
+		if rule.ProxyUser == tf.tunnel.ProxyUser {
+			rule.ProxyRef = tf.tunnel.ProxyRef
+		}
+	}
+	return rule
 }
 
 func (tf *TunnelForm) updatePortStatus() {
@@ -173,7 +212,7 @@ func (tf *TunnelForm) updatePortStatus() {
 	}
 	binding := tunnel.ListenerFor("", config.TunnelConfig{BindHost: host, BindPort: port})
 	if binding.RequiresApproval() {
-		tf.portStatus = theme.Ink(theme.P.Gold).Render("Review required at start · no auto-start")
+		tf.portStatus = theme.Ink(theme.P.Gold).Render("Approval required · manual start only")
 		return
 	}
 	if tf.tunnelType == config.TunnelTypeRemote {
@@ -181,10 +220,14 @@ func (tf *TunnelForm) updatePortStatus() {
 		return
 	}
 	res := tunnel.CheckLocalPort(host, port)
-	if res.Available {
+	if res.Available && tf.tunnelType == config.TunnelTypeDynamic && tf.sharedPort(binding, port) {
+		tf.portStatus = theme.Ink(theme.P.Gold).Render("Port shared · run one route at a time")
+	} else if res.Available {
 		tf.portStatus = lipgloss.NewStyle().
 			Foreground(theme.P.Good).
 			Render(fmt.Sprintf("✓ Port %d is available", port))
+	} else if tf.tunnelType == config.TunnelTypeDynamic {
+		tf.portStatus = errorStyle.Render("Port unavailable · choose another bind port")
 	} else if isPortInUseError(res.Error) {
 		next := tunnel.FindNextAvailablePort(host, port+1)
 		tf.portStatus = lipgloss.NewStyle().
@@ -203,6 +246,25 @@ func isPortInUseError(err error) bool {
 
 // Update handles user key input, cycling options, and form submission.
 func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, resize := msg.(tea.WindowSizeMsg); !resize {
+		if tf.editor != nil {
+			return tf, tf.updateAccess(msg)
+		}
+		if tf.removeAuth {
+			if k, ok := msg.(tea.KeyMsg); ok && !k.Paste {
+				switch k.String() {
+				case "esc", "ctrl+c", "n":
+					tf.removeAuth = false
+				case "Y":
+					if tf.accessDialog().Fits() {
+						tf.removeAuth = false
+						tf.submitted = true
+					}
+				}
+			}
+			return tf, nil
+		}
+	}
 	switch msg := msg.(type) {
 	case routePulse:
 		if tf.picker != nil && tf.picker == msg.owner {
@@ -223,19 +285,21 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+r":
 			tf.OpenRoutePicker()
 			return tf, tf.picker.tick()
-		case "ctrl+s":
-			if err := tf.validate(); err != nil {
-				tf.errorMessage = err.Error()
-				return tf, nil
+		case "ctrl+k":
+			if tf.tunnelType == config.TunnelTypeDynamic {
+				tf.editor = newAccessEditor(tf.access)
+				return tf, textinput.Blink
 			}
-			tf.submitted = true
+			return tf, nil
+		case "ctrl+s":
+			tf.submitTunnel()
 			return tf, nil
 		case "esc":
 			tf.canceled = true
 			return tf, nil
 
 		case "ctrl+t":
-			tf.autoStart = false
+			tf.autoStart, tf.reconnect = false, false
 			tf.inputs[1].SetValue("127.0.0.1")
 			// Cycle tunnel type: Local -> Remote -> Dynamic -> Local
 			switch tf.tunnelType {
@@ -253,6 +317,10 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tf.updatePortStatus()
 			return tf, nil
 
+		case "ctrl+e":
+			tf.reconnect = !tf.reconnect
+			tf.errorMessage = ""
+			return tf, nil
 		case "ctrl+a":
 			// Toggle auto-start
 			tf.autoStart = !tf.autoStart
@@ -273,11 +341,7 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			// Only the Save button submits on Enter. Ctrl+S works from any field.
 			if tf.focusIndex == len(tf.inputs) {
-				if err := tf.validate(); err != nil {
-					tf.errorMessage = err.Error()
-					return tf, nil
-				}
-				tf.submitted = true
+				tf.submitTunnel()
 				return tf, nil
 			}
 			// Move to next field
@@ -323,8 +387,15 @@ func (tf *TunnelForm) validate() error {
 	}
 
 	bind := tunnel.ListenerFor("", config.TunnelConfig{BindHost: tf.inputs[1].Value()})
+	if tf.reconnect && bind.RequiresApproval() {
+		return fmt.Errorf("disable recovery with Ctrl+E or use a loopback listener")
+	}
 	if tf.autoStart && bind.RequiresApproval() {
 		return fmt.Errorf("disable auto-start with Ctrl+A or use a loopback listener")
+	}
+	if tf.tunnelType == config.TunnelTypeDynamic && tf.access.user != "" &&
+		tf.access.password == "" && tf.tunnel.ProxyRef == "" {
+		return fmt.Errorf("set a new proxy password with Ctrl+K")
 	}
 	if tf.tunnelType != config.TunnelTypeDynamic {
 		if tf.customTarget && strings.TrimSpace(tf.inputs[3].Value()) == "" {
@@ -360,6 +431,13 @@ func (tf *TunnelForm) inputAddress(host string, index int) string {
 
 // View renders the route planner or the tunnel details awaiting confirmation.
 func (tf *TunnelForm) View() string {
+	if tf.editor != nil || tf.removeAuth {
+		d := tf.accessDialog()
+		if !d.Fits() {
+			return theme.ResizeDialog(tf.width, tf.height)
+		}
+		return d.View()
+	}
 	if tf.picker != nil {
 		return tf.routeView()
 	}
@@ -381,7 +459,23 @@ func (tf *TunnelForm) View() string {
 		field(2, "Bind port"),
 		"  " + tf.portStatus,
 	}
-	if tf.tunnelType != config.TunnelTypeDynamic {
+	if tf.tunnelType == config.TunnelTypeDynamic {
+		scope := "Loopback only"
+		binding := tunnel.ListenerFor("", config.TunnelConfig{BindHost: tf.inputs[1].Value()})
+		if binding.RequiresApproval() {
+			scope = "Exposed bind"
+		}
+		mode := "No client authentication"
+		if tf.access.user != "" {
+			mode = "Password required"
+		}
+		rows[3] = theme.Ink(theme.P.Gold).Render("SOCKS5 · " + mode + " · " + scope)
+		limit := "Unlimited clients"
+		if tf.access.limit > 0 {
+			limit = fmt.Sprintf("Client limit %d", tf.access.limit)
+		}
+		rows = append(rows, theme.Accent("  Ctrl+K  Access")+"   "+theme.Muted(limit))
+	} else {
 		rows = append(rows, field(3, "Target host"), field(4, "Target port"))
 	}
 	rows = append(rows, field(5, "Notes"), "")
@@ -393,7 +487,13 @@ func (tf *TunnelForm) View() string {
 	if tf.focusIndex == len(tf.inputs) {
 		button = focusedButton
 	}
-	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"), "", button)
+	recoverMark := "[ ]"
+	if tf.reconnect {
+		recoverMark = "[✓]"
+	}
+	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"),
+		theme.Accent(recoverMark)+" Reconnect    "+theme.Muted("Ctrl+E · after SSH loss"),
+		"", button)
 	return formCard(
 		tf.width,
 		tf.height,

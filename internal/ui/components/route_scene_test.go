@@ -136,18 +136,18 @@ func TestOverviewRatesAndResponsiveScenes(t *testing.T) {
 	}
 }
 
-func TestCityMotion(t *testing.T) {
+func TestRouteMotion(t *testing.T) {
 	original := theme.Motion
 	defer func() { theme.Motion = original }()
 	nodes, links := routeNodes(config.TunnelTypeRemote, routeProfile(routeFixture()[0], nil),
 		"127.0.0.1:8000", "127.0.0.1:9000")
 	render := func(frame int) string { return renderRoute(nodes, links, 118, 12, frame, -1) }
 	theme.Motion = true
-	if render(0) == render(1) {
-		t.Fatal("city is static")
+	if render(0) == render(6) {
+		t.Fatal("terminal cursor is static")
 	}
 	theme.Motion = false
-	if render(0) != render(1) {
+	if render(0) != render(6) {
 		t.Fatal("motion continued after being disabled")
 	}
 }
@@ -172,5 +172,25 @@ func TestOverviewSharedBindingsAcrossProfiles(t *testing.T) {
 	hosts[1].Tunnels = []config.TunnelConfig{rule}
 	if NewTunnelOverview(hosts, "first").routes[0].shared != "" {
 		t.Fatal("remote socket belongs to a different machine")
+	}
+}
+
+func TestDynamicFormDropsHiddenTarget(t *testing.T) {
+	f := NewTunnelForm(routeFixture()[0], nil)
+	f.inputs[0].SetValue("Proxy")
+	f.inputs[1].SetValue("0.0.0.0")
+	f.inputs[3].SetValue("old.invalid")
+	f.autoStart = true
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	if !strings.Contains(f.View(), "No client authentication") {
+		t.Fatal("missing SOCKS5 authentication notice")
+	}
+	f.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	got := f.Tunnel()
+	if !f.IsSubmitted() || got.Type != config.TunnelTypeDynamic ||
+		got.BindHost != "127.0.0.1" || got.AutoStart ||
+		got.TargetHost != "" || got.TargetPort != 0 {
+		t.Fatalf("unexpected dynamic route %+v", got)
 	}
 }

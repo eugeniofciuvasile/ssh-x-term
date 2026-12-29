@@ -32,21 +32,24 @@ type resetGraphCopiedMsg struct{}
 
 // TunnelGraphView provides an interactive visual topology diagram and live packet inspector.
 type TunnelGraphView struct {
-	services    serviceNames
-	Connection  config.SSHConnection
-	Tunnels     []config.TunnelConfig
-	selectedIdx int
-	mode        GraphViewMode
-	viewport    viewport.Model
-	width       int
-	height      int
-	finished    bool
-	engine      *tunnel.Engine
-	paused      bool
-	lastPacket  time.Time
-	frame       int
-	traffic     trafficSeries
-	copied      bool
+	services     serviceNames
+	Connection   config.SSHConnection
+	Tunnels      []config.TunnelConfig
+	selectedIdx  int
+	mode         GraphViewMode
+	viewport     viewport.Model
+	width        int
+	height       int
+	finished     bool
+	engine       *tunnel.Engine
+	paused       bool
+	reveal       bool
+	captureStart time.Time
+	lastPacket   time.Time
+	frame        int
+	angle        int
+	traffic      trafficSeries
+	copied       bool
 }
 
 // NewTunnelGraphView creates a new interactive topology and packet inspector view.
@@ -62,6 +65,7 @@ func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraph
 		mode:        ViewModeTopology,
 		viewport:    vp,
 		width:       90,
+		angle:       32,
 		height:      22,
 		engine:      tunnel.GetEngine(),
 	}
@@ -70,6 +74,12 @@ func NewTunnelGraphView(conn config.SSHConnection, selectedIdx int) *TunnelGraph
 // SetServiceNames supplies display labels without retaining service credentials.
 func (tg *TunnelGraphView) SetServiceNames(hosts []config.SSHConnection) {
 	tg.services = indexServiceNames(hosts)
+}
+
+// CanRotate reports whether the detailed view is showing interactive 3D models.
+func (tg *TunnelGraphView) CanRotate() bool {
+	return theme.Route3D && tg.mode == ViewModeTopology && colorModels() &&
+		tg.width >= 72 && tg.height >= 18
 }
 
 // Init starts the live statistics polling ticker.
@@ -95,12 +105,23 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if theme.Motion && !tg.paused {
 			tg.frame++
 		}
-		if len(tg.Tunnels) > 0 && !tg.paused {
-			id := tg.runtimeKey()
-			tg.traffic.sample(time.Now(), id, tg.engine.GetRuntimeInfo(id))
+		if len(tg.Tunnels) == 0 {
+			return tg, nil
 		}
-		if len(tg.Tunnels) > 0 && tg.mode != ViewModeTopology && !tg.paused {
-			tg.engine.SetInspection(tg.runtimeKey(), true)
+		id := tg.runtimeKey()
+		rt := tg.engine.GetRuntimeInfo(id)
+		if rt.Status != tunnel.StatusActive || rt.StartedAt != tg.traffic.start {
+			tg.traffic = trafficSeries{}
+		}
+		if tg.mode != ViewModeTopology &&
+			(rt.Status != tunnel.StatusActive || rt.StartedAt != tg.captureStart) {
+			tg.StopInspection()
+		}
+		if tg.mode == ViewModeTopology && !tg.paused {
+			tg.engine.MeasureGateway(id)
+			tg.traffic.refresh(tg.engine, id, rt, chartWidth(tg.width))
+		}
+		if tg.mode != ViewModeTopology && !tg.paused {
 			pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
 			var latest time.Time
 			if len(pkts) > 0 {
@@ -119,25 +140,36 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return tg, nil
 
 	case tea.KeyMsg:
+		if msg.Paste {
+			return tg, nil
+		}
 		switch {
 		case key.Matches(msg, key.NewBinding(key.WithKeys("esc", "q", "v", "g"))):
 			tg.StopInspection()
 			tg.finished = true
 			return tg, nil
 
+		case tg.CanRotate() && (msg.String() == "[" || msg.String() == "]"):
+			step := 6
+			if msg.String() == "[" {
+				step = -step
+			}
+			tg.angle = max(14, min(68, tg.angle+step))
+			return tg, nil
+		case msg.String() == "V" && tg.mode == ViewModeTopology:
+			tg.reveal = !tg.reveal
+			return tg, nil
+
 		case key.Matches(msg, key.NewBinding(key.WithKeys("x", "X", "d", "D"))):
-			// Toggle between Topology View and Live Hex/Data Stream Inspector
-			if tg.mode == ViewModeTopology {
-				tg.mode = ViewModeHexDump
-				if len(tg.Tunnels) > 0 {
-					tg.engine.SetInspection(tg.runtimeKey(), true)
-					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
-					tg.updateViewportContent(pkts)
+			if tg.mode != ViewModeTopology {
+				tg.StopInspection()
+			} else if len(tg.Tunnels) > 0 {
+				tg.captureStart = tg.engine.SetInspection(tg.runtimeKey(), true)
+				if !tg.captureStart.IsZero() {
+					tg.mode = ViewModeHexDump
+					tg.updateViewportContent(nil)
 					tg.viewport.GotoBottom()
 				}
-			} else {
-				tg.StopInspection()
-				tg.mode = ViewModeTopology
 			}
 			return tg, nil
 
@@ -211,12 +243,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tg.StopInspection()
 				tg.selectedIdx = (tg.selectedIdx - 1 + len(tg.Tunnels)) % len(tg.Tunnels)
 				tg.traffic = trafficSeries{}
-				if tg.mode != ViewModeTopology {
-					tg.engine.SetInspection(tg.runtimeKey(), true)
-					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
-					tg.updateViewportContent(pkts)
-					tg.viewport.GotoBottom()
-				}
+				tg.reveal = false
 			}
 			return tg, nil
 
@@ -225,12 +252,7 @@ func (tg *TunnelGraphView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				tg.StopInspection()
 				tg.selectedIdx = (tg.selectedIdx + 1) % len(tg.Tunnels)
 				tg.traffic = trafficSeries{}
-				if tg.mode != ViewModeTopology {
-					tg.engine.SetInspection(tg.runtimeKey(), true)
-					pkts := tg.engine.GetRecentPackets(tg.runtimeKey())
-					tg.updateViewportContent(pkts)
-					tg.viewport.GotoBottom()
-				}
+				tg.reveal = false
 			}
 			return tg, nil
 
@@ -366,6 +388,8 @@ func (tg *TunnelGraphView) StopInspection() {
 		return
 	}
 	tg.engine.SetInspection(tg.runtimeKey(), false)
+	tg.mode = ViewModeTopology
+	tg.captureStart = time.Time{}
 	tg.lastPacket = time.Time{}
 	tg.viewport.SetContent("")
 }

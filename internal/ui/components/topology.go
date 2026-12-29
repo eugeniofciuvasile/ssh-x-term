@@ -23,7 +23,8 @@ func (tg *TunnelGraphView) View() string {
 		theme.Muted(fmt.Sprintf("‹  %d / %d  › ", tg.selectedIdx+1, len(tg.Tunnels))),
 		w,
 	)
-	if tg.mode != ViewModeTopology {
+	if tg.mode != ViewModeTopology && rt.Status == tunnel.StatusActive &&
+		tg.captureStart == rt.StartedAt {
 		mode := "Hex + ASCII"
 		if tg.mode == ViewModeASCII {
 			mode = "ASCII"
@@ -49,7 +50,7 @@ func (tg *TunnelGraphView) View() string {
 			h,
 		)
 	}
-	nodes, links := tg.services.scene(routeProfile(tg.Connection, nil), t)
+	nodes, links := tg.services.monitorScene(routeProfile(tg.Connection, nil), t, tg.reveal)
 	requests, replies := routeDirections(t.Type)
 	explain := "The listener on this computer forwards through SSH to the service."
 	switch t.Type {
@@ -60,11 +61,14 @@ func (tg *TunnelGraphView) View() string {
 	}
 	preview := "Route preview · no listener"
 	if rt.Status == tunnel.StatusActive {
-		preview = "Connection path"
+		preview = "Connection path · " + gatewayLabel(rt)
+	} else if rt.Recovering() {
+		preview = recoveryDetail(rt)
+		explain = "Interrupted client streams must reconnect."
 	} else if rt.Status == tunnel.StatusStarting {
 		preview = "Opening listener…"
 	}
-	if w >= 72 {
+	if w >= 84 {
 		preview += " · " + routeLegend(t.Type)
 	}
 	if tg.paused {
@@ -79,10 +83,13 @@ func (tg *TunnelGraphView) View() string {
 		lines = append(lines, "")
 	}
 	artHeight := 3
-	if w >= 84 && h >= 18 {
-		artHeight = min(16, max(9, h-14))
+	if w >= 72 && h >= 18 {
+		artHeight = min(21, max(9, h-14))
+		if !modelView() {
+			artHeight = min(iconSceneHeight, artHeight)
+		}
 	}
-	diagram := renderRoute(nodes, links, w, artHeight, tg.frame, -1)
+	diagram := sceneAt(nodes, links, w, artHeight, tg.frame, -1, rt.Rate, tg.angle)
 	lines = append(lines, strings.Split(diagram, "\n")...)
 	if h >= 18 {
 		lines = append(lines, "")
@@ -124,14 +131,16 @@ func (tg *TunnelGraphView) View() string {
 		}
 		lines = append(lines, labels, values)
 	} else {
+		clients := theme.CountLabel(int(rt.ActiveConns), "client", "clients")
 		lines = append(
 			lines,
-			theme.Text(fmt.Sprintf(" %d clients    %s", rt.ActiveConns, uptime)),
+			theme.Text(" "+clients+"    "+uptime),
 			theme.Accent(" "+requests+" "+formatBytes(rt.BytesIn)+
 				"   "+replies+" "+formatBytes(rt.BytesOut)),
 		)
 	}
-	if rt.Status == tunnel.StatusActive && h-len(lines) >= 4 && w >= 42 {
+	if rt.Status == tunnel.StatusActive && tg.traffic.start == rt.StartedAt &&
+		h-len(lines) >= 3 && w >= 42 {
 		lines = append(
 			lines,
 			"",
@@ -143,62 +152,4 @@ func (tg *TunnelGraphView) View() string {
 		lines = append(lines, errorStyle.Render(" ! "+theme.Label(rt.LastError)))
 	}
 	return theme.Frame(strings.Join(lines, "\n"), w, h)
-}
-
-// Keep recent byte rates only while the graph is visible.
-type trafficSeries struct {
-	id        string
-	start, at time.Time
-	totals    [2]int64
-	history   [2][]int64
-}
-
-func (s *trafficSeries) sample(now time.Time, id string, rt tunnel.RuntimeInfo) {
-	totals := [2]int64{rt.BytesIn, rt.BytesOut}
-	if s.id != id || rt.Status != tunnel.StatusActive || s.start != rt.StartedAt {
-		*s = trafficSeries{id: id, start: rt.StartedAt, at: now, totals: totals}
-		return
-	}
-	elapsed := now.Sub(s.at)
-	if elapsed < time.Second {
-		return
-	}
-	for i, n := range totals {
-		rate := max(0, int64(float64(n-s.totals[i])/elapsed.Seconds()))
-		s.history[i] = append(s.history[i], rate)
-		if len(s.history[i]) > 60 {
-			s.history[i] = s.history[i][1:]
-		}
-	}
-	s.at, s.totals = now, totals
-}
-
-func (s trafficSeries) chart(w int, label string, index int) string {
-	samples := s.history[index]
-	width := max(1, min(60, w-30))
-	samples = samples[max(0, len(samples)-width):]
-	scale := int64(1)
-	for _, n := range samples {
-		scale = max(scale, n)
-	}
-	blocks := []rune("▁▂▃▄▅▆▇█")
-	var chart strings.Builder
-	value := "Sampling…"
-	for _, n := range samples {
-		chart.WriteRune(blocks[n*7/scale])
-	}
-	if len(samples) > 0 {
-		value = formatBytes(samples[len(samples)-1]) + "/s"
-	}
-	color := theme.P.Accent
-	if index == 1 {
-		color = theme.P.Link
-	}
-	return "  " + theme.Muted(
-		label,
-	) + "  " + theme.Ink(color).
-		Render(theme.Right(chart.String(), width)) +
-		"  " + theme.Text(
-		value,
-	)
 }

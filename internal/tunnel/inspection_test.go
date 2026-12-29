@@ -10,7 +10,7 @@ import (
 )
 
 func TestInspectionRequiresOptInAndClears(t *testing.T) {
-	at := &activeTunnel{}
+	at := &activeTunnel{ctx: t.Context(), status: StatusActive, startedAt: time.Now()}
 	e := &Engine{tunnels: map[string]*activeTunnel{"one": at}}
 	at.RecordPacket(DirLocalToRemote, []byte("before"))
 	if len(e.GetRecentPackets("one")) != 0 {
@@ -45,7 +45,7 @@ func TestForwardingSampleDirections(t *testing.T) {
 				defer close(done)
 				defer listener.Close()
 				defer target.Close()
-				new(Engine).pipeBidirectional(listener, target, at)
+				new(Engine).pipeBidirectional(listener, target, at, nil)
 			}()
 			send := func(src, dst net.Conn, text string) {
 				t.Helper()

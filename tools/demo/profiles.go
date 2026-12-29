@@ -34,7 +34,7 @@ func writeAlias(root string, c config.SSHConnection) {
 	check(os.WriteFile(filepath.Join(root, ".ssh", "config"), file.Bytes(), 0600))
 }
 
-func seedProfiles(root string, port, forward int) {
+func seedProfiles(root string, port, forward, proxy int) {
 	dir := filepath.Join(root, ".config", "ssh-x-term")
 	check(os.MkdirAll(dir, 0700))
 	store := func(name string, v any) {
@@ -85,6 +85,12 @@ func seedProfiles(root string, port, forward int) {
 				Type: config.TunnelTypeLocal, BindHost: "127.0.0.1", BindPort: 8090 + i,
 				TargetHost: "app.example.invalid", TargetPort: 8080, Enabled: true,
 			}}
+		}
+		if i == 1 {
+			c.Tunnels = append(c.Tunnels, config.TunnelConfig{
+				ID: "demo-proxy", Name: "Studio relay", Type: config.TunnelTypeDynamic,
+				BindHost: "127.0.0.1", BindPort: proxy, MaxClients: 8, Enabled: true,
+			})
 		}
 		if i == 0 {
 			writeAlias(root, c)

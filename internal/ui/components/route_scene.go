@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -15,6 +16,8 @@ const (
 	workstation machine = iota
 	serverRack
 	service
+	proxyHub
+	machineCount
 )
 
 type routeNode struct {
@@ -50,6 +53,7 @@ func routeNodes(
 		{"SERVICE", "Service", target, theme.P.Gold, service},
 	}
 	if kind == config.TunnelTypeDynamic {
+		nodes[0].icon = proxyHub
 		nodes[0].name = "SOCKS5 listener"
 		nodes[2].name, nodes[2].endpoint = "Destination", "Chosen by client"
 	} else if loopback {
@@ -58,72 +62,27 @@ func routeNodes(
 	return nodes, [2]string{"SSH", "TCP"}
 }
 
-// The front, top and right faces use progressively denser terminal cells.
-// Keep a seven-bit version for terminals with ambiguous block widths.
-var sprites = [3][6]string{
-	{
-		"   ▄▄▄▄▄▄▄▄▄▄▄▄ ",
-		"  ▐▛▀▀▀▀▀▀▀▀▀▜▌▓",
-		"  ▐▌  >_     ▐▌▓",
-		"  ▐███████████▌▓",
-		"  ▄▄▄▄▄███▄▄▄▄  ",
-		" ▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ",
-	},
-	{
-		"     ▄█████████▄",
-		"   ▄██████████▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▓",
-		"  █ ▪ ▪  ▀▀▀ █▓▀",
-		"  ▀▀▀▀▀▀▀▀▀▀▀▀  ",
-	},
-	{
-		"    ▄███████▄   ",
-		"  ▐██▄▄▄▄▄▄▄██▌ ",
-		"  ▐█▀▀▀▀▀▀▀▀▓█▌ ",
-		"  ▐█▄▄▄▄▄▄▄▄▓█▌ ",
-		"  ▐█▄▄▄▄▄▄▄▄▓█▌ ",
-		"    ▀▀▀▀▀▀▀▀▀   ",
-	},
-}
-
-var asciiSprites = [3][6]string{
-	{
-		"  ___________  ",
-		" |           |]",
-		" |  >_       |]",
-		" |___________|]",
-		"     __|__     ",
-		"  /________/   ",
-	},
-	{
-		"    _________  ",
-		"   /________/| ",
-		"  | o o -- | | ",
-		"  | o o -- | | ",
-		"  | o o -- | / ",
-		"  |________|/  ",
-	},
-	{
-		"   .-------.   ",
-		"  (_________)  ",
-		"  |         |  ",
-		"  |---------|  ",
-		"  |---------|  ",
-		"  (_________)  ",
-	},
-}
-
 func centerCell(text string, width int) string {
 	text = theme.Clip(theme.Label(text), width)
 	left := max(0, (width-lipgloss.Width(text))/2)
 	return theme.Fit(strings.Repeat(" ", left)+text, width)
 }
 
-// renderRoute draws the planner and live topology from the same three nodes.
-// Animation illustrates direction. Only the traffic counters represent I/O.
+// renderRoute draws the planner without suggesting that a listener is active.
 func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int) string {
-	if w < 84 || h < 9 {
+	return renderScene(nodes, links, w, h, frame, selected, tunnel.RateSample{})
+}
+
+func renderScene(
+	nodes [3]routeNode, links [2]string, w, h, frame, selected int, rate tunnel.RateSample,
+) string {
+	return sceneAt(nodes, links, w, h, frame, selected, rate, 32)
+}
+
+func sceneAt(nodes [3]routeNode, links [2]string, w, h, frame, selected int,
+	rate tunnel.RateSample, angle int,
+) string {
+	if w < 72 || h < 9 {
 		var rows []string
 		for i, n := range nodes {
 			role := strings.TrimPrefix(strings.TrimPrefix(n.role, "LOCAL "), "REMOTE ")
@@ -140,5 +99,5 @@ func renderRoute(nodes [3]routeNode, links [2]string, w, h, frame, selected int)
 		}
 		return theme.Frame(strings.Join(rows, "\n"), w, h)
 	}
-	return routeCity(nodes, links, w, h, frame, selected)
+	return routeCity(nodes, links, w, h, frame, selected, rate, angle)
 }

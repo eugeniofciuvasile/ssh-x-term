@@ -14,7 +14,7 @@ var screenNames = map[AppState]string{
 	StateSSHTerminal:    "Shell",
 	StateSCPFileManager: "Files  /  SFTP",
 
-	StateTunnelOverview:     "System overview",
+	StateTunnelOverview:     "Network Center",
 	StateTunnelManager:      "Tunnels",
 	StateAddTunnel:          "Tunnels  /  New",
 	StateEditTunnel:         "Tunnels  /  Edit",
@@ -42,6 +42,10 @@ func (m *Model) header() string {
 			theme.Muted("Session history  "),
 			m.width,
 		)
+	}
+	if m.proxyClients != nil {
+		return theme.Between(theme.Chip("SXT")+"  "+theme.Accent("SOCKS5  /  Live clients"),
+			theme.Muted(m.settings.Theme+"  "), m.width)
 	}
 	if m.state == StateSSHTerminal && m.layouts == nil && !m.queue.visible {
 		return theme.Paint(m.tabBar())
@@ -74,7 +78,7 @@ func (m *Model) header() string {
 		if m.inVault() {
 			provider = "Bitwarden"
 		}
-		left += theme.Muted("  /  " + provider + " routes · All SXT traffic")
+		left += theme.Muted("  /  " + provider + " routes · " + m.dashboard.ChartScope())
 	case StateTunnelManager, StateTunnelGraph:
 		if m.currentTunnelConn != nil {
 			left += theme.Muted("  /  ") + theme.Text(theme.Label(m.currentTunnelConn.Name))
@@ -131,6 +135,12 @@ func (m *Model) View() string {
 		body = m.challenge.view(w, h-2)
 	case m.alerts.open:
 		body = m.historyView()
+	case m.connectionTest != nil:
+		body = m.connectionTest.view(w, h-2)
+	case m.upstreamMenu != nil:
+		body = m.upstreamMenu.view(w, h-2)
+	case m.proxyClients != nil:
+		body = m.proxyClients.view(w, h-2)
 	case m.inspector != nil:
 		body = m.inspector.view(w, h-2)
 	case m.listenerPrompt != nil:

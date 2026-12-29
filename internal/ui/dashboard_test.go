@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +10,7 @@ import (
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func TestPlannerSavesOnChosenGateway(t *testing.T) {
@@ -104,5 +107,131 @@ func TestTunnelManagerBackKeys(t *testing.T) {
 		if m.state != StateConnectionList || m.tunnelManager != nil || m.currentTunnelConn != nil {
 			t.Fatalf("%s did not close the tunnel manager", key)
 		}
+	}
+}
+
+func TestQuickProxyDraft(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	c := config.SSHConnection{ID: "edge", Name: "Gateway", Host: "example.invalid", Port: 22}
+	if err := m.sshConfigManager.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	m.connectionList.SetConnections(m.storageBackend.ListConnections())
+	press := func(key string) tea.Cmd { _, cmd := m.Update(actionKey(key)); return cmd }
+	press("t")
+	press("ctrl+p")
+	if m.state != StateAddTunnel || !strings.Contains(m.View(), "Loopback only") {
+		t.Fatal(m.View())
+	}
+	press("esc")
+	if m.state != StateTunnelManager || len(m.tunnelManager.Tunnels) != 0 {
+		t.Fatal("cancel saved a draft")
+	}
+	m.settings.Shortcuts = map[string]string{"tunnels.proxy": "p"}
+	press("p")
+	// Other applications may occupy the entire suggested range on this host.
+	if m.tunnelForm.Tunnel().BindPort == 0 {
+		press("1095")
+	}
+	save := press("ctrl+s")
+	if save == nil || !m.loading {
+		t.Fatal("proxy save was not scheduled")
+	}
+	batch := save().(tea.BatchMsg)
+	m.Update(batch[len(batch)-1]())
+	if m.state != StateTunnelManager || len(m.tunnelManager.Tunnels) != 1 {
+		t.Fatal(m.View())
+	}
+	proxy := m.tunnelManager.SelectedTunnel()
+	if proxy.Type != config.TunnelTypeDynamic || proxy.BindHost != "127.0.0.1" || proxy.AutoStart ||
+		proxy.Name == "" || proxy.BindPort < 1080 || proxy.BindPort > 1095 {
+		t.Fatal("unsafe or incomplete quick proxy")
+	}
+	rt := tunnel.GetEngine().GetRuntimeInfo(c.TunnelKey(proxy.ID))
+	if rt.Status != tunnel.StatusStopped {
+		t.Fatal("saving started a listener")
+	}
+	if _, ok := m.tunnelManager.ProxyAddress(); ok {
+		t.Fatal("offered stopped proxy for copying")
+	}
+}
+
+func TestNetworkActionScope(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	web := config.TunnelConfig{
+		Type: config.TunnelTypeLocal, ID: "common", Name: "Web", BindPort: 9001,
+	}
+	proxy := config.TunnelConfig{
+		Type: config.TunnelTypeDynamic, ID: "common", Name: "Lab", BindPort: 1080,
+	}
+	other := web
+	other.ID = "other"
+	hosts := []config.SSHConnection{
+		{ID: "first", Name: "First", Host: "first.invalid", Tunnels: []config.TunnelConfig{web}},
+		{ID: "second", Name: "Second", Host: "second.invalid",
+			Tunnels: []config.TunnelConfig{other, proxy}},
+	}
+	m.connectionList.SetConnections(hosts)
+	key := func(k string) { m.Update(actionKey(k)) }
+	key("T")
+	key("3")
+	if id, i := m.dashboard.Selected(); id != "second" || i != 1 {
+		t.Fatal("wrong filtered row", id, i)
+	}
+	key("4")
+	key("ctrl+g")
+	if m.connectionTest == nil || m.connectionTest.id != "second" {
+		t.Fatal("wrong test host")
+	}
+	key("esc")
+	key("ctrl+p")
+	if m.upstreamMenu == nil || m.upstreamMenu.hostID != "second" {
+		t.Fatal("wrong upstream host")
+	}
+	key("esc")
+	key("3")
+	key("ctrl+d")
+	if m.state != StateAddTunnel || m.tunnelForm.Tunnel().Name != "Lab copy" ||
+		m.tunnelForm.Connection.ID != "second" {
+		t.Fatal("duplicate opened against wrong listener")
+	}
+}
+
+func TestNetworkRestartRequiresConfirmation(t *testing.T) {
+	host := workspaceEndpoint(t)
+	m := NewModel()
+	defer m.Close()
+	m.Init()
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := config.TunnelConfig{ID: "sample", Name: "Fixture", Type: config.TunnelTypeDynamic,
+		BindPort: l.Addr().(*net.TCPAddr).Port}
+	l.Close()
+	host.Tunnels = []config.TunnelConfig{rule}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 26})
+	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{host}})
+	m.Update(actionKey("T"))
+	change := runCommand(t, m.requestToggle(host, rule)).(components.TunnelChange)
+	if change.Err != nil {
+		t.Fatal(change.Err)
+	}
+	e := tunnel.GetEngine()
+	old := e.Proxy(change.ID)
+	m.Update(actionKey("R"))
+	if m.listenerPrompt == nil || !strings.Contains(m.View(), "Restart listener?") {
+		t.Fatal(m.View())
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y"), Paste: true})
+	if m.listenerPrompt == nil || e.Proxy(change.ID) != old {
+		t.Fatal("unreviewed restart")
+	}
+	_, cmd := m.Update(actionKey("y"))
+	result := firstCommand(t, cmd).(components.TunnelChange)
+	if result.Err != nil || e.Proxy(change.ID) == old || e.Proxy(change.ID) == nil {
+		t.Fatal("loopback restart failed", result.Err)
 	}
 }

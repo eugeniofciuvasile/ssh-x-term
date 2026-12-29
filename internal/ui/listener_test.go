@@ -160,3 +160,108 @@ func TestExposedAutoStartSkipped(t *testing.T) {
 		t.Fatal("skipping a listener should not block the shell")
 	}
 }
+
+func TestSOCKS5ExposureReview(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	rule := config.TunnelConfig{
+		ID: "proxy", Name: "Test proxy", Type: config.TunnelTypeDynamic,
+		BindHost: "0.0.0.0", BindPort: 1080,
+	}
+	host := config.SSHConnection{
+		ID: "example", Name: "Gateway", Host: "edge.invalid", Tunnels: []config.TunnelConfig{rule},
+	}
+	m.connectionList.SetConnections([]config.SSHConnection{host})
+	m.requestToggle(host, rule)
+	view := m.View()
+	for _, text := range []string{"No client authentication", "0.0.0.0:1080", "SOCKS5"} {
+		if !strings.Contains(view, text) {
+			t.Fatalf("missing %q in %s", text, view)
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 42, Height: 10})
+	m.Update(runeKey("y"))
+	if m.listenerPrompt == nil {
+		t.Fatal("approved listener with clipped warning")
+	}
+	m.Update(actionKey("esc"))
+	if m.listenerPrompt != nil {
+		t.Fatal("cancel left the prompt open")
+	}
+}
+
+func TestProtectedProxyExposureReview(t *testing.T) {
+	p := listenerPrompt{
+		rule: config.TunnelConfig{
+			Type: config.TunnelTypeDynamic, BindHost: "0.0.0.0", BindPort: 1080,
+			ProxyUser: "private-user", ProxyRef: "private-ref", MaxClients: 5,
+		},
+	}
+	view := p.view(96, 24)
+	if !strings.Contains(view, "cleartext") || !strings.Contains(view, "Limit 5") ||
+		strings.Contains(view, "private-") || strings.Contains(view, "No client authentication") {
+		t.Fatal("misleading exposure review")
+	}
+}
+
+func TestListenerRecoveryControls(t *testing.T) {
+	accepted := make(chan net.Conn, 1)
+	signer, _ := testServerKeys(t)
+	host := workspaceServer(t, accepted, signer)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := config.TunnelConfig{
+		ID: "proxy", Name: "Lab", Type: config.TunnelTypeDynamic,
+		BindPort: l.Addr().(*net.TCPAddr).Port, Reconnect: true,
+	}
+	l.Close()
+	host.Tunnels = []config.TunnelConfig{rule}
+	m := NewModel()
+	defer m.Close()
+	m.Init()
+	if err := m.sshConfigManager.AddConnection(host); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 112, Height: 25})
+	m.Update(LoadConnectionsFinishedMsg{Connections: m.sshConfigManager.ListConnections()})
+	m.Update(actionKey("t"))
+	result := runCommand(t, m.requestToggle(host, rule)).(components.TunnelChange)
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	receive := func(status tunnel.Status) {
+		t.Helper()
+		event := runCommand(t, m.waitForRecovery).(tunnel.RecoveryEvent)
+		m.Update(event)
+		if event.Status != status || event.Key != result.ID {
+			t.Fatal("wrong recovery event", event, m.View())
+		}
+	}
+	(<-accepted).Close()
+	receive(tunnel.StatusRetrying)
+	for _, key := range []string{"", "g", "esc", "T"} {
+		if key != "" {
+			_, cmd := m.Update(actionKey(key))
+			if key == "g" {
+				m.Update(firstCommand(t, cmd))
+			}
+		}
+		if m.selectedRecoveryKey() != result.ID || !strings.Contains(m.View(), "Retry now") {
+			t.Fatal("missing countdown controls", key, m.View())
+		}
+	}
+	m.Update(actionKey("ctrl+r"))
+	receive(tunnel.StatusActive)
+	if !strings.Contains(m.alerts.items[0].text, "restored") {
+		t.Fatal("missing restoration notice")
+	}
+	(<-accepted).Close()
+	receive(tunnel.StatusRetrying)
+	_, cmd := m.Update(actionKey(" "))
+	m.Update(firstCommand(t, cmd))
+	if rt := tunnel.GetEngine().GetRuntimeInfo(result.ID); rt.Status != tunnel.StatusStopped {
+		t.Fatal("cancel left a retry running", rt.Status)
+	}
+}

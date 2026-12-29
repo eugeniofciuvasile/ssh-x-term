@@ -4,11 +4,23 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.alerts.open {
 		return m, m.notificationKey(msg)
+	}
+	if m.connectionTest != nil {
+		return m, m.testKey(msg)
+	}
+	if m.upstreamMenu != nil {
+		return m, m.upstreamKey(msg)
+	}
+	if m.proxyClients != nil {
+		return m, m.proxyKey(msg)
 	}
 	if m.inspector != nil {
 		m.inspectKey(msg)
@@ -99,10 +111,23 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, m.enqueue(job)
 		}
 	}
+	if msg.Type == tea.KeyCtrlR && !msg.Paste {
+		if key := m.selectedRecoveryKey(); key != "" {
+			tunnel.GetEngine().RetryNow(key)
+			return m, nil
+		}
+	}
+	if msg.Type == tea.KeyCtrlL && !msg.Paste && (m.state == StateTunnelOverview ||
+		m.state == StateTunnelManager && !m.tunnelManager.Confirming()) {
+		return m, m.openProxyClients()
+	}
 	switch m.state {
 	case StateConnectionList:
 		return m.hostKey(msg)
 	case StateTunnelOverview:
+		if msg.Paste {
+			return m, nil
+		}
 		return m, m.dashboardKey(msg.String())
 	case StateTunnelManager:
 		if msg.String() == "T" && !m.tunnelManager.Confirming() {
@@ -111,6 +136,14 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.tunnelManager.Confirming() {
 			_, cmd := m.tunnelManager.Update(msg)
 			return m, cmd
+		}
+		if msg.Type == tea.KeyCtrlP && !msg.Paste {
+			return m.tunnelEvent(components.TunnelAddRequestMsg{
+				Connection: m.tunnelManager.Connection, Proxy: true,
+			})
+		}
+		if msg.Type == tea.KeyCtrlY && !msg.Paste {
+			return m, m.copyProxyAddress()
 		}
 		if key.Matches(msg, key.NewBinding(key.WithKeys("esc", "q"))) {
 			m.tunnelManager = nil

@@ -18,6 +18,7 @@ import (
 // TunnelAddRequestMsg requests opening the tunnel creation form.
 type TunnelAddRequestMsg struct {
 	Plan       bool
+	Proxy      bool
 	Connection config.SSHConnection
 }
 
@@ -50,6 +51,7 @@ type TunnelManager struct {
 	Connection    config.SSHConnection
 	Tunnels       []config.TunnelConfig
 	selectedIndex int
+	frame         int
 	width         int
 	height        int
 	engine        *tunnel.Engine
@@ -77,7 +79,11 @@ func (tm *TunnelManager) Init() tea.Cmd {
 	if len(tm.Tunnels) == 0 {
 		return nil
 	}
-	return tea.Tick(time.Second, func(time.Time) tea.Msg { return managerTick{tm} })
+	period := time.Second
+	if theme.Motion && tm.sceneHeight() > 0 {
+		period = 160 * time.Millisecond
+	}
+	return tea.Tick(period, func(time.Time) tea.Msg { return managerTick{tm} })
 }
 
 // Confirming reports whether the manager is awaiting tunnel removal confirmation.
@@ -115,6 +121,9 @@ func (tm *TunnelManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case managerTick:
 		if msg.owner == tm {
+			if theme.Motion {
+				tm.frame++
+			}
 			return tm, tm.Init()
 		}
 		return tm, nil
@@ -197,9 +206,17 @@ func address(host string, port int) string {
 
 func tunnelStatus(rt tunnel.RuntimeInfo) string {
 	switch rt.Status {
+	case tunnel.StatusRetrying:
+		return theme.Ink(theme.P.Gold).Render(retryLabel(rt))
 	case tunnel.StatusStarting:
+		if rt.Attempt > 0 {
+			return theme.Accent(retryLabel(rt))
+		}
 		return theme.Ink(theme.P.Gold).Render("◌ Starting")
 	case tunnel.StatusActive:
+		if rt.Paused {
+			return theme.Ink(theme.P.Gold).Render("○ Paused")
+		}
 		return theme.Ink(theme.P.Good).Render("● Listening")
 	case tunnel.StatusError:
 		return errorStyle.Render("! Failed")
@@ -211,7 +228,10 @@ func tunnelStatus(rt tunnel.RuntimeInfo) string {
 func route(t config.TunnelConfig) string {
 	target := address(t.TargetHost, t.TargetPort)
 	if t.Type == config.TunnelTypeDynamic {
-		target = "SOCKS5"
+		target = "SOCKS5 · Loopback only"
+		if tunnel.ListenerFor("", t).RequiresApproval() {
+			target = "SOCKS5 · Exposed bind"
+		}
 	}
 	bind := address(t.BindHost, t.BindPort)
 	if t.Type == config.TunnelTypeRemote {
@@ -250,7 +270,7 @@ func (tm *TunnelManager) View() string {
 			)+"   Esc  Keep",
 		)
 	}
-	visible := max(1, h-6)
+	visible := max(1, h-6-tm.sceneHeight())
 	start := min(max(0, tm.selectedIndex-visible/2), max(0, len(tm.Tunnels)-visible))
 	nameW := min(36, max(10, (w-28)/3))
 	routeW := max(0, w-nameW-26)
@@ -264,14 +284,18 @@ func (tm *TunnelManager) View() string {
 		"REQUEST PATH",
 		routeW,
 	) + "STATE"
-	rows := []string{
+	rows := []string{}
+	if height := tm.sceneHeight(); height > 0 {
+		rows = append(rows, tm.preview(*t, height))
+	}
+	rows = append(rows,
 		theme.Between(
 			" "+theme.Accent("Port forwarding"),
 			theme.Muted(fmt.Sprintf("%d / %d  ", tm.selectedIndex+1, len(tm.Tunnels))),
 			w,
 		),
 		theme.Bar(header, w),
-	}
+	)
 	for i := start; i < min(start+visible, len(tm.Tunnels)); i++ {
 		tun := tm.Tunnels[i]
 		runtime := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(tun.ID))
@@ -287,12 +311,17 @@ func (tm *TunnelManager) View() string {
 		rows = append(rows, line+tunnelStatus(runtime))
 	}
 	rt := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(t.ID))
-	foot := fmt.Sprintf(
-		"%d clients    ↑ %s    ↓ %s",
-		rt.ActiveConns,
-		formatBytes(rt.BytesOut),
-		formatBytes(rt.BytesIn),
-	)
+	foot := theme.CountLabel(int(rt.ActiveConns), "client", "clients") +
+		"    Forward " + formatBytes(rt.BytesIn) + "    Reply " + formatBytes(rt.BytesOut)
+	if t.Type == config.TunnelTypeDynamic {
+		foot += "    " + t.ClientLimitLabel()
+		if t.ProxyRef != "" {
+			foot += "    Password required"
+		}
+	}
+	if t.Reconnect {
+		foot += "    Reconnect"
+	}
 	if t.AutoStart {
 		foot += "    Auto-start"
 	}
@@ -300,18 +329,53 @@ func (tm *TunnelManager) View() string {
 	if warning := sharedListener(tm.Tunnels, tm.selectedIndex); warning != "" {
 		status = theme.Ink(theme.P.Gold).Render(" ! " + warning)
 	}
+	if rt.Recovering() {
+		status = theme.Ink(theme.P.Gold).Render(" " + recoveryDetail(rt))
+	}
 	if rt.LastError != "" {
 		status = errorStyle.Render(" " + theme.Label(rt.LastError))
 	}
-	return theme.Frame(
-		strings.Join(rows, "\n"),
-		w,
-		h-4,
-	) + "\n" + theme.Rule(
-		w,
-	) + "\n " + theme.Accent(
-		route(*t),
-	) + "\n" + status + "\n" + theme.Muted(
-		" g   View route and live counters",
-	)
+	body := theme.Frame(strings.Join(rows, "\n"), w, h-4)
+	footer := []string{theme.Rule(w), " " + theme.Accent(route(*t)), status,
+		theme.Muted(" g   View route and live counters")}
+	return theme.Frame(body+"\n"+strings.Join(footer, "\n"), w, h)
+}
+
+func (tm *TunnelManager) sceneHeight() int {
+	if tm.width < 74 || tm.height < 22 {
+		return 0
+	}
+	if !modelView() {
+		return min(iconSceneHeight+2, tm.height-11)
+	}
+	return min(21, tm.height-11)
+}
+
+func (tm *TunnelManager) preview(t config.TunnelConfig, height int) string {
+	nodes, links := routeNodes(t.Type, routeProfile(tm.Connection, nil),
+		address(t.BindHost, t.BindPort), address(t.TargetHost, t.TargetPort))
+	rt := tm.engine.GetRuntimeInfo(tm.Connection.TunnelKey(t.ID))
+	art := renderScene(nodes, links, tm.width-2, height-2, tm.frame, -1, rt.Rate)
+	title := "Route preview"
+	if rt.Status == tunnel.StatusActive {
+		title = "Live route"
+	}
+	return theme.Panel(tm.width, height, title+" · "+theme.Label(t.Name),
+		routeLegend(t.Type), art, false)
+}
+
+// retryLabel fits the status column even at the maximum backoff.
+func retryLabel(rt tunnel.RuntimeInfo) string {
+	if rt.Status == tunnel.StatusStarting {
+		return fmt.Sprintf("Retry %d/%d", rt.Attempt, tunnel.RetryLimit)
+	}
+	seconds := max(0, int((time.Until(rt.RetryAt)+time.Second-1)/time.Second))
+	return fmt.Sprintf("%d/%d in %ds", rt.Attempt, tunnel.RetryLimit, seconds)
+}
+
+func recoveryDetail(rt tunnel.RuntimeInfo) string {
+	if rt.Status == tunnel.StatusStarting {
+		return retryLabel(rt) + " · Connecting"
+	}
+	return "Retry " + retryLabel(rt) + " · Clients must reconnect"
 }

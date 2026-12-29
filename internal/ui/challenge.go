@@ -86,6 +86,8 @@ func (m *Model) showChallenge() {
 		}
 		ready := false
 		switch owner := r.owner.(type) {
+		case *ssh.Diagnostic:
+			ready = m.connectionTest != nil && m.connectionTest.run == owner
 		case *components.TerminalComponent:
 			p := m.desk.find(owner)
 			if p == nil {
@@ -139,6 +141,8 @@ func (m *Model) challengeKey(key tea.KeyMsg) tea.Cmd {
 	case tea.KeyEsc, tea.KeyCtrlC:
 		m.cancelChallenge()
 		switch f.owner.(type) {
+		case *ssh.Diagnostic:
+			m.cancelTest()
 		case *components.TerminalComponent:
 			return m.closePane()
 		case *components.SCPManager:

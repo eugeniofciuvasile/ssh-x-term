@@ -27,6 +27,12 @@ func (m *Model) hostKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.handleComponentResult(model, cmd)
 	}
 	switch msg.String() {
+	case "ctrl+g":
+		m.previewTest()
+		return m, nil
+	case "ctrl+p":
+		m.openUpstreams()
+		return m, nil
 	case "#":
 		m.openTags()
 		return m, nil

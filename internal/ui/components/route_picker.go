@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -32,6 +33,7 @@ type routeChoice struct {
 	name, detail string
 	host         *routeHost
 	custom       bool
+	dynamic      bool
 }
 
 // routePicker holds a draft until the destination is accepted. A local
@@ -39,7 +41,7 @@ type routeChoice struct {
 type routePicker struct {
 	frame     int
 	step      routeStep
-	remote    bool
+	kind      config.TunnelType
 	gateway   routeHost
 	target    string
 	query     string
@@ -61,18 +63,33 @@ func routeProfile(c config.SSHConnection, tags *config.HostTags) routeHost {
 // SetRouteHosts snapshots display fields from the active provider only.
 func (f *TunnelForm) SetRouteHosts(hosts []config.SSHConnection, tags *config.HostTags) {
 	f.hosts = make([]routeHost, 0, len(hosts))
+	f.savedPorts = make(map[int][]tunnel.Binding)
 	for _, c := range hosts {
+		for _, rule := range c.Tunnels {
+			if rule.Type == config.TunnelTypeRemote ||
+				(f.editing && c.ID == f.Connection.ID && rule.ID == f.tunnel.ID) {
+				continue
+			}
+			bind := tunnel.ListenerFor(c.Host, rule)
+			f.savedPorts[rule.BindPort] = append(f.savedPorts[rule.BindPort], bind)
+		}
 		if c.ID != "" && c.Host != "" {
 			f.hosts = append(f.hosts, routeProfile(c, tags))
 		}
+	}
+	if f.editing && f.tunnelType == config.TunnelTypeDynamic {
+		f.updatePortStatus()
 	}
 }
 
 // OpenRoutePicker lets the operator plan a forward without starting a tunnel.
 func (f *TunnelForm) OpenRoutePicker() {
 	f.picker = &routePicker{
-		gateway: f.gateway, remote: f.tunnelType == config.TunnelTypeRemote,
+		gateway: f.gateway, kind: f.tunnelType,
 		target: f.inputs[3].Value(),
+	}
+	if f.tunnelType == config.TunnelTypeDynamic {
+		f.picker.target = ""
 	}
 	f.pickStep(fromStep)
 }
@@ -108,31 +125,41 @@ func (f *TunnelForm) filterRoutes() {
 	}
 	switch p.step {
 	case fromStep:
-		add(routeChoice{name: "This computer", detail: "Local listener"}, !p.remote)
+		local := routeChoice{name: "This computer", detail: "Local listener"}
+		add(local, p.kind != config.TunnelTypeRemote)
 	case viaStep:
-		if p.remote {
+		if p.kind == config.TunnelTypeRemote {
 			add(routeChoice{name: "This computer", detail: "Local SSH client"}, true)
 			return
 		}
 	case toStep:
 		label := "Gateway itself"
-		if p.remote {
+		if p.kind == config.TunnelTypeRemote {
 			label = "This computer"
 		}
-		add(routeChoice{name: label, detail: "127.0.0.1"}, p.target == "127.0.0.1")
-		add(routeChoice{name: "Custom address", detail: "Edit in form", custom: true},
-			p.target != "" && p.target != "127.0.0.1")
+		if p.kind != config.TunnelTypeRemote {
+			add(routeChoice{
+				name: "SOCKS5 proxy", detail: "Client chooses destination", dynamic: true,
+			}, p.kind == config.TunnelTypeDynamic)
+		}
+		fixed := p.kind != config.TunnelTypeDynamic
+		local := p.target == "" || p.target == "127.0.0.1"
+		add(routeChoice{name: label, detail: "127.0.0.1"}, fixed && local)
+		custom := routeChoice{name: "Custom address", detail: "Edit in form", custom: true}
+		add(custom, fixed && !local)
 	}
 	for i := range f.hosts {
 		host := &f.hosts[i]
 		detail := host.host
-		selected := p.target == host.host && p.target != "127.0.0.1"
+		selected := p.kind != config.TunnelTypeDynamic && p.target == host.host &&
+			p.target != "127.0.0.1"
 		if p.step != toStep {
 			if host.blocked || f.editing && host.id != f.Connection.ID {
 				continue
 			}
 			detail = address(host.host, host.port)
-			selected = host.id == p.gateway.id && (p.step == viaStep || p.remote)
+			selected = host.id == p.gateway.id &&
+				(p.step == viaStep || p.kind == config.TunnelTypeRemote)
 		}
 		add(routeChoice{name: host.name, detail: detail, host: host}, selected)
 	}
@@ -145,15 +172,24 @@ func (p routePicker) preview() routePicker {
 	item := p.items[p.index]
 	switch p.step {
 	case fromStep:
-		p.remote = item.host != nil
-		if p.remote {
+		if item.host != nil {
+			p.kind = config.TunnelTypeRemote
 			p.gateway = *item.host
+		} else if p.kind == config.TunnelTypeRemote {
+			p.kind = config.TunnelTypeLocal
 		}
 	case viaStep:
 		if item.host != nil {
 			p.gateway = *item.host
 		}
 	case toStep:
+		if item.dynamic {
+			p.kind, p.target = config.TunnelTypeDynamic, ""
+			return p
+		}
+		if p.kind == config.TunnelTypeDynamic {
+			p.kind = config.TunnelTypeLocal
+		}
 		switch {
 		case item.host != nil:
 			p.target = item.host.host
@@ -180,14 +216,11 @@ func (f *TunnelForm) acceptRouteStep() {
 		f.pickStep(toStep)
 		return
 	}
-	kind := config.TunnelTypeLocal
-	if p.remote {
-		kind = config.TunnelTypeRemote
-	}
+	kind := p.kind
 	if kind != f.tunnelType || p.gateway.id != f.gateway.id {
 		// Never carry an exposed listener or auto-start to a different host.
 		f.inputs[1].SetValue("127.0.0.1")
-		f.autoStart = false
+		f.autoStart, f.reconnect = false, false
 	}
 	f.gateway, f.tunnelType = p.gateway, kind
 	f.inputs[3].SetValue(p.target)
@@ -195,6 +228,11 @@ func (f *TunnelForm) acceptRouteStep() {
 	f.customTarget = p.items[p.index].custom
 	f.focusIndex = 4
 	switch {
+	case kind == config.TunnelTypeDynamic:
+		f.focusIndex = 2
+		if f.inputs[0].Value() == "" {
+			f.inputs[0].SetValue("SOCKS5")
+		}
 	case f.customTarget:
 		f.focusIndex = 3
 	case f.inputs[0].Value() == "":
@@ -259,6 +297,9 @@ func (p *routePicker) listBounds(w, h int) (top, start, count int) {
 	top = 5
 	if w >= 84 && h >= 22 {
 		top = min(16, h-10)
+		if !modelView() {
+			top = min(iconSceneHeight+2, top)
+		}
 	}
 	if h < 13 {
 		top = 2
@@ -286,16 +327,13 @@ func (f *TunnelForm) PointRoute(y, delta int) {
 func (f *TunnelForm) routeView() string {
 	p, w, h := f.picker, f.width, f.height
 	view := p.preview()
-	kind := config.TunnelTypeLocal
-	if view.remote {
-		kind = config.TunnelTypeRemote
-	}
+	kind := view.kind
 	nodes, links := routeNodes(kind, view.gateway, f.bindAddress(), f.targetAddress(view.target))
 	if p.step == toStep && len(p.items) > 0 && p.items[p.index].host != nil {
 		nodes[serviceSlot(kind)].name = p.items[p.index].host.name
 	}
 	selected := int(p.step)
-	if view.remote {
+	if view.kind == config.TunnelTypeRemote {
 		selected = 2 - selected
 	}
 	top, start, count := p.listBounds(w, h)
@@ -333,11 +371,14 @@ func (f *TunnelForm) routeView() string {
 		lines = append(lines, theme.Muted("  No matching hosts. Press / to search."))
 	}
 	note := "Local listener · The SSH gateway connects to the service."
-	if view.remote {
+	if view.kind == config.TunnelTypeRemote {
 		note = "Remote listener · This computer connects to the service."
 	}
 	if p.step == toStep {
 		note = "Only the target address is copied. Set the service port in the form."
+	}
+	if kind == config.TunnelTypeDynamic {
+		note = "SOCKS5 · Each client chooses its TCP destination."
 	}
 	lines = append(lines, theme.Muted("  "+note))
 	title := fmt.Sprintf("Plan route · %s", strings.ToUpper(string(kind)))

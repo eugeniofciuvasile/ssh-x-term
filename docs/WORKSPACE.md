@@ -79,6 +79,8 @@ configuration examples.
 | `Enter` | Connect using your saved window preference |
 | `Space` | Resume the active tab |
 | `H` | Review or change host key verification for the selected profile |
+| `Ctrl+G` | [Test SSH login](CONTROLS.md#test-a-connection) and inspect stage timings |
+| `Ctrl+P` | Choose a reusable [upstream proxy](UPSTREAM.md) for the next connection |
 | `v` / `V` | Add the selected host as a column / row in the active tab |
 | `w` | Manage saved workspaces |
 | `Q` | View background transfers |
@@ -96,7 +98,7 @@ configuration examples.
 | `I` | [Inspect SSH settings](CONTROLS.md#inspect-ssh-settings) and jump hosts offline |
 | `u` | [Choose a saved login](CONTROLS.md#alternate-logins) or connect once as another user on a local host |
 | `t` | Manage tunnels for the selected host |
-| `T` | Open the system overview |
+| `T` | Open Network Center |
 | `#` | Manage tags and filter by category |
 | `O` | Cycle manual, tag number and tag name ordering |
 | `s` | Open the native SFTP file manager |
@@ -190,11 +192,11 @@ hard-link support. Directory transfers can leave previously completed files if a
 fails or is canceled. Jobs live only in the running process. Ordinary quit waits for you to
 finish or cancel all jobs.
 
-### System overview and route planner
+### Network Center and route planner
 
-Press **T** on Hosts for the live overview. See listener counts, pending starts, clients,
-errors, live terminal panes, transfers and measured forward and reply rates. The animated
-cityscape illustrates a selected route. Press **r** to choose **Listener**, **Via** and **Service**
+Press **T** for [Network Center](TUNNELS.md#network-center). See listener counts, pending starts, clients,
+errors, live terminal panes, transfers and measured forward and reply rates. The map groups routes
+by gateway. Keys **1–5** switch views. Press **r** to choose **Listener**, **Via** and **Service**
 from saved profiles. Review the bind address and service port before saving. See
 [planning and monitoring tunnels](TUNNELS.md).
 
@@ -208,7 +210,11 @@ guarantee its destination is reachable. Space also stops a pending start.
 | Key | Action |
 | --- | --- |
 | `Space` / `Enter` | **Activate / Deactivate** selected tunnel |
-| `r` / `T` | Plan a route / open the system overview |
+| `Ctrl+R` / `Space` during recovery | Retry now / cancel, also in overview and topology |
+| `r` / `T` | Plan a route / open Network Center |
+| `Ctrl+P` | Draft a [SOCKS5 listener](TUNNELS.md#socks5-listeners) on loopback |
+| `Ctrl+Y` | Copy the address of the selected running loopback proxy |
+| `Ctrl+L` | [Manage live SOCKS5 clients](TUNNELS.md#live-proxy-clients) here or in Network Center |
 | `v` / `g` | Open the topology graph and inspector |
 | `a` / `e` / `d` | Add / Edit / Delete tunnel configuration |
 | `Esc` / `q` | Return to host list |
@@ -219,27 +225,35 @@ guarantee its destination is reachable. Space also stops a pending start.
 | --- | --- |
 | `Tab` / `Shift+Tab` | Navigate fields |
 | `Ctrl+T` | Cycle tunnel type (`Local -L` / `Remote -R` / `Dynamic -D`) |
+| `Ctrl+K` | Set [SOCKS5 access and client limits](TUNNELS.md#proxy-access) in Dynamic mode |
+| `Ctrl+P` in Access | Switch proxy authentication method |
+| `Ctrl+S` in Access | Apply to the draft. Save the tunnel separately. |
 | `Ctrl+A` | Toggle **Auto-start on Connect** |
+| `Ctrl+E` | Toggle [Reconnect after SSH loss](TUNNELS.md#listener-recovery) for loopback routes |
 | `Ctrl+R` / `Ctrl+S` | Reopen route picker / save tunnel |
 | `Enter` | Advance to the next field, or submit when Save is selected |
 | `Esc` | Cancel |
 
 ### Topology graph and traffic inspection
 
-The moving signals illustrate the route, including in preview mode. The listener status, client
-count, byte totals and recent rates come from the tunnel engine. Rate samples are collected only
-while the graph is open. Press **f** to freeze the tracer or inspector. Press **x** to start
-viewing payload samples. Leaving inspection or switching tunnels releases the previous sample
-history.
+Open **T** for the overview. **Tab** switches between aggregate and selected
+[route measurements](TUNNELS.md#route-measurements). Link markers show which
+directions carried traffic during the last interval. **V** reveals or hides
+a fixed service in the overview or topology.
 
+Press **x** to inspect a running listener. Leaving inspection, switching
+tunnels or losing transport clears the samples. Freezing only pauses the
+display. It leaves sampling and traffic running.
 
 | Key | Action |
 | --- | --- |
 | `Space` / `Enter` | Activate / Deactivate tunnel |
+| `V` | Reveal or hide the fixed service in the topology |
+| `[` / `]` | Rotate models in the full-size color topology with **Route style → 3D** |
 | `x` | Toggle **Live Traffic Inspector** / Topology View |
 | `y` / `Ctrl+Y` | **Copy all captured packets to clipboard** |
 | `m` | Toggle Hex + ASCII Dump / ASCII Text Stream mode |
-| `f` | Pause / Resume live packet stream |
+| `f` | Freeze or resume the tracer and chart or packet display |
 | `c` | Clear packet capture buffer |
 | `←` / `→` | Switch between tunnels |
 | `↑` / `↓` / `PgUp` / `PgDn` | Scroll packet stream |

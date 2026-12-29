@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -36,6 +37,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(cmd, alarm)
 	}
 	if m.connectionList != nil {
+		m.connectionList.Upstreams = m.upstreams
 		m.connectionList.SearchKey = m.keyLabel(hostKeys, "/")
 		m.connectionList.TagsKey = m.keyLabel(hostKeys, "#")
 		m.connectionList.SortKey = m.keyLabel(hostKeys, "O")
@@ -70,6 +72,9 @@ func (m *Model) busy() bool {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tunnel.RecoveryEvent:
+		m.reportRecovery(msg)
+		return m, m.waitForRecovery
 	case *authRequest:
 		m.pendingAuth = append(m.pendingAuth, msg)
 		return m, m.waitForChallenge
@@ -78,6 +83,33 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case vaultTimeout:
 		return m, m.onVaultTimeout(msg, time.Now())
+	case testUpdate:
+		return m, m.onTestUpdate(msg)
+	case testCopy:
+		if m.connectionTest != nil && m.connectionTest == msg.owner {
+			m.connectionTest.feedback = "Report copied"
+			if !msg.ok {
+				m.connectionTest.feedback = "Clipboard unavailable"
+			}
+			v := m.connectionTest
+			v.scroll("end", m.height-2, len(v.rows(m.width)))
+		}
+		return m, nil
+	case upstreamResult:
+		m.finishUpstream(msg)
+		return m, nil
+	case proxyTick:
+		if m.proxyClients != nil && msg.owner == m.proxyClients {
+			return m, m.refreshProxyClients()
+		}
+		return m, nil
+	case proxyStopped:
+		if msg.ok {
+			m.success("Proxy", "SOCKS5 listener stopped")
+		} else {
+			m.problem("Proxy", "The selected listener had already closed.")
+		}
+		return m, nil
 	case dashboardTick:
 		if m.state == StateTunnelOverview && msg.owner == m.dashboard && m.dashboard != nil {
 			return m, m.sampleDashboard(msg.at)

@@ -146,6 +146,9 @@ var P = palettes[0]
 // Motion enables animation timers when reduced motion is off.
 var Motion = true
 
+// Route3D enables projected models in place of the default flat network icons.
+var Route3D bool
+
 func init() {
 	Configure(
 		os.Getenv("SXT_THEME"),

@@ -32,6 +32,12 @@ func (m *Model) inspectSSH(c config.SSHConnection) {
 		view.pages = append(view.pages, rows)
 	}
 	add(c)
+	if proxy, err := config.UpstreamFor(c); err != nil {
+		view.pages[0] = append(view.pages[0], config.SSHSetting{Key: "blocked", Value: err.Error()})
+	} else if proxy != nil {
+		row := config.SSHSetting{Key: "upstream", Value: proxy.Summary()}
+		view.pages[0] = append([]config.SSHSetting{row}, view.pages[0]...)
+	}
 	for _, hop := range c.Options.Jumps {
 		add(hop)
 	}

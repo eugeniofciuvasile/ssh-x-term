@@ -142,6 +142,37 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if v := m.connectionTest; v != nil {
+		if v.report.Status == "" && click {
+			d := v.preview(m.width, m.height-2)
+			if d.Fits() {
+				return m.dispatch(d.Hit(x, y-1))
+			}
+		}
+		if delta < 0 {
+			return m.dispatch("up")
+		}
+		if delta > 0 {
+			return m.dispatch("down")
+		}
+		return nil
+	}
+	if m.upstreamMenu != nil {
+		return m.upstreamMouse(x, y-1, delta, click)
+	}
+	if v := m.proxyClients; v != nil {
+		if v.confirming() {
+			d := v.dialog(m.width, m.height-2)
+			if click && d.Fits() {
+				return m.dispatch(d.Hit(x, y-1))
+			}
+		} else if delta != 0 {
+			v.table.Move(delta)
+		} else if click {
+			v.table.Point(m.width, m.height-2, y-1)
+		}
+		return nil
+	}
 	if m.inspector != nil || m.queue.visible && m.queue.detail {
 		if delta < 0 {
 			return m.dispatch("up")
@@ -286,6 +317,13 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	case StateTunnelOverview:
 		if delta != 0 {
 			m.dashboard.Move(delta)
+			return nil
+		}
+		if click && y == 0 {
+			m.dashboard.PointPage(m.width, x)
+			return nil
+		}
+		if click && m.dashboard.PointMap(m.width, m.listHeight(), x, y) {
 			return nil
 		}
 		if click && m.dashboard.Point(m.width, m.listHeight(), y) {

@@ -152,7 +152,7 @@ func TestManualTunnelChallenge(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.connectionList.SetConnections([]config.SSHConnection{host})
 	m.openDashboard()
-	auto := startRoute(m.lifetime, host, rule, tunnel.LoopbackOnly, nil)
+	auto := m.startRoute(host, rule, tunnel.LoopbackOnly, nil)
 	if runCommand(t, auto).(components.TunnelChange).Err == nil {
 		t.Fatal("unattended route started")
 	}

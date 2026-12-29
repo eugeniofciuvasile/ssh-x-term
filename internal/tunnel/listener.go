@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
@@ -104,7 +105,7 @@ func (e *Engine) reserve(
 	}
 	for id, current := range e.tunnels {
 		current.mu.RLock()
-		busy := current.status == StatusStarting || current.status == StatusActive
+		busy := current.status.Busy()
 		current.mu.RUnlock()
 		if !busy {
 			continue
@@ -119,10 +120,46 @@ func (e *Engine) reserve(
 			return nil, fmt.Errorf("listener %s overlaps another active tunnel", bind.Address())
 		}
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	at := &activeTunnel{
-		config: t, bind: bind, status: StatusStarting, ctx: ctx, cancel: cancel,
-	}
+	at := newInstance(ctx, key, bind, t)
+	at.log = &e.activity
+	at.record()
 	e.tunnels[key] = at
 	return at, nil
+}
+
+func newInstance(
+	ctx context.Context, key string, bind Binding, t config.TunnelConfig,
+) *activeTunnel {
+	ctx, cancel := context.WithCancel(ctx)
+	at := &activeTunnel{
+		key: key, config: t, bind: bind, status: StatusStarting, ctx: ctx, cancel: cancel,
+	}
+	if t.Type == config.TunnelTypeDynamic {
+		at.proxy = newProxy(ctx, key, bind.Address())
+		at.proxy.limit = t.MaxClients
+	}
+	return at
+}
+
+// StopForRestart retires only the approved running loopback generation.
+// A replaced, paused or exposed listener requires a new operator decision.
+func (e *Engine) StopForRestart(key string, started time.Time) bool {
+	e.mu.Lock()
+	at := e.tunnels[key]
+	if at == nil {
+		e.mu.Unlock()
+		return false
+	}
+	at.mu.RLock()
+	ready := at.status == StatusActive && at.startedAt == started && at.ctx.Err() == nil &&
+		!at.bind.RequiresApproval() && !at.proxy.isPaused()
+	at.mu.RUnlock()
+	if ready {
+		delete(e.tunnels, key)
+	}
+	e.mu.Unlock()
+	if ready {
+		at.stop()
+	}
+	return ready
 }

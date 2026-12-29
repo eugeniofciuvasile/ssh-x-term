@@ -16,6 +16,7 @@ import (
 
 // Client owns the final transport and any private jump connections used to reach it.
 type Client struct {
+	route RecoveryRoute
 	conn  *ssh.Client
 	jumps []*ssh.Client
 }
@@ -29,6 +30,10 @@ func NewClient(c config.SSHConnection) (*Client, error) {
 // configured timeout to each dial and handshake. The caller owns a returned
 // client independently of ctx and must close it when finished.
 func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	diagnostic := diagnosticFrom(ctx)
 	var chain []config.SSHConnection
 	if c.Options != nil {
 		if len(c.Options.Blocked) > 0 {
@@ -36,18 +41,30 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		}
 		chain = c.Options.Jumps
 	}
+	upstream, err := config.UpstreamFor(c)
+	if err != nil {
+		return nil, err
+	}
 	client := &Client{}
-	for _, hop := range chain {
-		next, err := dialEndpoint(ctx, hop, client.conn, true)
+	if upstream != nil {
+		client.route.upstream = *upstream
+	}
+	if wanted, ok := ctx.Value(recoveryKey{}).(RecoveryRoute); ok && wanted != client.route {
+		return nil, ErrRouteChanged
+	}
+	for i, hop := range chain {
+		diagnostic.endpointStart(i + 1)
+		next, err := dialEndpoint(ctx, hop, client.conn, true, upstream)
 		if err != nil {
 			client.Close()
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			diagnostic.jumpFailure(err)
 			// A missing jump credential cannot be answered with a destination secret.
 			var change *HostKeyChange
-			if errors.As(err, &change) {
-				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, change)
+			if errors.As(err, &change) || RetryableDial(err) {
+				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, err)
 			}
 			return nil, fmt.Errorf(
 				"jump %s (%s@%s): %v",
@@ -62,7 +79,8 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		}
 		client.conn = next
 	}
-	target, err := dialEndpoint(ctx, c, client.conn, false)
+	diagnostic.endpointStart(0)
+	target, err := dialEndpoint(ctx, c, client.conn, false, upstream)
 	if err != nil {
 		client.Close()
 		return nil, err
@@ -79,6 +97,7 @@ func dialEndpoint(
 	c config.SSHConnection,
 	parent *ssh.Client,
 	jump bool,
+	upstream *config.Upstream,
 ) (*ssh.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -96,9 +115,16 @@ func dialEndpoint(
 			o.IdentityFiles = []string{c.KeyFile}
 		}
 	}
+	if _, recovering := ctx.Value(recoveryKey{}).(RecoveryRoute); recovering {
+		retry := *o
+		retry.BatchMode, retry.ConnectionAttempts = true, 1
+		o = &retry
+	}
 	if len(o.Blocked) > 0 {
 		return nil, fmt.Errorf("unsupported SSH options: %s", strings.Join(o.Blocked, ", "))
 	}
+	diagnostic := diagnosticFrom(ctx)
+	diagnostic.stage("Trust files")
 	trust, err := hostVerifier(o)
 	if err != nil {
 		return nil, err
@@ -129,6 +155,7 @@ func dialEndpoint(
 	defer clear(auth)
 	done := ctx.Done()
 	if len(auth) == 0 {
+		diagnostic.stage("Login policy")
 		return nil, errors.New("no supported SSH authentication methods enabled")
 	}
 	addr := net.JoinHostPort(
@@ -137,7 +164,7 @@ func dialEndpoint(
 	)
 	cfg := &ssh.ClientConfig{
 		User:              c.Username,
-		HostKeyCallback:   trust.verify,
+		HostKeyCallback:   diagnostic.verification(trust.verify),
 		HostKeyAlgorithms: trust.algorithms(addr),
 		Auth:              auth,
 		AuthCallback: func(*ssh.ClientAuthContext) (ssh.AuthMethod, error) {
@@ -149,14 +176,22 @@ func dialEndpoint(
 			}
 		},
 	}
-	dial := (&net.Dialer{}).DialContext
-	if parent != nil {
-		dial = parent.DialContext
+	var raw net.Conn
+	switch {
+	case parent != nil:
+		diagnostic.stage("Jump channel")
+		raw, err = dialTransport(ctx, parent.DialContext, o, addr)
+	case upstream != nil:
+		host, _, _ := net.SplitHostPort(addr)
+		raw, err = dialUpstream(ctx, *upstream, o, host, c.Port)
+	default:
+		diagnostic.stage("SSH TCP")
+		raw, err = dialTransport(ctx, (&net.Dialer{}).DialContext, o, addr)
 	}
-	raw, err := dialTransport(ctx, dial, o, addr)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s: %w", addr, err)
 	}
+	diagnostic.stage("SSH handshake")
 	// SSH channel connections don't implement deadlines. Close the pending
 	// connection on timeout, including during key exchange and authentication.
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
@@ -191,8 +226,11 @@ func dialTransport(
 			return nil, context.Cause(ctx)
 		}
 		raw, err := dial(ctx, o.Network, addr)
-		if err == nil || attempt >= o.ConnectionAttempts {
-			return raw, err
+		if err == nil {
+			return raw, nil
+		}
+		if attempt >= o.ConnectionAttempts {
+			return nil, &dialFailure{err}
 		}
 		select {
 		case <-ctx.Done():

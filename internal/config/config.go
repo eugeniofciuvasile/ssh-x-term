@@ -309,7 +309,9 @@ func (m *SSHConfigManager) DeleteConnection(id string) error {
 		}
 		overrides := maps.Clone(m.state.Overrides)
 		if c.Imported {
-			overrides[id] = override{Hidden: true}
+			o := overrides[id]
+			o.Hidden = true
+			overrides[id] = o
 		}
 		next := slices.Delete(slices.Clone(m.connections), i, i+1)
 		oldLogins := m.Logins(id)
@@ -323,6 +325,9 @@ func (m *SSHConfigManager) DeleteConnection(id string) error {
 			cleanup = errors.Join(cleanup, removeLoginSecret(id, l))
 		}
 		if !c.Imported {
+			for _, rule := range c.Tunnels {
+				cleanup = errors.Join(cleanup, c.removeProxyPassword(rule))
+			}
 			for _, k := range []string{id, "sudo:" + id, "passphrase:" + id} {
 				if err := keyring.Delete(
 					keyringService,

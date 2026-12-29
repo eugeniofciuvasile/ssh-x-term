@@ -85,7 +85,7 @@ func (m *Model) actions() []action {
 		[]action{
 			{"#", "Tags · assign, number or filter"},
 			{"O", "Sort · manual / tag number / tag name"},
-			{"T", "System overview · all tunnels"},
+			{"T", "Network Center · tunnels and proxies"},
 		},
 		all...)
 	if m.inVault() {
@@ -94,8 +94,10 @@ func (m *Model) actions() []action {
 	if c := m.connectionList.HighlightedConnection(); c != nil {
 		host := []action{
 			{"enter", "Connect"},
+			{"ctrl+g", "Test SSH connection · diagnostics"},
 			{"s", "Browse files with SFTP"},
 			{"t", "Manage tunnels"},
+			{"ctrl+p", "Upstream proxy · Direct / SOCKS5 / HTTP CONNECT"},
 			{"*", "Toggle favorite"},
 			{"f", "Toggle pin"},
 			{"r", "Rename"},

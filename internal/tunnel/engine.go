@@ -2,10 +2,7 @@ package tunnel
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
-	"log"
 	"net"
 	"strconv"
 	"sync"
@@ -24,6 +21,7 @@ type Status string
 // Tunnel states track a listener from startup through shutdown or failure.
 const (
 	StatusStarting Status = "starting"
+	StatusRetrying Status = "retrying"
 	StatusStopped  Status = "stopped"
 	StatusActive   Status = "active"
 	StatusError    Status = "error"
@@ -31,13 +29,24 @@ const (
 
 // RuntimeInfo contains real-time status and traffic statistics of a tunnel.
 type RuntimeInfo struct {
-	Config      config.TunnelConfig
-	Status      Status
-	ActiveConns int64
-	BytesIn     int64
-	BytesOut    int64
-	StartedAt   time.Time
-	LastError   string
+	Rate          RateSample
+	GatewayRTT    time.Duration
+	HasGatewayRTT bool
+	Config        config.TunnelConfig
+	Status        Status
+	ActiveConns   int64
+	Paused        bool
+	BytesIn       int64
+	BytesOut      int64
+	StartedAt     time.Time
+	LastError     string
+	RetryAt       time.Time
+	Attempt       int
+}
+
+// Recovering reports whether a listener is waiting for or making a retry.
+func (rt RuntimeInfo) Recovering() bool {
+	return rt.Status == StatusRetrying || rt.Status == StatusStarting && rt.Attempt > 0
 }
 
 // DataDirection indicates the direction of traffic flow.
@@ -59,6 +68,10 @@ type TrafficPacket struct {
 
 // activeTunnel holds runtime handles for a running tunnel
 type activeTunnel struct {
+	key         string
+	log         *activityLog
+	metrics     routeMetrics
+	proxy       *Proxy
 	ctx         context.Context
 	bind        Binding
 	config      config.TunnelConfig
@@ -72,6 +85,9 @@ type activeTunnel struct {
 	bytesOut    int64
 	startedAt   time.Time
 	lastError   string
+	retryAt     time.Time
+	attempt     int
+	retryNow    chan struct{}
 	packets     []TrafficPacket
 	inspecting  bool
 	packetMu    sync.RWMutex
@@ -80,8 +96,11 @@ type activeTunnel struct {
 
 // Engine manages the lifecycle of all SSH tunnels.
 type Engine struct {
-	tunnels map[string]*activeTunnel
-	mu      sync.RWMutex
+	activity  activityLog
+	retention time.Duration
+	timing    bool
+	tunnels   map[string]*activeTunnel
+	mu        sync.RWMutex
 }
 
 var globalEngine *Engine
@@ -95,111 +114,6 @@ func GetEngine() *Engine {
 		}
 	})
 	return globalEngine
-}
-
-// StartTunnel reserves a listener before connecting. Cancellation tears down
-// both the transport and any clients waiting on forwarded streams.
-func (e *Engine) StartTunnel(
-	parent context.Context,
-	connConfig config.SSHConnection,
-	tun config.TunnelConfig,
-	policy StartPolicy,
-) error {
-	return e.StartTunnelWithPrompt(parent, connConfig, tun, policy, nil)
-}
-
-// StartTunnelWithPrompt binds interactive input to the SSH handshake only.
-// The long-lived listener context must not retain the originating screen.
-func (e *Engine) StartTunnelWithPrompt(
-	parent context.Context,
-	connConfig config.SSHConnection,
-	tun config.TunnelConfig,
-	policy StartPolicy,
-	prompt sshclient.Prompt,
-) error {
-	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote &&
-		tun.Type != config.TunnelTypeDynamic {
-		return errors.New("unknown tunnel type")
-	}
-	bind := ListenerFor(connConfig.Host, tun)
-	at, err := e.reserve(parent, connConfig.TunnelKey(tun.ID), bind, tun, policy)
-	if err != nil || at == nil {
-		return err
-	}
-	ctx := at.ctx
-	stopClient := context.AfterFunc(parent, at.stop)
-	fail := func(err error) error {
-		stopClient()
-		at.mu.Lock()
-		if ctx.Err() != nil {
-			at.status = StatusStopped
-			err = ctx.Err()
-		} else {
-			at.status, at.lastError = StatusError, err.Error()
-		}
-		at.cancel()
-		at.mu.Unlock()
-		return err
-	}
-	addr := bind.Address()
-	if tun.Type != config.TunnelTypeRemote {
-		if check := CheckLocalPort(bind.host, bind.port); !check.Available {
-			return fail(fmt.Errorf("cannot bind %s: %w", addr, check.Error))
-		}
-	}
-	client, err := sshclient.NewClientContext(sshclient.WithPrompt(ctx, prompt), connConfig)
-	if err != nil {
-		return fail(fmt.Errorf("SSH connection failed: %w", err))
-	}
-	if ctx.Err() != nil {
-		client.Close()
-		return fail(ctx.Err())
-	}
-	stop := context.AfterFunc(ctx, func() { client.Close() })
-	var listener net.Listener
-	if tun.Type == config.TunnelTypeRemote {
-		listener, err = client.SSHClient().Listen("tcp", addr)
-	} else {
-		listener, err = net.Listen("tcp", addr)
-	}
-	stop()
-	if err != nil {
-		client.Close()
-		return fail(fmt.Errorf("cannot bind %s: %w", addr, err))
-	}
-	at.mu.Lock()
-	if ctx.Err() != nil {
-		at.mu.Unlock()
-		listener.Close()
-		client.Close()
-		return fail(ctx.Err())
-	}
-	at.listener, at.sshClient = listener, client
-	at.status, at.startedAt = StatusActive, time.Now()
-	at.mu.Unlock()
-	// Local listeners otherwise survive a lost transport and appear usable.
-	go func() {
-		_ = client.SSHClient().Wait()
-		if ctx.Err() == nil {
-			_ = listener.Close()
-		}
-	}()
-	go func() {
-		defer stopClient()
-		defer at.stopStreams()
-		switch tun.Type {
-		case config.TunnelTypeLocal:
-			e.runLocalForward(ctx, at)
-		case config.TunnelTypeRemote:
-			e.runRemoteForward(ctx, at)
-		case config.TunnelTypeDynamic:
-			e.runDynamicForward(ctx, at)
-		}
-		if ctx.Err() == nil {
-			fail(errors.New("SSH transport or listener closed unexpectedly"))
-		}
-	}()
-	return nil
 }
 
 // StopTunnel terminates an active tunnel.
@@ -217,16 +131,21 @@ func (e *Engine) StopTunnel(tunnelID string) error {
 func (at *activeTunnel) stop() {
 	at.mu.Lock()
 	at.cancel()
-	at.status = StatusStopped
+	if at.status != StatusStopped {
+		at.status = StatusStopped
+		at.record()
+	}
 	at.mu.Unlock()
 	at.stopStreams()
 }
 
 func (at *activeTunnel) stopStreams() {
 	at.closeOnce.Do(func() {
-		at.mu.RLock()
+		at.mu.Lock()
+		at.metrics = routeMetrics{}
+		at.inspect(false)
 		listener, client := at.listener, at.sshClient
-		at.mu.RUnlock()
+		at.mu.Unlock()
 		// Interrupt any outstanding SSH request before closing the listener.
 		if client != nil {
 			client.Close()
@@ -249,17 +168,27 @@ func (e *Engine) GetRuntimeInfo(tunnelID string) RuntimeInfo {
 		}
 	}
 
+	return at.runtimeInfo()
+}
+
+func (at *activeTunnel) runtimeInfo() RuntimeInfo {
 	at.mu.RLock()
 	defer at.mu.RUnlock()
-
+	rtt, ok := at.metrics.gateway.latency(time.Now())
 	return RuntimeInfo{
-		Config:      at.config,
-		Status:      at.status,
-		ActiveConns: atomic.LoadInt64(&at.activeConns),
-		BytesIn:     atomic.LoadInt64(&at.bytesIn),
-		BytesOut:    atomic.LoadInt64(&at.bytesOut),
-		StartedAt:   at.startedAt,
-		LastError:   at.lastError,
+		Rate:          at.metrics.latest,
+		GatewayRTT:    rtt,
+		HasGatewayRTT: ok,
+		Config:        at.config,
+		Status:        at.status,
+		ActiveConns:   atomic.LoadInt64(&at.activeConns),
+		Paused:        at.proxy.isPaused(),
+		BytesIn:       atomic.LoadInt64(&at.bytesIn),
+		BytesOut:      atomic.LoadInt64(&at.bytesOut),
+		StartedAt:     at.startedAt,
+		LastError:     at.lastError,
+		RetryAt:       at.retryAt,
+		Attempt:       at.attempt,
 	}
 }
 
@@ -270,17 +199,7 @@ func (e *Engine) ListAllRuntimes() map[string]RuntimeInfo {
 
 	res := make(map[string]RuntimeInfo)
 	for id, at := range e.tunnels {
-		at.mu.RLock()
-		res[id] = RuntimeInfo{
-			Config:      at.config,
-			Status:      at.status,
-			ActiveConns: atomic.LoadInt64(&at.activeConns),
-			BytesIn:     atomic.LoadInt64(&at.bytesIn),
-			BytesOut:    atomic.LoadInt64(&at.bytesOut),
-			StartedAt:   at.startedAt,
-			LastError:   at.lastError,
-		}
-		at.mu.RUnlock()
+		res[id] = at.runtimeInfo()
 	}
 	return res
 }
@@ -296,6 +215,15 @@ func (e *Engine) StopAll() {
 	}
 }
 
+// Keep the target and any untrusted server response out of the dashboard.
+func (at *activeTunnel) serviceFailure() {
+	at.mu.Lock()
+	defer at.mu.Unlock()
+	if at.status == StatusActive && at.ctx.Err() == nil {
+		at.lastError = "Service unavailable. Check the target and forwarding policy."
+	}
+}
+
 // runLocalForward handles Local Port Forwarding (-L)
 func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 	listener := at.listener
@@ -308,13 +236,7 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 	for {
 		clientConn, err := listener.Accept()
 		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
+			return
 		}
 
 		go func(c net.Conn) {
@@ -325,15 +247,12 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 
 			remoteConn, err := at.sshClient.SSHClient().DialContext(ctx, "tcp", targetAddr)
 			if err != nil {
-				log.Printf("[Tunnel %s] Dial to %s failed: %v", at.config.Name, targetAddr, err)
-				at.mu.Lock()
-				at.lastError = fmt.Sprintf("Dial to %s failed: %v", targetAddr, err)
-				at.mu.Unlock()
+				at.serviceFailure()
 				return
 			}
 			defer remoteConn.Close()
 
-			e.pipeBidirectional(c, remoteConn, at)
+			e.pipeBidirectional(c, remoteConn, at, nil)
 		}(clientConn)
 	}
 }
@@ -350,13 +269,7 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 	for {
 		remoteConn, err := listener.Accept()
 		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Remote Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
+			return
 		}
 
 		go func(rc net.Conn) {
@@ -367,53 +280,14 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 
 			localConn, err := (&net.Dialer{}).DialContext(ctx, "tcp", targetAddr)
 			if err != nil {
-				log.Printf(
-					"[Remote Tunnel %s] Local dial to %s failed: %v",
-					at.config.Name,
-					targetAddr,
-					err,
-				)
+				at.serviceFailure()
 				return
 			}
 			defer localConn.Close()
 			defer context.AfterFunc(ctx, func() { localConn.Close() })()
 
-			e.pipeBidirectional(rc, localConn, at)
+			e.pipeBidirectional(rc, localConn, at, nil)
 		}(remoteConn)
-	}
-}
-
-// runDynamicForward handles Dynamic SOCKS5 Forwarding (-D)
-func (e *Engine) runDynamicForward(ctx context.Context, at *activeTunnel) {
-	listener := at.listener
-
-	for {
-		clientConn, err := listener.Accept()
-		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Dynamic Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
-		}
-
-		go func(c net.Conn) {
-			atomic.AddInt64(&at.activeConns, 1)
-			defer atomic.AddInt64(&at.activeConns, -1)
-			defer c.Close()
-			defer context.AfterFunc(ctx, func() { c.Close() })()
-
-			targetConn, err := HandleSOCKS5Conn(c, at.sshClient.SSHClient())
-			if err != nil {
-				log.Printf("[Dynamic Tunnel %s] SOCKS5 handshake error: %v", at.config.Name, err)
-				return
-			}
-			defer targetConn.Close()
-
-			e.pipeBidirectional(c, targetConn, at)
-		}(clientConn)
 	}
 }
 
@@ -422,6 +296,7 @@ func (e *Engine) copyStream(
 	src io.Reader,
 	dst io.Writer,
 	counter *int64,
+	clientBytes *atomic.Int64,
 	dir DataDirection,
 	at *activeTunnel,
 ) {
@@ -430,6 +305,9 @@ func (e *Engine) copyStream(
 		n, err := src.Read(buf)
 		if n > 0 {
 			atomic.AddInt64(counter, int64(n))
+			if clientBytes != nil {
+				clientBytes.Add(int64(n))
+			}
 			if at != nil {
 				at.RecordPacket(dir, buf[:n])
 			}
@@ -444,7 +322,13 @@ func (e *Engine) copyStream(
 }
 
 // pipeBidirectional proxies data between two connections and tracks byte metrics
-func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
+func (e *Engine) pipeBidirectional(
+	connA, connB net.Conn, at *activeTunnel, client *proxyClient,
+) {
+	var sent, received *atomic.Int64
+	if client != nil {
+		sent, received = &client.sent, &client.received
+	}
 	var wg sync.WaitGroup
 	wg.Add(2)
 
@@ -456,7 +340,7 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 	}
 	go func() {
 		defer wg.Done()
-		e.copyStream(connA, connB, &at.bytesIn, request, at)
+		e.copyStream(connA, connB, &at.bytesIn, sent, request, at)
 		if tc, ok := connB.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		} else if sc, ok := connB.(ssh.Channel); ok {
@@ -466,7 +350,7 @@ func (e *Engine) pipeBidirectional(connA, connB net.Conn, at *activeTunnel) {
 
 	go func() {
 		defer wg.Done()
-		e.copyStream(connB, connA, &at.bytesOut, reply, at)
+		e.copyStream(connB, connA, &at.bytesOut, received, reply, at)
 		if tc, ok := connA.(*net.TCPConn); ok {
 			_ = tc.CloseWrite()
 		}

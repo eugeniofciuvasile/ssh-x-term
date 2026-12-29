@@ -10,7 +10,7 @@ import (
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
-func runAlias(alias, user, file, system string, inspect bool) error {
+func runAlias(alias, user, file, system string, inspect, test bool) error {
 	m, err := config.NewSSHConfigManager()
 	if err != nil {
 		return err
@@ -26,7 +26,17 @@ func runAlias(alias, user, file, system string, inspect bool) error {
 	if err != nil {
 		return err
 	}
+	if test {
+		return runDiagnostic(c)
+	}
 	if inspect {
+		proxy, err := config.UpstreamFor(c)
+		if err != nil {
+			return err
+		}
+		if proxy != nil {
+			fmt.Println("upstream", theme.Clean(proxy.Summary()))
+		}
 		o := c.Options
 		for _, row := range c.SSHSettings() {
 			if row.Key != "blocked" {

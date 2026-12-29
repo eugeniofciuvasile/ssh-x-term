@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/list"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
 
@@ -46,6 +47,15 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint("Enter", "Inspect", "y", "Copy", "Esc", "Close", "D", "Clear history")
 	}
+	if m.connectionTest != nil {
+		return m.connectionTest.hints()
+	}
+	if m.upstreamMenu != nil {
+		return m.upstreamMenu.hints()
+	}
+	if m.proxyClients != nil {
+		return m.proxyClients.hints()
+	}
 	if v := m.inspector; v != nil {
 		if len(v.pages) > 1 {
 			return hint("Esc", "Back", "↑↓", "Scroll", "Tab", "Next hop", "PgUp/PgDn", "Page")
@@ -55,6 +65,9 @@ func (m *Model) helpPairs() []string {
 	if p := m.listenerPrompt; p != nil {
 		if !p.fits(m.width, m.height-2) {
 			return hint("Esc", "Cancel")
+		}
+		if !p.restart.IsZero() {
+			return hint("Esc", "Cancel", "y", "Restart")
 		}
 		return hint("Esc", "Cancel", "y", "Start once")
 	}
@@ -173,42 +186,74 @@ func (m *Model) helpPairs() []string {
 				target = "Window"
 			}
 			return hint(
-				"Enter", target, "Space", "Resume", "v", "Split", "T", "Overview", "w", "Layouts",
-				"Q", "Queue", "?", "Actions", "/", "Search",
+				"Enter", target, "Space", "Resume", "v", "Split", "T", "Network", "w", "Layouts",
+				"Ctrl+G", "Test", "Q", "Queue", "?", "Actions", "/", "Search",
 			)
 		}
 		return hint(
 			"Enter", "Connect", "/", "Search", "?", "Actions", "s", "Files",
-			"t", "Tunnels", "T", "Overview", "w", "Layouts", "Q", "Queue", "*", "Star", "f", "Pin",
+			"t", "Tunnels", "Ctrl+G", "Test", "Ctrl+P", "Proxy", "T", "Network", "w", "Layouts",
+			"Q", "Queue", "*", "Star", "f", "Pin",
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)
 	case StateTunnelOverview:
-		return hint(
-			"Enter", "Manage", "r", "Plan route", "Space", "Toggle", "g", "Topology",
-			"↑↓", "Select", "Esc", "Hosts",
-		)
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
+		switch m.dashboard.Page() {
+		case components.GatewaysPage:
+			return hint("Ctrl+G", "Test SSH", "Ctrl+P", "Upstream",
+				"↑↓", "Route", "←→", "Views", "Esc", "Hosts")
+		case components.ProxiesPage:
+			return hint("Ctrl+L", "Clients", "p", "Pause / resume",
+				"Space", "Toggle", "a", "New proxy",
+				"e", "Edit", "Ctrl+D", "Duplicate", "R", "Restart", "Esc", "Hosts")
+		}
+		pairs := hint("Space", "Toggle", "g", "Topology", "Tab", "Charts")
+		if key, _ := m.selectedProxy(); key != "" {
+			pairs = append(pairs, "Ctrl+L", "Clients")
+		}
+		return append(pairs, "V", "Service", "r", "Plan", "Enter", "Manage",
+			"e", "Edit", "R", "Restart",
+			"Ctrl+D", "Duplicate", "Esc", "Hosts")
 	case StateTunnelManager:
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
-		return hint(
-			"Space", "Toggle", "r", "Plan route", "T", "Overview", "g", "Topology",
-			"a", "New", "e", "Edit",
-			"d", "Delete", "Esc", "Hosts",
-		)
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
+		pairs := hint("Space", "Toggle")
+		if key, _ := m.selectedProxy(); key != "" {
+			pairs = append(pairs, "Ctrl+L", "Clients")
+		}
+		pairs = append(pairs, "r", "Plan route", "Ctrl+P", "SOCKS5")
+		if _, ok := m.tunnelManager.ProxyAddress(); ok {
+			pairs = append(pairs, "Ctrl+Y", "Copy address")
+		}
+		return append(pairs, "T", "Network", "g", "Topology", "a", "New", "e", "Edit",
+			"d", "Delete", "Esc", "Hosts")
 	case StateTunnelGraph:
-		return hint(
-			"Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back",
-			"f", "Freeze", "m", "Format", "y", "Copy",
-		)
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
+		pairs := hint("Space", "Toggle", "←→", "Switch", "V", "Service",
+			"x", "Inspect", "Esc", "Back")
+		if m.tunnelGraph != nil && m.tunnelGraph.CanRotate() {
+			pairs = append(pairs, "[ ]", "Rotate")
+		}
+		return append(pairs, "f", "Freeze", "m", "Format", "y", "Copy")
 	case StateAddTunnel, StateEditTunnel:
 		if m.tunnelForm.PickingRoute() {
 			return hint("Enter", "Choose", "/", "Search", "Backspace", "Back",
 				"Esc", "Cancel", "↑↓", "Select")
 		}
+		if access := m.tunnelForm.ProxyAccessHints(); access != nil {
+			return access
+		}
 		return hint(
 			"Tab", "Next", "Ctrl+R", "Plan route", "Ctrl+S", "Save",
-			"Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",
+			"Ctrl+E", "Reconnect", "Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",
 		)
 	case StateSSHTerminal:
 		if m.desk.list != nil {

@@ -1,4 +1,4 @@
-# SSH-X-Term 3.2.0 release checklist
+# SSH-X-Term 3.3.0 release checklist
 
 Use this checklist to see which SSH, SFTP, tunnel and interface changes have been
 tested locally and which checks still need a specific device, account or operating system.
@@ -7,6 +7,14 @@ See [what changed in v3](../CHANGELOG.md) for the user-facing changes and
 
 ## Verified locally
 
+- [x] Exercise the [disposable OpenSSH guest](VM_TESTS.md) with direct SSH, a jump host,
+  SFTP, forwarding, listener recovery, SOCKS5 and HTTP CONNECT upstreams.
+- [x] Verify SOCKS5 client admission, masking, pause, disconnect and resume in the terminal.
+  Check route traffic charts and SSH round-trip timing.
+- [x] Exercise listener and upstream credentials in an isolated Linux keyring.
+  Check proxy address and diagnostic copying in a separate X11 session.
+- [x] Scan the source and all five local release builds. The release workflow repeats
+  the scans on its own artifacts before tagging.
 - [x] Review personal SSH edits, private backups, canceled drafts and keyring rollback.
 - [x] Verify first-use consent and SSH and SFTP retries against disposable loopback servers.
 - [x] Check keyboard and mouse controls in the centered editor and identity picker.
@@ -59,6 +67,12 @@ See [what changed in v3](../CHANGELOG.md) for the user-facing changes and
 
 These checks use synthetic data. They do not establish production performance or native
 behavior on every supported platform. See the [reproduction commands](../CONTRIBUTING.md).
+
+## Optional Linux VM verification
+
+Run [the disposable OpenSSH check](VM_TESTS.md) for SSH, SFTP and proxy changes.
+Record the kernel, OpenSSH and QEMU versions with the results. Keep real deployment
+checks separate from this single-guest test.
 
 ## Before broad deployment
 
