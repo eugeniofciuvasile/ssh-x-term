@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -104,5 +105,52 @@ func TestTunnelManagerBackKeys(t *testing.T) {
 		if m.state != StateConnectionList || m.tunnelManager != nil || m.currentTunnelConn != nil {
 			t.Fatalf("%s did not close the tunnel manager", key)
 		}
+	}
+}
+
+func TestQuickProxyDraft(t *testing.T) {
+	m := inputFixture(t)
+	defer m.Close()
+	c := config.SSHConnection{ID: "edge", Name: "Gateway", Host: "example.invalid", Port: 22}
+	if err := m.sshConfigManager.AddConnection(c); err != nil {
+		t.Fatal(err)
+	}
+	m.connectionList.SetConnections(m.storageBackend.ListConnections())
+	press := func(key string) tea.Cmd { _, cmd := m.Update(actionKey(key)); return cmd }
+	press("t")
+	press("ctrl+p")
+	if m.state != StateAddTunnel || !strings.Contains(m.View(), "Loopback only") {
+		t.Fatal(m.View())
+	}
+	press("esc")
+	if m.state != StateTunnelManager || len(m.tunnelManager.Tunnels) != 0 {
+		t.Fatal("cancel saved a draft")
+	}
+	m.settings.Shortcuts = map[string]string{"tunnels.proxy": "p"}
+	press("p")
+	// Other applications may occupy the entire suggested range on this host.
+	if m.tunnelForm.Tunnel().BindPort == 0 {
+		press("1095")
+	}
+	save := press("ctrl+s")
+	if save == nil || !m.loading {
+		t.Fatal("proxy save was not scheduled")
+	}
+	batch := save().(tea.BatchMsg)
+	m.Update(batch[len(batch)-1]())
+	if m.state != StateTunnelManager || len(m.tunnelManager.Tunnels) != 1 {
+		t.Fatal(m.View())
+	}
+	proxy := m.tunnelManager.SelectedTunnel()
+	if proxy.Type != config.TunnelTypeDynamic || proxy.BindHost != "127.0.0.1" || proxy.AutoStart ||
+		proxy.Name == "" || proxy.BindPort < 1080 || proxy.BindPort > 1095 {
+		t.Fatal("unsafe or incomplete quick proxy")
+	}
+	rt := tunnel.GetEngine().GetRuntimeInfo(c.TunnelKey(proxy.ID))
+	if rt.Status != tunnel.StatusStopped {
+		t.Fatal("saving started a listener")
+	}
+	if _, ok := m.tunnelManager.ProxyAddress(); ok {
+		t.Fatal("offered stopped proxy for copying")
 	}
 }

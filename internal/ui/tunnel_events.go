@@ -15,10 +15,15 @@ import (
 func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := event.(type) {
 	case components.TunnelAddRequestMsg:
-		m.tunnelForm = components.NewTunnelForm(msg.Connection, nil)
-		m.tunnelForm.SetRouteHosts(m.connectionList.Connections, m.tags)
-		if msg.Plan {
-			m.tunnelForm.OpenRoutePicker()
+		hosts := m.connectionList.Connections
+		if msg.Proxy {
+			m.tunnelForm = components.NewProxyForm(msg.Connection, hosts, m.tags)
+		} else {
+			m.tunnelForm = components.NewTunnelForm(msg.Connection, nil)
+			m.tunnelForm.SetRouteHosts(hosts, m.tags)
+			if msg.Plan {
+				m.tunnelForm.OpenRoutePicker()
+			}
 		}
 		m.tunnelForm.SetSize(m.width, m.listHeight())
 		m.state = StateAddTunnel
@@ -127,4 +132,17 @@ func (m *Model) saveTunnels(conn config.SSHConnection, index int, removeID strin
 		}
 		return tunnelSaved{conn, index, err}
 	})
+}
+
+// Capture only the address. A delayed clipboard operation must not hold
+// the profile or pick up a different route after the cursor moves.
+func (m *Model) copyProxyAddress() tea.Cmd {
+	addr, ok := m.tunnelManager.ProxyAddress()
+	if !ok {
+		m.problem("Tunnels", "Select a running loopback SOCKS5 proxy to copy its address.")
+		return nil
+	}
+	return func() tea.Msg {
+		return copyResult{err: components.CopyToClipboard(addr), label: "Proxy address copied"}
+	}
 }

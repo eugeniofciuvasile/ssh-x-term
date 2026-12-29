@@ -19,7 +19,9 @@ search or discards the route draft.
    computer is the only available relay.
 3. **Service** selects the service as seen from the machine that opens the TCP
    connection. Choose a saved host to copy its resolved address, select
-   loopback or enter a custom address in the form.
+   loopback or enter a custom address in the form. For a local listener, choose **SOCKS5
+   proxy** to let each client supply its own destination. Use **Home** or search for
+   `socks5` on this step. Reverse forwards keep a fixed service.
 4. Review the tunnel name, bind address, listener port and **service port**.
    Press **Ctrl+S** to save. Press **Space** on the saved tunnel to start it.
    The route preview itself does not connect to a server.
@@ -69,13 +71,20 @@ side or gateway resets the bind address to loopback and turns off auto-start.
 Use a dynamic listener when an application needs multiple TCP destinations through one
 SSH gateway. The proxy applies only to applications configured to use it.
 
-1. Select the gateway on Hosts. Press **t**, then **a**.
-2. Enter a name. Press **Ctrl+T** until the type shows **Dynamic**.
-3. Keep the loopback bind and choose a free port such as `1080`. Use **Ctrl+S** to save.
-4. Press **Space** on the saved tunnel to start it. Set the application's SOCKS5 host to
-   `127.0.0.1` and its port to your chosen port. Keep SXT running.
-5. Check the client count and traffic in **T**. Stop the listener with **Space** and
+1. Select a gateway on Hosts and press **t**, then **Ctrl+P**. This creates a draft.
+   SXT suggests an available loopback port between 1080 and 1095, skipping conflicts
+   with saved routes in the loaded source. If none is available, enter a port manually.
+2. Keep the loopback bind and review the port. **Ctrl+S** saves the route without
+   starting it. **Esc** discards the draft.
+3. Press **Space** to start. When the loopback proxy is listening, press **Ctrl+Y**
+   to copy its `host:port` address, such as `127.0.0.1:1080`. Stopped listeners and
+   non-loopback binds cannot be copied. Both shortcuts can be remapped in Settings.
+4. Choose SOCKS5 in the application and enter the listener address. Keep SXT running.
+   Check the client count and traffic in **T**. Stop the listener with **Space** and
    clear the application's proxy setting when finished.
+
+To choose a different gateway first, use **r** → **This computer** → a saved SSH
+gateway → **SOCKS5 proxy**. The manual path **a** → **Ctrl+T** → **Dynamic** also works.
 
 **The listener has no client authentication.** Anyone who can reach the listener can request
 TCP connections through your gateway. This includes other users on the same machine.

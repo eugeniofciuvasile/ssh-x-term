@@ -18,6 +18,7 @@ import (
 // TunnelAddRequestMsg requests opening the tunnel creation form.
 type TunnelAddRequestMsg struct {
 	Plan       bool
+	Proxy      bool
 	Connection config.SSHConnection
 }
 
@@ -211,7 +212,10 @@ func tunnelStatus(rt tunnel.RuntimeInfo) string {
 func route(t config.TunnelConfig) string {
 	target := address(t.TargetHost, t.TargetPort)
 	if t.Type == config.TunnelTypeDynamic {
-		target = "SOCKS5"
+		target = "SOCKS5 · Loopback only"
+		if tunnel.ListenerFor("", t).RequiresApproval() {
+			target = "SOCKS5 · Exposed bind"
+		}
 	}
 	bind := address(t.BindHost, t.BindPort)
 	if t.Type == config.TunnelTypeRemote {

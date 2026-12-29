@@ -38,7 +38,10 @@ type notifications struct {
 }
 
 type expirePopup uint64
-type copyResult struct{ err error }
+type copyResult struct {
+	err   error
+	label string
+}
 
 var sensitiveField = regexp.MustCompile(
 	`(?i)\b((?:sxt_)?(?:bw_)?(?:password|client_?secret|session)|passphrase|authorization|` +
@@ -130,7 +133,9 @@ func (n *notifications) copy() tea.Cmd {
 	if !n.open && n.popup != nil && !n.popup.at.IsZero() {
 		text = n.popup.text
 	}
-	return func() tea.Msg { return copyResult{components.CopyToClipboard(text)} }
+	return func() tea.Msg {
+		return copyResult{err: components.CopyToClipboard(text), label: "Message copied"}
+	}
 }
 
 func (m *Model) notificationKey(k tea.KeyMsg) tea.Cmd {
@@ -261,7 +266,7 @@ func (m *Model) historyView() string {
 
 func (m *Model) copied(result copyResult) {
 	n := &m.alerts
-	label := "Message copied"
+	label := result.label
 	if result.err != nil {
 		label = "Clipboard unavailable. Check your terminal clipboard provider."
 	}

@@ -4,6 +4,8 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -111,6 +113,14 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.tunnelManager.Confirming() {
 			_, cmd := m.tunnelManager.Update(msg)
 			return m, cmd
+		}
+		if msg.Type == tea.KeyCtrlP && !msg.Paste {
+			return m.tunnelEvent(components.TunnelAddRequestMsg{
+				Connection: m.tunnelManager.Connection, Proxy: true,
+			})
+		}
+		if msg.Type == tea.KeyCtrlY && !msg.Paste {
+			return m, m.copyProxyAddress()
 		}
 		if key.Matches(msg, key.NewBinding(key.WithKeys("esc", "q"))) {
 			m.tunnelManager = nil

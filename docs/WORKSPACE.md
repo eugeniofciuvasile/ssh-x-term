@@ -209,6 +209,8 @@ guarantee its destination is reachable. Space also stops a pending start.
 | --- | --- |
 | `Space` / `Enter` | **Activate / Deactivate** selected tunnel |
 | `r` / `T` | Plan a route / open the system overview |
+| `Ctrl+P` | Draft a [SOCKS5 listener](TUNNELS.md#socks5-listeners) on loopback |
+| `Ctrl+Y` | Copy the address of the selected running loopback proxy |
 | `v` / `g` | Open the topology graph and inspector |
 | `a` / `e` / `d` | Add / Edit / Delete tunnel configuration |
 | `Esc` / `q` | Return to host list |

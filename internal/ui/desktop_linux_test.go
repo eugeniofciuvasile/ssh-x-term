@@ -4,15 +4,19 @@ package ui
 
 import (
 	"errors"
+	"net"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/atotto/clipboard"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/zalando/go-keyring"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
 // Run only via scripts/test-linux-desktop.sh. A dedicated test process keeps
@@ -27,6 +31,7 @@ func TestIsolatedLinuxDesktop(t *testing.T) {
 	}
 	t.Run("Keyring", exerciseKeyring)
 	t.Run("Clipboard", exerciseClipboard)
+	t.Run("ProxyAddress", exerciseProxyClipboard)
 }
 
 func exerciseKeyring(t *testing.T) {
@@ -110,4 +115,48 @@ func exerciseClipboard(t *testing.T) {
 	copyValue("test-on-lock")
 	m.lockVault()
 	expect("")
+}
+
+func exerciseProxyClipboard(t *testing.T) {
+	host := workspaceEndpoint(t)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	rule := config.TunnelConfig{
+		ID: "proxy", Name: "SOCKS5", Type: config.TunnelTypeDynamic,
+		BindPort: l.Addr().(*net.TCPAddr).Port,
+	}
+	l.Close()
+	host.Tunnels = []config.TunnelConfig{rule}
+	m := NewModel()
+	defer m.Close()
+	m.Init()
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 25})
+	m.Update(LoadConnectionsFinishedMsg{Connections: []config.SSHConnection{host}})
+	m.Update(actionKey("t"))
+	result := runCommand(t, m.requestToggle(host, rule)).(components.TunnelChange)
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	_, cmd := m.Update(actionKey("ctrl+y"))
+	copied := runCommand(t, cmd).(copyResult)
+	if copied.err != nil {
+		t.Fatal(copied.err)
+	}
+	got, err := clipboard.ReadAll()
+	if err != nil || got != addr {
+		t.Fatal("clipboard did not match the live listener", err)
+	}
+	if err := tunnel.GetEngine().StopTunnel(result.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := clipboard.WriteAll("leave intact"); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(actionKey("ctrl+y"))
+	if got, err := clipboard.ReadAll(); err != nil || got != "leave intact" {
+		t.Fatal("inactive proxy overwrote the clipboard", err)
+	}
 }

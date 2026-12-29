@@ -63,6 +63,8 @@ var bindings = []binding{
 	{fileKeys, "files.path", "c", "Change directory"},
 	{tunnelKeys, "tunnels.dashboard", "T", "System overview"},
 	{tunnelKeys, "tunnels.plan", "r", "Plan a route"},
+	{tunnelKeys, "tunnels.proxy", "ctrl+p", "New SOCKS5 proxy"},
+	{tunnelKeys, "tunnels.copy-proxy", "ctrl+y", "Copy proxy address"},
 	{tunnelKeys, "tunnels.graph", "g", "Topology"},
 	{tunnelKeys, "tunnels.add", "a", "New tunnel"},
 	{tunnelKeys, "tunnels.edit", "e", "Edit tunnel"},
@@ -190,6 +192,8 @@ func actionKey(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyCtrlT}
 	case "ctrl+p":
 		return tea.KeyMsg{Type: tea.KeyCtrlP}
+	case "ctrl+y":
+		return tea.KeyMsg{Type: tea.KeyCtrlY}
 	case "ctrl+a":
 		return tea.KeyMsg{Type: tea.KeyCtrlA}
 	case "ctrl+f":

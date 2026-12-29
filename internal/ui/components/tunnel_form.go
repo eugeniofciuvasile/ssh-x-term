@@ -18,6 +18,7 @@ import (
 // TunnelForm is a form for adding or editing a tunnel configuration.
 type TunnelForm struct {
 	hosts        []routeHost
+	savedPorts   map[int][]tunnel.Binding
 	gateway      routeHost
 	picker       *routePicker
 	customTarget bool
@@ -54,6 +55,12 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 		}
 	}
 
+	f := newTunnelForm(conn, tun, editing)
+	f.updatePortStatus()
+	return f
+}
+
+func newTunnelForm(conn config.SSHConnection, tun config.TunnelConfig, editing bool) *TunnelForm {
 	// 0: Name, 1: BindHost, 2: BindPort, 3: TargetHost, 4: TargetPort, 5: Notes
 	inputs := make([]textinput.Model, 6)
 
@@ -88,7 +95,7 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 	inputs[0].PromptStyle = focusedStyle
 	inputs[0].TextStyle = focusedStyle
 
-	tf := &TunnelForm{
+	return &TunnelForm{
 		gateway:    routeProfile(conn, nil),
 		Connection: conn,
 		editing:    editing,
@@ -100,9 +107,6 @@ func NewTunnelForm(conn config.SSHConnection, existing *config.TunnelConfig) *Tu
 		width:      80,
 		height:     24,
 	}
-
-	tf.updatePortStatus()
-	return tf
 }
 
 // Init initializes the form inputs and cursor blinking.
@@ -183,10 +187,14 @@ func (tf *TunnelForm) updatePortStatus() {
 		return
 	}
 	res := tunnel.CheckLocalPort(host, port)
-	if res.Available {
+	if res.Available && tf.tunnelType == config.TunnelTypeDynamic && tf.sharedPort(binding, port) {
+		tf.portStatus = theme.Ink(theme.P.Gold).Render("Port shared · run one route at a time")
+	} else if res.Available {
 		tf.portStatus = lipgloss.NewStyle().
 			Foreground(theme.P.Good).
 			Render(fmt.Sprintf("✓ Port %d is available", port))
+	} else if tf.tunnelType == config.TunnelTypeDynamic {
+		tf.portStatus = errorStyle.Render("Port unavailable · choose another bind port")
 	} else if isPortInUseError(res.Error) {
 		next := tunnel.FindNextAvailablePort(host, port+1)
 		tf.portStatus = lipgloss.NewStyle().
@@ -384,7 +392,12 @@ func (tf *TunnelForm) View() string {
 		"  " + tf.portStatus,
 	}
 	if tf.tunnelType == config.TunnelTypeDynamic {
-		rows[3] = theme.Ink(theme.P.Gold).Render("SOCKS5 · No client authentication · TCP only")
+		scope := "Loopback only"
+		binding := tunnel.ListenerFor("", config.TunnelConfig{BindHost: tf.inputs[1].Value()})
+		if binding.RequiresApproval() {
+			scope = "Exposed bind"
+		}
+		rows[3] = theme.Ink(theme.P.Gold).Render("SOCKS5 · No client authentication · " + scope)
 	} else {
 		rows = append(rows, field(3, "Target host"), field(4, "Target port"))
 	}

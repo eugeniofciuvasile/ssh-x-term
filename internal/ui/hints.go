@@ -191,11 +191,12 @@ func (m *Model) helpPairs() []string {
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
-		return hint(
-			"Space", "Toggle", "r", "Plan route", "T", "Overview", "g", "Topology",
-			"a", "New", "e", "Edit",
-			"d", "Delete", "Esc", "Hosts",
-		)
+		pairs := hint("Space", "Toggle", "r", "Plan route", "Ctrl+P", "SOCKS5")
+		if _, ok := m.tunnelManager.ProxyAddress(); ok {
+			pairs = append(pairs, "Ctrl+Y", "Copy address")
+		}
+		return append(pairs, "T", "Overview", "g", "Topology", "a", "New", "e", "Edit",
+			"d", "Delete", "Esc", "Hosts")
 	case StateTunnelGraph:
 		return hint(
 			"Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back",
