@@ -50,9 +50,12 @@ profiles, keys, vault exports, captured data and binaries out of commits.
 The tunnel tests use synthetic requests and a loopback SSH gateway that echoes a fixed
 service. They require no external network, DNS or saved credentials. The lifecycle test
 covers an active stream, an incomplete request and a pending SSH channel at the same time.
+Recovery checks exercise countdowns, cancellation, stale controls, trust and login failures,
+proxy changes and locked vaults. The VM also checks actual forwarding after transport loss.
 
 ```sh
 go test -race -count=5 ./internal/tunnel
+go test -race -run Recovery ./internal/config ./internal/tunnel ./internal/ui/...
 go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
 go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Password$' -fuzztime=15s
 ```

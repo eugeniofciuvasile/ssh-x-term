@@ -33,7 +33,7 @@ func (m *Model) handleSelectedConnection(conn *config.SSHConnection) tea.Cmd {
 				m.problem("Tunnels", tun.Name+" needs approval. Start it manually from Tunnels.")
 				continue
 			}
-			cmds = append(cmds, startRoute(m.lifetime, connection, tun, tunnel.LoopbackOnly, nil))
+			cmds = append(cmds, m.startRoute(connection, tun, tunnel.LoopbackOnly, nil))
 		}
 	}
 	m.connectionList.Reset()

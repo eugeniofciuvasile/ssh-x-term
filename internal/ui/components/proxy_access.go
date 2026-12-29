@@ -49,7 +49,8 @@ func (f *TunnelForm) ProxyAccessHints() []string {
 		return []string{"Ctrl+P", "Method", "Tab", "Next", "Ctrl+S", "Apply", "Esc", "Back"}
 	case f.tunnelType == config.TunnelTypeDynamic:
 		return []string{
-			"Ctrl+K", "Access", "Ctrl+S", "Save", "Tab", "Next", "Ctrl+R", "Plan", "Esc", "Back",
+			"Ctrl+K", "Access", "Ctrl+S", "Save", "Ctrl+E", "Reconnect",
+			"Tab", "Next", "Ctrl+R", "Plan", "Esc", "Back",
 		}
 	}
 	return nil
@@ -137,7 +138,7 @@ func (f *TunnelForm) applyAccess() tea.Cmd {
 		}
 	}
 	if draft.user == "" && f.access.user != "" {
-		f.autoStart = false
+		f.autoStart, f.reconnect = false, false
 	}
 	f.access, f.editor, f.errorMessage = draft, nil, ""
 	return nil

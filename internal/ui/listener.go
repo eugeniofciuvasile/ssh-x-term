@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -27,7 +26,7 @@ func (m *Model) requestToggle(c config.SSHConnection, t config.TunnelConfig) tea
 	key := c.TunnelKey(t.ID)
 	engine := tunnel.GetEngine()
 	state := engine.GetRuntimeInfo(key).Status
-	if state == tunnel.StatusActive || state == tunnel.StatusStarting {
+	if state.Busy() {
 		// A stop must never turn into a start if the listener exits in between.
 		return func() tea.Msg {
 			return components.TunnelChange{ID: key, Err: engine.StopTunnel(key)}
@@ -55,20 +54,23 @@ func (m *Model) startTunnel(
 	case StateTunnelGraph:
 		owner = m.tunnelGraph
 	default:
-		return startRoute(m.lifetime, c, t, p, nil)
+		return m.startRoute(c, t, p, nil)
 	}
-	return startRoute(m.lifetime, c, t, p, m.promptFor(owner))
+	return m.startRoute(c, t, p, m.promptFor(owner))
 }
 
-func startRoute(
-	ctx context.Context,
+func (m *Model) startRoute(
 	c config.SSHConnection,
 	t config.TunnelConfig,
 	p tunnel.StartPolicy,
 	prompt ssh.Prompt,
 ) tea.Cmd {
+	ctx := m.lifetime
+	options := tunnel.StartOptions{
+		Prompt: prompt, Store: m.storageBackend, Events: m.recoveryEvents,
+	}
 	return func() tea.Msg {
-		err := tunnel.GetEngine().StartTunnelWithPrompt(ctx, c, t, p, prompt)
+		err := tunnel.GetEngine().StartTunnelWithOptions(ctx, c, t, p, options)
 		return components.TunnelChange{ID: c.TunnelKey(t.ID), Err: err}
 	}
 }
@@ -142,6 +144,41 @@ func (m *Model) listenerKey(k tea.KeyMsg) tea.Cmd {
 			}
 		}
 		m.problem("Tunnels", "The route changed. Review it again before starting.")
+	}
+	return nil
+}
+
+func (m *Model) selectedRecoveryKey() string {
+	switch m.state {
+	case StateTunnelOverview:
+		if m.dashboard != nil {
+			return m.dashboard.SelectedKey()
+		}
+	case StateTunnelManager:
+		if m.tunnelManager != nil && !m.tunnelManager.Confirming() {
+			if t := m.tunnelManager.SelectedTunnel(); t != nil {
+				return m.tunnelManager.Connection.TunnelKey(t.ID)
+			}
+		}
+	case StateTunnelGraph:
+		if g := m.tunnelGraph; g != nil && len(g.Tunnels) > 0 {
+			return g.Connection.TunnelKey(g.Tunnels[g.SelectedIndex()].ID)
+		}
+	}
+	return ""
+}
+
+func (m *Model) recoveryHints() []string {
+	key := m.selectedRecoveryKey()
+	if key == "" {
+		return nil
+	}
+	rt := tunnel.GetEngine().GetRuntimeInfo(key)
+	switch {
+	case rt.Status == tunnel.StatusRetrying:
+		return []string{"Ctrl+R", "Retry now", "Space", "Cancel recovery", "Esc", "Back"}
+	case rt.Status == tunnel.StatusStarting && rt.Attempt > 0:
+		return []string{"Space", "Cancel recovery", "Esc", "Back"}
 	}
 	return nil
 }

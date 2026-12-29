@@ -5,6 +5,7 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 )
 
@@ -108,6 +109,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			return m, m.enqueue(job)
+		}
+	}
+	if msg.Type == tea.KeyCtrlR && !msg.Paste {
+		if key := m.selectedRecoveryKey(); key != "" {
+			tunnel.GetEngine().RetryNow(key)
+			return m, nil
 		}
 	}
 	if msg.Type == tea.KeyCtrlL && !msg.Paste && (m.state == StateTunnelOverview ||

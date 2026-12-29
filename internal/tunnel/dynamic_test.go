@@ -19,9 +19,7 @@ import (
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
 )
 
-// The gateway echoes only a fixed synthetic service. It never dials a network
-// destination. A second channel deliberately leaves its open request pending.
-func dynamicGateway(t *testing.T) (config.SSHConnection, <-chan net.Conn, <-chan struct{}) {
+func echoEndpoint(t *testing.T) (config.SSHConnection, net.Listener, *ssh.ServerConfig) {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -50,55 +48,74 @@ func dynamicGateway(t *testing.T) (config.SSHConnection, <-chan net.Conn, <-chan
 	if err := os.WriteFile(path, []byte(record+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	accepted := make(chan net.Conn, 1)
-	waiting := make(chan struct{}, 1)
-	go func() {
-		raw, err := listener.Accept()
-		if err != nil {
-			return
-		}
-		defer raw.Close()
-		raw.SetDeadline(time.Now().Add(15 * time.Second))
-		accepted <- raw
-		conn, channels, reqs, err := ssh.NewServerConn(raw, server)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		go ssh.DiscardRequests(reqs)
-		for request := range channels {
-			var addr struct {
-				Host       string
-				Port       uint32
-				Origin     string
-				OriginPort uint32
-			}
-			if request.ChannelType() != "direct-tcpip" ||
-				ssh.Unmarshal(request.ExtraData(), &addr) != nil ||
-				addr.Host != "echo.invalid" || (addr.Port != 80 && addr.Port != 81) {
-				request.Reject(ssh.Prohibited, "unexpected destination")
-				continue
-			}
-			if addr.Port == 81 {
-				waiting <- struct{}{}
-				continue
-			}
-			ch, requests, err := request.Accept()
-			if err != nil {
-				return
-			}
-			go ssh.DiscardRequests(requests)
-			go func() {
-				defer ch.Close()
-				io.Copy(ch, ch)
-			}()
-		}
-	}()
 	host := config.SSHConnection{
 		ID: "gateway", Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port,
 		Username: "tester", UsePassword: true,
 	}
+	return host, listener, server
+}
+
+// The gateway echoes only a fixed synthetic service. It never dials a network
+// destination. A second channel deliberately leaves its open request pending.
+func dynamicGateway(t *testing.T) (config.SSHConnection, <-chan net.Conn, <-chan struct{}) {
+	t.Helper()
+	host, listener, server := echoEndpoint(t)
+	accepted := make(chan net.Conn, 1)
+	waiting := make(chan struct{}, 1)
+	go func() {
+		for {
+			raw, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			select {
+			case accepted <- raw:
+			case <-t.Context().Done():
+				raw.Close()
+				return
+			}
+			go serveEchoGateway(raw, server, waiting)
+		}
+	}()
 	return host, accepted, waiting
+}
+
+func serveEchoGateway(raw net.Conn, server *ssh.ServerConfig, waiting chan<- struct{}) {
+	defer raw.Close()
+	raw.SetDeadline(time.Now().Add(15 * time.Second))
+	conn, channels, reqs, err := ssh.NewServerConn(raw, server)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	go ssh.DiscardRequests(reqs)
+	for request := range channels {
+		var addr struct {
+			Host       string
+			Port       uint32
+			Origin     string
+			OriginPort uint32
+		}
+		if request.ChannelType() != "direct-tcpip" ||
+			ssh.Unmarshal(request.ExtraData(), &addr) != nil ||
+			addr.Host != "echo.invalid" || (addr.Port != 80 && addr.Port != 81) {
+			request.Reject(ssh.Prohibited, "unexpected destination")
+			continue
+		}
+		if addr.Port == 81 {
+			waiting <- struct{}{}
+			continue
+		}
+		ch, requests, err := request.Accept()
+		if err != nil {
+			return
+		}
+		go ssh.DiscardRequests(requests)
+		go func() {
+			defer ch.Close()
+			io.Copy(ch, ch)
+		}()
+	}
 }
 
 func startDynamic(t *testing.T, host config.SSHConnection) (*Engine, string, *activeTunnel) {
@@ -199,8 +216,11 @@ func TestDynamicListenerLifecycle(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond)
 			}
-			if action == "gateway loss" && e.GetRuntimeInfo(id).Status != StatusError {
-				t.Fatal("gateway loss left a live listener")
+			if action == "gateway loss" {
+				rt := waitStatus(t, e, id, StatusError)
+				if rt.Attempt != 0 || e.RetryNow(id) {
+					t.Fatal("automatic recovery was not enabled")
+				}
 			}
 			rebound, err := net.Listen("tcp4", address)
 			if err != nil {

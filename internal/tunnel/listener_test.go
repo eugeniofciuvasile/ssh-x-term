@@ -24,7 +24,9 @@ func TestListenerApproval(t *testing.T) {
 		for _, kind := range []config.TunnelType{
 			config.TunnelTypeLocal, config.TunnelTypeRemote, config.TunnelTypeDynamic,
 		} {
-			tun := config.TunnelConfig{ID: "a", Type: kind, BindHost: name, BindPort: 7000}
+			tun := config.TunnelConfig{
+				ID: "a", Type: kind, BindHost: name, BindPort: 7000, Reconnect: true,
+			}
 			err := e.StartTunnel(t.Context(), host, tun, LoopbackOnly)
 			if !errors.Is(err, ErrApprovalRequired) || len(e.tunnels) != 0 {
 				t.Fatalf("unapproved bind %s reached startup: %v", name, err)

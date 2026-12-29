@@ -114,13 +114,27 @@ func TestQEMU(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	t.Run("forwards", func(t *testing.T) { checkVMForwards(t, host) })
+	t.Run("forwards", func(t *testing.T) { checkVMForwards(t, host, false) })
+	t.Run("listener-recovery", func(t *testing.T) { checkVMForwards(t, host, true) })
 	for _, kind := range []string{config.SOCKS5, config.HTTPConnect} {
 		t.Run("upstream-"+kind, func(t *testing.T) { checkVMUpstream(t, store, host, kind) })
 	}
 	t.Run("protected-SOCKS5", func(t *testing.T) {
-		e, id, addr := protectedListener(t, host, 1)
+		e, id, addr := startProtectedListener(t, host, 1, true)
+		old := e.Proxy(id)
+		dropTransport(t, e, id)
+		if !e.RetryNow(id) {
+			t.Fatal("proxy countdown missing")
+		}
+		waitStatus(t, e, id, StatusActive)
 		p := e.Proxy(id)
+		if old == p || e.StopProxy(old) {
+			t.Fatal("old proxy retained ownership")
+		}
+		anonymous := proxySocket(t, addr)
+		anonymous.Write([]byte{5, 1, 0})
+		readReply(t, anonymous, []byte{5, 255})
+		waitClients(t, p, 0)
 		proxyLogin(t, proxySocket(t, addr), "wrong", 1)
 		waitClients(t, p, 0)
 		client := proxySocket(t, addr)
@@ -177,7 +191,7 @@ func TestQEMU(t *testing.T) {
 	})
 }
 
-func checkVMForwards(t *testing.T, host config.SSHConnection) {
+func checkVMForwards(t *testing.T, host config.SSHConnection, reconnect bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -190,7 +204,7 @@ func checkVMForwards(t *testing.T, host config.SSHConnection) {
 	defer l.Close()
 	port := l.Addr().(*net.TCPAddr).Port
 	remote := config.TunnelConfig{
-		ID: "reverse", Type: config.TunnelTypeRemote, BindPort: 22080,
+		ID: "reverse", Type: config.TunnelTypeRemote, BindPort: 22080, Reconnect: reconnect,
 		TargetHost: "127.0.0.1", TargetPort: port,
 	}
 	if err := e.StartTunnel(ctx, host, remote, LoopbackOnly); err != nil {
@@ -199,14 +213,41 @@ func checkVMForwards(t *testing.T, host config.SSHConnection) {
 	// Go through a local forward to the guest's reverse listener, then
 	// return to a host-only service on an ephemeral port.
 	local := config.TunnelConfig{
-		ID: "local", Type: config.TunnelTypeLocal,
+		ID: "local", Type: config.TunnelTypeLocal, Reconnect: reconnect,
 		BindPort:   FindNextAvailablePort("127.0.0.1", 22081),
 		TargetHost: "127.0.0.1", TargetPort: 22080,
 	}
 	if err := e.StartTunnel(ctx, host, local, LoopbackOnly); err != nil {
 		t.Fatal(err)
 	}
-	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", local.BindPort), time.Second)
+	roundTripForward(t, l, local.BindPort)
+	if reconnect {
+		for _, rule := range []config.TunnelConfig{remote, local} {
+			dropTransport(t, e, host.TunnelKey(rule.ID))
+		}
+		for _, rule := range []config.TunnelConfig{remote, local} {
+			rt := waitStatus(t, e, host.TunnelKey(rule.ID), StatusActive)
+			if rt.Attempt != 1 {
+				t.Fatal("did not recover in one attempt")
+			}
+		}
+		roundTripForward(t, l, local.BindPort)
+	}
+}
+
+// Drop only the underlying SSH transport. Keep the listener's parent alive.
+func dropTransport(t *testing.T, e *Engine, key string) {
+	t.Helper()
+	e.mu.RLock()
+	at := e.tunnels[key]
+	e.mu.RUnlock()
+	at.sshClient.Close()
+	waitStatus(t, e, key, StatusRetrying)
+}
+
+func roundTripForward(t *testing.T, l net.Listener, port int) {
+	t.Helper()
+	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

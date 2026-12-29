@@ -32,6 +32,7 @@ type TunnelForm struct {
 	focusIndex   int
 	tunnelType   config.TunnelType
 	autoStart    bool
+	reconnect    bool
 	submitted    bool
 	canceled     bool
 	errorMessage string
@@ -112,6 +113,7 @@ func newTunnelForm(conn config.SSHConnection, tun config.TunnelConfig, editing b
 		focusIndex: 0,
 		tunnelType: tun.Type,
 		autoStart:  tun.AutoStart,
+		reconnect:  tun.Reconnect,
 		width:      80,
 		height:     24,
 	}
@@ -166,6 +168,7 @@ func (tf *TunnelForm) Tunnel() config.TunnelConfig {
 		TargetHost: targetHost,
 		TargetPort: targetPort,
 		AutoStart:  tf.autoStart,
+		Reconnect:  tf.reconnect,
 		Enabled:    true,
 		Notes:      tf.inputs[5].Value(),
 	}
@@ -194,7 +197,7 @@ func (tf *TunnelForm) updatePortStatus() {
 	}
 	binding := tunnel.ListenerFor("", config.TunnelConfig{BindHost: host, BindPort: port})
 	if binding.RequiresApproval() {
-		tf.portStatus = theme.Ink(theme.P.Gold).Render("Review required at start · no auto-start")
+		tf.portStatus = theme.Ink(theme.P.Gold).Render("Approval required · manual start only")
 		return
 	}
 	if tf.tunnelType == config.TunnelTypeRemote {
@@ -281,7 +284,7 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return tf, nil
 
 		case "ctrl+t":
-			tf.autoStart = false
+			tf.autoStart, tf.reconnect = false, false
 			tf.inputs[1].SetValue("127.0.0.1")
 			// Cycle tunnel type: Local -> Remote -> Dynamic -> Local
 			switch tf.tunnelType {
@@ -299,6 +302,10 @@ func (tf *TunnelForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			tf.updatePortStatus()
 			return tf, nil
 
+		case "ctrl+e":
+			tf.reconnect = !tf.reconnect
+			tf.errorMessage = ""
+			return tf, nil
 		case "ctrl+a":
 			// Toggle auto-start
 			tf.autoStart = !tf.autoStart
@@ -365,6 +372,9 @@ func (tf *TunnelForm) validate() error {
 	}
 
 	bind := tunnel.ListenerFor("", config.TunnelConfig{BindHost: tf.inputs[1].Value()})
+	if tf.reconnect && bind.RequiresApproval() {
+		return fmt.Errorf("disable recovery with Ctrl+E or use a loopback listener")
+	}
 	if tf.autoStart && bind.RequiresApproval() {
 		return fmt.Errorf("disable auto-start with Ctrl+A or use a loopback listener")
 	}
@@ -458,7 +468,13 @@ func (tf *TunnelForm) View() string {
 	if tf.focusIndex == len(tf.inputs) {
 		button = focusedButton
 	}
-	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"), "", button)
+	recoverMark := "[ ]"
+	if tf.reconnect {
+		recoverMark = "[✓]"
+	}
+	rows = append(rows, theme.Accent(auto)+" Auto-start   "+theme.Muted("Ctrl+A"),
+		theme.Accent(recoverMark)+" Reconnect    "+theme.Muted("Ctrl+E · after SSH loss"),
+		"", button)
 	return formCard(
 		tf.width,
 		tf.height,

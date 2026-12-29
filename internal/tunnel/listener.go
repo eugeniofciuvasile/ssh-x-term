@@ -104,7 +104,7 @@ func (e *Engine) reserve(
 	}
 	for id, current := range e.tunnels {
 		current.mu.RLock()
-		busy := current.status == StatusStarting || current.status == StatusActive
+		busy := current.status.Busy()
 		current.mu.RUnlock()
 		if !busy {
 			continue
@@ -119,6 +119,14 @@ func (e *Engine) reserve(
 			return nil, fmt.Errorf("listener %s overlaps another active tunnel", bind.Address())
 		}
 	}
+	at := newInstance(ctx, key, bind, t)
+	e.tunnels[key] = at
+	return at, nil
+}
+
+func newInstance(
+	ctx context.Context, key string, bind Binding, t config.TunnelConfig,
+) *activeTunnel {
 	ctx, cancel := context.WithCancel(ctx)
 	at := &activeTunnel{
 		config: t, bind: bind, status: StatusStarting, ctx: ctx, cancel: cancel,
@@ -127,6 +135,5 @@ func (e *Engine) reserve(
 		at.proxy = newProxy(ctx, key, bind.Address())
 		at.proxy.limit = t.MaxClients
 	}
-	e.tunnels[key] = at
-	return at, nil
+	return at
 }

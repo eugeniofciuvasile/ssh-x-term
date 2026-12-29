@@ -163,6 +163,10 @@ save. For SOCKS5, press **Ctrl+K** to configure [client limits and optional pass
 access](docs/TUNNELS.md#proxy-access). Keep the default loopback bind. See
 [listener approval](docs/TUNNELS.md#listener-approval-and-conflicts).
 
+Use **Ctrl+E** in the form to enable [listener recovery](docs/TUNNELS.md#listener-recovery)
+after SSH loss. During the countdown, **Ctrl+R** retries now and **Space** cancels.
+Reconnect interrupted clients when the listener returns.
+
 ### Topology graph and traffic inspection
 
 Press **g** in Tunnels for the topology. Press **x** to inspect traffic only when

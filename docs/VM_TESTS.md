@@ -48,10 +48,13 @@ in the test image.
    disposable `sxt` user only. Root login and password authentication are disabled.
 4. The Go tests run direct and jump-host commands, verify a binary SFTP round trip
    and check that upload refuses an existing file. They send data in both directions
-   through a local forward connected to a reverse listener on the guest.
+   through a local forward connected to a reverse listener on the guest. The recovery
+   test closes both SSH transports, waits for the real retry timers and repeats the
+   round trip through the replacement listeners.
 5. The SOCKS5 check uses a name defined only in the guest's hosts file. It exercises
    an allowed service and a destination denied by OpenSSH policy. A protected listener
-   also rejects a wrong password, accepts the test login and enforces a one-client limit.
+   recovers after transport loss, rejects anonymous access and a wrong password,
+   accepts the test login and enforces a one-client limit.
    The Go test uses a mock keyring. The [Linux desktop check](../CONTRIBUTING.md#native-linux-desktop-check)
    separately exercises saving and removing a password with a disposable system keyring.
 6. The upstream checks route a shell, SFTP and both forwarding directions through a

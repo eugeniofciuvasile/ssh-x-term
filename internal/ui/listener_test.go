@@ -203,3 +203,65 @@ func TestProtectedProxyExposureReview(t *testing.T) {
 		t.Fatal("misleading exposure review")
 	}
 }
+
+func TestListenerRecoveryControls(t *testing.T) {
+	accepted := make(chan net.Conn, 1)
+	signer, _ := testServerKeys(t)
+	host := workspaceServer(t, accepted, signer)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := config.TunnelConfig{
+		ID: "proxy", Name: "Lab", Type: config.TunnelTypeDynamic,
+		BindPort: l.Addr().(*net.TCPAddr).Port, Reconnect: true,
+	}
+	l.Close()
+	host.Tunnels = []config.TunnelConfig{rule}
+	m := NewModel()
+	defer m.Close()
+	m.Init()
+	if err := m.sshConfigManager.AddConnection(host); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 112, Height: 25})
+	m.Update(LoadConnectionsFinishedMsg{Connections: m.sshConfigManager.ListConnections()})
+	m.Update(actionKey("t"))
+	result := runCommand(t, m.requestToggle(host, rule)).(components.TunnelChange)
+	if result.Err != nil {
+		t.Fatal(result.Err)
+	}
+	receive := func(status tunnel.Status) {
+		t.Helper()
+		event := runCommand(t, m.waitForRecovery).(tunnel.RecoveryEvent)
+		m.Update(event)
+		if event.Status != status || event.Key != result.ID {
+			t.Fatal("wrong recovery event", event, m.View())
+		}
+	}
+	(<-accepted).Close()
+	receive(tunnel.StatusRetrying)
+	for _, key := range []string{"", "g", "esc", "T"} {
+		if key != "" {
+			_, cmd := m.Update(actionKey(key))
+			if key == "g" {
+				m.Update(firstCommand(t, cmd))
+			}
+		}
+		if m.selectedRecoveryKey() != result.ID || !strings.Contains(m.View(), "Retry now") {
+			t.Fatal("missing countdown controls", key, m.View())
+		}
+	}
+	m.Update(actionKey("ctrl+r"))
+	receive(tunnel.StatusActive)
+	if !strings.Contains(m.alerts.items[0].text, "restored") {
+		t.Fatal("missing restoration notice")
+	}
+	(<-accepted).Close()
+	receive(tunnel.StatusRetrying)
+	_, cmd := m.Update(actionKey(" "))
+	m.Update(firstCommand(t, cmd))
+	if rt := tunnel.GetEngine().GetRuntimeInfo(result.ID); rt.Status != tunnel.StatusStopped {
+		t.Fatal("cancel left a retry running", rt.Status)
+	}
+}

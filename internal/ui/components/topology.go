@@ -61,6 +61,9 @@ func (tg *TunnelGraphView) View() string {
 	preview := "Route preview · no listener"
 	if rt.Status == tunnel.StatusActive {
 		preview = "Connection path"
+	} else if rt.Recovering() {
+		preview = recoveryDetail(rt)
+		explain = "Interrupted client streams must reconnect."
 	} else if rt.Status == tunnel.StatusStarting {
 		preview = "Opening listener…"
 	}

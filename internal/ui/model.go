@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/config"
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -53,6 +54,7 @@ type Model struct {
 	credentialClipboard *credentialClipboard
 	vaultClock          *vaultClock
 	requireVaultUnlock  bool
+	recoveryEvents      chan tunnel.RecoveryEvent
 	authInbox           chan *authRequest
 	pendingAuth         []*authRequest
 	challenge           *challengeForm
@@ -112,6 +114,7 @@ func NewModel() *Model {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Model{
 		credentialClipboard: newCredentialClipboard(),
+		recoveryEvents:      make(chan tunnel.RecoveryEvent, 32),
 		authInbox:           make(chan *authRequest),
 		lifetime:            ctx,
 		shutdown:            cancel,
@@ -156,7 +159,7 @@ func (m *Model) Init() tea.Cmd {
 	scm, err := config.NewSSHConfigManager()
 	if err != nil {
 		m.problem("Hosts", err.Error())
-		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge)
+		return tea.Batch(enableMouse, m.popupTimer(), m.waitForChallenge, m.waitForRecovery)
 	}
 	scm.SystemConfigPath = m.SystemConfigPath
 	m.storageBackend, m.sshConfigManager = scm, scm
@@ -167,6 +170,7 @@ func (m *Model) Init() tea.Cmd {
 		enableMouse,
 		m.popupTimer(),
 		m.waitForChallenge,
+		m.waitForRecovery,
 	)
 }
 

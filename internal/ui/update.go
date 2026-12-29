@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/tunnel"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/components"
 	"github.com/eugeniofciuvasile/ssh-x-term/v3/internal/ui/theme"
 )
@@ -71,6 +72,9 @@ func (m *Model) busy() bool {
 
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tunnel.RecoveryEvent:
+		m.reportRecovery(msg)
+		return m, m.waitForRecovery
 	case *authRequest:
 		m.pendingAuth = append(m.pendingAuth, msg)
 		return m, m.waitForChallenge

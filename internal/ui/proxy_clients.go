@@ -40,7 +40,12 @@ func (m *Model) selectedProxy() (key, name string) {
 
 func (m *Model) openProxyClients() tea.Cmd {
 	key, name := m.selectedProxy()
-	p := tunnel.GetEngine().Proxy(key)
+	engine := tunnel.GetEngine()
+	if engine.GetRuntimeInfo(key).Recovering() {
+		m.problem("Proxy", "Recovery in progress. Reopen Clients when the listener is ready.")
+		return nil
+	}
+	p := engine.Proxy(key)
 	if p == nil {
 		m.problem("Proxy", "Select a running SOCKS5 listener. Space starts a saved route.")
 		return nil
@@ -55,6 +60,9 @@ func (m *Model) refreshProxyClients() tea.Cmd {
 	s, ok := v.listener.Snapshot(v.reveal)
 	if !ok {
 		m.proxyClients = nil
+		if key, _ := m.selectedProxy(); tunnel.GetEngine().GetRuntimeInfo(key).Recovering() {
+			return nil
+		}
 		m.problem("Proxy", "Listener closed. Reopen Clients on the running proxy.")
 		return nil
 	}

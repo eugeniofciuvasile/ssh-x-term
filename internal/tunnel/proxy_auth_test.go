@@ -57,6 +57,13 @@ func protectedListener(
 	t *testing.T, host config.SSHConnection, limit int,
 ) (*Engine, string, string) {
 	t.Helper()
+	return startProtectedListener(t, host, limit, false)
+}
+
+func startProtectedListener(
+	t *testing.T, host config.SSHConnection, limit int, reconnect bool,
+) (*Engine, string, string) {
+	t.Helper()
 	keyring.MockInit()
 	store, err := config.NewSSHConfigManager()
 	if err != nil {
@@ -78,7 +85,7 @@ func protectedListener(
 	l.Close()
 	rule := config.TunnelConfig{
 		ID: "protected", Type: config.TunnelTypeDynamic, BindPort: addr.(*net.TCPAddr).Port,
-		ProxyUser: "client", MaxClients: limit,
+		ProxyUser: "client", MaxClients: limit, Reconnect: reconnect,
 	}
 	saved, err := config.SaveTunnel(store, host, rule, "", "fixture-secret")
 	if err != nil {
@@ -93,7 +100,8 @@ func protectedListener(
 	})
 	e := &Engine{tunnels: make(map[string]*activeTunnel)}
 	t.Cleanup(e.StopAll)
-	if err := e.StartTunnel(t.Context(), host, rule, LoopbackOnly); err != nil {
+	options := StartOptions{Store: store}
+	if err := e.StartTunnelWithOptions(t.Context(), host, rule, LoopbackOnly, options); err != nil {
 		t.Fatal(err)
 	}
 	return e, host.TunnelKey(rule.ID), addr.String()

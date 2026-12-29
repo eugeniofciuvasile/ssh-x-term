@@ -172,7 +172,7 @@ func checkVMUpstream(
 	if dir, err := files.GetWorkingDir(); err != nil || dir != "/home/sxt" {
 		t.Fatal("proxy SFTP", dir, err)
 	}
-	checkVMForwards(t, nested)
+	checkVMForwards(t, nested, false)
 	if hits != nil && hits.Load() != 5 {
 		t.Fatalf("expected five first-hop connections, got %d", hits.Load())
 	}

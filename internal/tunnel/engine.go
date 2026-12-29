@@ -2,7 +2,6 @@ package tunnel
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -24,6 +23,7 @@ type Status string
 // Tunnel states track a listener from startup through shutdown or failure.
 const (
 	StatusStarting Status = "starting"
+	StatusRetrying Status = "retrying"
 	StatusStopped  Status = "stopped"
 	StatusActive   Status = "active"
 	StatusError    Status = "error"
@@ -39,6 +39,13 @@ type RuntimeInfo struct {
 	BytesOut    int64
 	StartedAt   time.Time
 	LastError   string
+	RetryAt     time.Time
+	Attempt     int
+}
+
+// Recovering reports whether a listener is waiting for or making a retry.
+func (rt RuntimeInfo) Recovering() bool {
+	return rt.Status == StatusRetrying || rt.Status == StatusStarting && rt.Attempt > 0
 }
 
 // DataDirection indicates the direction of traffic flow.
@@ -74,6 +81,9 @@ type activeTunnel struct {
 	bytesOut    int64
 	startedAt   time.Time
 	lastError   string
+	retryAt     time.Time
+	attempt     int
+	retryNow    chan struct{}
 	packets     []TrafficPacket
 	inspecting  bool
 	packetMu    sync.RWMutex
@@ -97,124 +107,6 @@ func GetEngine() *Engine {
 		}
 	})
 	return globalEngine
-}
-
-// StartTunnel reserves a listener before connecting. Cancellation tears down
-// both the transport and any clients waiting on forwarded streams.
-func (e *Engine) StartTunnel(
-	parent context.Context,
-	connConfig config.SSHConnection,
-	tun config.TunnelConfig,
-	policy StartPolicy,
-) error {
-	return e.StartTunnelWithPrompt(parent, connConfig, tun, policy, nil)
-}
-
-// StartTunnelWithPrompt binds interactive input to the SSH handshake only.
-// The long-lived listener context must not retain the originating screen.
-func (e *Engine) StartTunnelWithPrompt(
-	parent context.Context,
-	connConfig config.SSHConnection,
-	tun config.TunnelConfig,
-	policy StartPolicy,
-	prompt sshclient.Prompt,
-) error {
-	if tun.Type != config.TunnelTypeLocal && tun.Type != config.TunnelTypeRemote &&
-		tun.Type != config.TunnelTypeDynamic {
-		return errors.New("unknown tunnel type")
-	}
-	if err := tun.ValidateAccess(); err != nil {
-		return err
-	}
-	bind := ListenerFor(connConfig.Host, tun)
-	at, err := e.reserve(parent, connConfig.TunnelKey(tun.ID), bind, tun, policy)
-	if err != nil || at == nil {
-		return err
-	}
-	ctx := at.ctx
-	stopClient := context.AfterFunc(parent, at.stop)
-	fail := func(err error) error {
-		stopClient()
-		at.mu.Lock()
-		if ctx.Err() != nil {
-			at.status = StatusStopped
-			err = ctx.Err()
-		} else {
-			at.status, at.lastError = StatusError, err.Error()
-		}
-		at.cancel()
-		at.mu.Unlock()
-		return err
-	}
-	addr := bind.Address()
-	if tun.Type != config.TunnelTypeRemote {
-		if check := CheckLocalPort(bind.host, bind.port); !check.Available {
-			return fail(fmt.Errorf("cannot bind %s: %w", addr, check.Error))
-		}
-	}
-	if tun.ProxyRef != "" {
-		password, err := connConfig.ProxyPassword(tun)
-		if err != nil {
-			return fail(err)
-		}
-		if ctx.Err() != nil {
-			return fail(ctx.Err())
-		}
-		at.proxy.auth = newProxyAuth(tun.ProxyUser, password)
-	}
-	client, err := sshclient.NewClientContext(sshclient.WithPrompt(ctx, prompt), connConfig)
-	if err != nil {
-		return fail(fmt.Errorf("SSH connection failed: %w", err))
-	}
-	if ctx.Err() != nil {
-		client.Close()
-		return fail(ctx.Err())
-	}
-	stop := context.AfterFunc(ctx, func() { client.Close() })
-	var listener net.Listener
-	if tun.Type == config.TunnelTypeRemote {
-		listener, err = client.SSHClient().Listen("tcp", addr)
-	} else {
-		listener, err = net.Listen("tcp", addr)
-	}
-	stop()
-	if err != nil {
-		client.Close()
-		return fail(fmt.Errorf("cannot bind %s: %w", addr, err))
-	}
-	at.mu.Lock()
-	if ctx.Err() != nil {
-		at.mu.Unlock()
-		listener.Close()
-		client.Close()
-		return fail(ctx.Err())
-	}
-	at.listener, at.sshClient = listener, client
-	at.status, at.startedAt = StatusActive, time.Now()
-	at.mu.Unlock()
-	// Local listeners otherwise survive a lost transport and appear usable.
-	go func() {
-		_ = client.SSHClient().Wait()
-		if ctx.Err() == nil {
-			_ = listener.Close()
-		}
-	}()
-	go func() {
-		defer stopClient()
-		defer at.stopStreams()
-		switch tun.Type {
-		case config.TunnelTypeLocal:
-			e.runLocalForward(ctx, at)
-		case config.TunnelTypeRemote:
-			e.runRemoteForward(ctx, at)
-		case config.TunnelTypeDynamic:
-			e.runDynamicForward(at)
-		}
-		if ctx.Err() == nil {
-			fail(errors.New("SSH transport or listener closed unexpectedly"))
-		}
-	}()
-	return nil
 }
 
 // StopTunnel terminates an active tunnel.
@@ -279,6 +171,8 @@ func (at *activeTunnel) runtimeInfo() RuntimeInfo {
 		BytesOut:    atomic.LoadInt64(&at.bytesOut),
 		StartedAt:   at.startedAt,
 		LastError:   at.lastError,
+		RetryAt:     at.retryAt,
+		Attempt:     at.attempt,
 	}
 }
 
@@ -317,13 +211,7 @@ func (e *Engine) runLocalForward(ctx context.Context, at *activeTunnel) {
 	for {
 		clientConn, err := listener.Accept()
 		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
+			return
 		}
 
 		go func(c net.Conn) {
@@ -359,13 +247,7 @@ func (e *Engine) runRemoteForward(ctx context.Context, at *activeTunnel) {
 	for {
 		remoteConn, err := listener.Accept()
 		if err != nil {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-				log.Printf("[Remote Tunnel %s] Accept error: %v", at.config.Name, err)
-				return
-			}
+			return
 		}
 
 		go func(rc net.Conn) {

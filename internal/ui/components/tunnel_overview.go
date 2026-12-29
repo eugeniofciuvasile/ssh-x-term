@@ -92,7 +92,7 @@ func (d *TunnelOverview) Sample(now time.Time, all map[string]tunnel.RuntimeInfo
 				d.forward += max(0, rt.BytesIn-last.BytesIn)
 				d.reply += max(0, rt.BytesOut-last.BytesOut)
 			}
-		case tunnel.StatusStarting:
+		case tunnel.StatusStarting, tunnel.StatusRetrying:
 			d.starting++
 		case tunnel.StatusError:
 			d.failed++
@@ -185,7 +185,11 @@ func (d *TunnelOverview) View(w, h, shells, jobs int) string {
 		nodes, links := d.services.scene(r.gateway, t)
 		frame := -d.frame - 2
 		state := "Preview"
-		if d.runtimes[r.key].Status == tunnel.StatusActive {
+		rt := d.runtimes[r.key]
+		if rt.Recovering() {
+			state = recoveryDetail(rt)
+		}
+		if rt.Status == tunnel.StatusActive {
 			state, frame = "Live", d.frame
 			if d.runtimes[r.key].Paused {
 				state = "Paused"
@@ -336,4 +340,12 @@ func (d *TunnelOverview) SelectedProxy() (key, name string) {
 		}
 	}
 	return "", ""
+}
+
+// SelectedKey returns the highlighted route's scoped runtime identifier.
+func (d *TunnelOverview) SelectedKey() string {
+	if len(d.routes) == 0 {
+		return ""
+	}
+	return d.routes[d.index].key
 }

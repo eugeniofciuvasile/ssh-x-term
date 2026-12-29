@@ -16,6 +16,7 @@ import (
 
 // Client owns the final transport and any private jump connections used to reach it.
 type Client struct {
+	route RecoveryRoute
 	conn  *ssh.Client
 	jumps []*ssh.Client
 }
@@ -45,6 +46,12 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 		return nil, err
 	}
 	client := &Client{}
+	if upstream != nil {
+		client.route.upstream = *upstream
+	}
+	if wanted, ok := ctx.Value(recoveryKey{}).(RecoveryRoute); ok && wanted != client.route {
+		return nil, ErrRouteChanged
+	}
 	for i, hop := range chain {
 		diagnostic.endpointStart(i + 1)
 		next, err := dialEndpoint(ctx, hop, client.conn, true, upstream)
@@ -56,8 +63,8 @@ func NewClientContext(ctx context.Context, c config.SSHConnection) (*Client, err
 			diagnostic.jumpFailure(err)
 			// A missing jump credential cannot be answered with a destination secret.
 			var change *HostKeyChange
-			if errors.As(err, &change) {
-				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, change)
+			if errors.As(err, &change) || RetryableDial(err) {
+				return nil, fmt.Errorf("jump %s: %w", hop.HostPattern, err)
 			}
 			return nil, fmt.Errorf(
 				"jump %s (%s@%s): %v",
@@ -107,6 +114,11 @@ func dialEndpoint(
 		if c.KeyFile != "" {
 			o.IdentityFiles = []string{c.KeyFile}
 		}
+	}
+	if _, recovering := ctx.Value(recoveryKey{}).(RecoveryRoute); recovering {
+		retry := *o
+		retry.BatchMode, retry.ConnectionAttempts = true, 1
+		o = &retry
 	}
 	if len(o.Blocked) > 0 {
 		return nil, fmt.Errorf("unsupported SSH options: %s", strings.Join(o.Blocked, ", "))
@@ -214,8 +226,11 @@ func dialTransport(
 			return nil, context.Cause(ctx)
 		}
 		raw, err := dial(ctx, o.Network, addr)
-		if err == nil || attempt >= o.ConnectionAttempts {
-			return raw, err
+		if err == nil {
+			return raw, nil
+		}
+		if attempt >= o.ConnectionAttempts {
+			return nil, &dialFailure{err}
 		}
 		select {
 		case <-ctx.Done():

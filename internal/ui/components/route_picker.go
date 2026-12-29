@@ -220,7 +220,7 @@ func (f *TunnelForm) acceptRouteStep() {
 	if kind != f.tunnelType || p.gateway.id != f.gateway.id {
 		// Never carry an exposed listener or auto-start to a different host.
 		f.inputs[1].SetValue("127.0.0.1")
-		f.autoStart = false
+		f.autoStart, f.reconnect = false, false
 	}
 	f.gateway, f.tunnelType = p.gateway, kind
 	f.inputs[3].SetValue(p.target)

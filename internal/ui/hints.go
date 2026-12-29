@@ -193,6 +193,9 @@ func (m *Model) helpPairs() []string {
 			"a", "New", "Ctrl+T", "Theme", "q", "Quit",
 		)
 	case StateTunnelOverview:
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
 		if key, _ := m.selectedProxy(); key != "" {
 			return hint(
 				"Ctrl+L", "Clients", "Space", "Toggle", "Enter", "Manage",
@@ -207,6 +210,9 @@ func (m *Model) helpPairs() []string {
 		if m.tunnelManager.Confirming() {
 			return hint("y", "Remove", "Esc", "Cancel")
 		}
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
 		pairs := hint("Space", "Toggle")
 		if key, _ := m.selectedProxy(); key != "" {
 			pairs = append(pairs, "Ctrl+L", "Clients")
@@ -218,6 +224,9 @@ func (m *Model) helpPairs() []string {
 		return append(pairs, "T", "Overview", "g", "Topology", "a", "New", "e", "Edit",
 			"d", "Delete", "Esc", "Hosts")
 	case StateTunnelGraph:
+		if recovery := m.recoveryHints(); recovery != nil {
+			return recovery
+		}
 		return hint(
 			"Space", "Toggle", "←→", "Switch", "x", "Inspect", "Esc", "Back",
 			"f", "Freeze", "m", "Format", "y", "Copy",
@@ -232,7 +241,7 @@ func (m *Model) helpPairs() []string {
 		}
 		return hint(
 			"Tab", "Next", "Ctrl+R", "Plan route", "Ctrl+S", "Save",
-			"Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",
+			"Ctrl+E", "Reconnect", "Ctrl+T", "Type", "Ctrl+A", "Auto-start", "Esc", "Back",
 		)
 	case StateSSHTerminal:
 		if m.desk.list != nil {

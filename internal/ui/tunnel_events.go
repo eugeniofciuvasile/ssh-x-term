@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -32,7 +33,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 	case components.TunnelEditRequestMsg:
 		key := msg.Connection.TunnelKey(msg.Tunnel.ID)
 		status := tunnel.GetEngine().GetRuntimeInfo(key).Status
-		if status == tunnel.StatusActive || status == tunnel.StatusStarting {
+		if status.Busy() {
 			m.problem("Tunnels", "Stop the tunnel before editing its route.")
 			return m, nil
 		}
@@ -93,7 +94,7 @@ func (m *Model) tunnelEvent(event tea.Msg) (tea.Model, tea.Cmd) {
 			rt := tunnel.GetEngine().GetRuntimeInfo(msg.ID)
 			if rt.Status == tunnel.StatusActive {
 				m.success("Tunnel", "Listening · "+rt.Config.Name)
-			} else {
+			} else if rt.Status == tunnel.StatusStopped {
 				m.success("Tunnel", "Tunnel stopped")
 			}
 		}
@@ -158,5 +159,30 @@ func (m *Model) copyProxyAddress() tea.Cmd {
 	}
 	return func() tea.Msg {
 		return copyResult{err: components.CopyToClipboard(addr), label: "Proxy address copied"}
+	}
+}
+
+func (m *Model) waitForRecovery() tea.Msg {
+	select {
+	case event := <-m.recoveryEvents:
+		return event
+	case <-m.lifetime.Done():
+		return nil
+	}
+}
+
+func (m *Model) reportRecovery(msg tunnel.RecoveryEvent) {
+	rt := tunnel.GetEngine().GetRuntimeInfo(msg.Key)
+	if rt.Status != msg.Status || rt.Attempt != msg.Attempt {
+		return
+	}
+	port := fmt.Sprintf("Port %d", rt.Config.BindPort)
+	switch msg.Status {
+	case tunnel.StatusRetrying:
+		m.problem("Tunnels", port+" disconnected. Retrying. Clients must reconnect.")
+	case tunnel.StatusActive:
+		m.success("Tunnels", port+" restored. Reconnect interrupted clients.")
+	case tunnel.StatusError:
+		m.problem("Tunnels", port+" · "+rt.LastError)
 	}
 }

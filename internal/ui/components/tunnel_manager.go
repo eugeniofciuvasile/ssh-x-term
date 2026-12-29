@@ -198,7 +198,12 @@ func address(host string, port int) string {
 
 func tunnelStatus(rt tunnel.RuntimeInfo) string {
 	switch rt.Status {
+	case tunnel.StatusRetrying:
+		return theme.Ink(theme.P.Gold).Render(retryLabel(rt))
 	case tunnel.StatusStarting:
+		if rt.Attempt > 0 {
+			return theme.Accent(retryLabel(rt))
+		}
 		return theme.Ink(theme.P.Gold).Render("◌ Starting")
 	case tunnel.StatusActive:
 		if rt.Paused {
@@ -306,12 +311,18 @@ func (tm *TunnelManager) View() string {
 			foot += "    Password required"
 		}
 	}
+	if t.Reconnect {
+		foot += "    Reconnect"
+	}
 	if t.AutoStart {
 		foot += "    Auto-start"
 	}
 	status := theme.Muted(" " + foot)
 	if warning := sharedListener(tm.Tunnels, tm.selectedIndex); warning != "" {
 		status = theme.Ink(theme.P.Gold).Render(" ! " + warning)
+	}
+	if rt.Recovering() {
+		status = theme.Ink(theme.P.Gold).Render(" " + recoveryDetail(rt))
 	}
 	if rt.LastError != "" {
 		status = errorStyle.Render(" " + theme.Label(rt.LastError))
@@ -327,4 +338,20 @@ func (tm *TunnelManager) View() string {
 	) + "\n" + status + "\n" + theme.Muted(
 		" g   View route and live counters",
 	)
+}
+
+// retryLabel fits the status column even at the maximum backoff.
+func retryLabel(rt tunnel.RuntimeInfo) string {
+	if rt.Status == tunnel.StatusStarting {
+		return fmt.Sprintf("Retry %d/%d", rt.Attempt, tunnel.RetryLimit)
+	}
+	seconds := max(0, int((time.Until(rt.RetryAt)+time.Second-1)/time.Second))
+	return fmt.Sprintf("%d/%d in %ds", rt.Attempt, tunnel.RetryLimit, seconds)
+}
+
+func recoveryDetail(rt tunnel.RuntimeInfo) string {
+	if rt.Status == tunnel.StatusStarting {
+		return retryLabel(rt) + " · Connecting"
+	}
+	return "Retry " + retryLabel(rt) + " · Clients must reconnect"
 }

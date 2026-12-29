@@ -184,6 +184,8 @@ func actionKey(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyLeft}
 	case "right":
 		return tea.KeyMsg{Type: tea.KeyRight}
+	case "ctrl+e":
+		return tea.KeyMsg{Type: tea.KeyCtrlE}
 	case "ctrl+g":
 		return tea.KeyMsg{Type: tea.KeyCtrlG}
 	case "ctrl+d":

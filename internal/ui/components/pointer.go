@@ -122,7 +122,7 @@ func (f *TunnelForm) PointField(x, y int) string {
 	} else {
 		fields = append(fields, -4)
 	}
-	fields = append(fields, 5, -1, -3, -1, len(f.inputs))
+	fields = append(fields, 5, -1, -3, -5, -1, len(f.inputs))
 	if f.errorMessage != "" {
 		fields = append(fields, -1)
 	}
@@ -139,6 +139,8 @@ func (f *TunnelForm) PointField(x, y int) string {
 		return "ctrl+a"
 	case -4:
 		return "ctrl+k"
+	case -5:
+		return "ctrl+e"
 	}
 	f.focusIndex = fields[row]
 	f.updateFocus()

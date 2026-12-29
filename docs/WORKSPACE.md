@@ -210,6 +210,7 @@ guarantee its destination is reachable. Space also stops a pending start.
 | Key | Action |
 | --- | --- |
 | `Space` / `Enter` | **Activate / Deactivate** selected tunnel |
+| `Ctrl+R` / `Space` during recovery | Retry now / cancel, also in overview and topology |
 | `r` / `T` | Plan a route / open the system overview |
 | `Ctrl+P` | Draft a [SOCKS5 listener](TUNNELS.md#socks5-listeners) on loopback |
 | `Ctrl+Y` | Copy the address of the selected running loopback proxy |
@@ -228,6 +229,7 @@ guarantee its destination is reachable. Space also stops a pending start.
 | `Ctrl+P` in Access | Switch proxy authentication method |
 | `Ctrl+S` in Access | Apply to the draft. Save the tunnel separately. |
 | `Ctrl+A` | Toggle **Auto-start on Connect** |
+| `Ctrl+E` | Toggle [Reconnect after SSH loss](TUNNELS.md#listener-recovery) for loopback routes |
 | `Ctrl+R` / `Ctrl+S` | Reopen route picker / save tunnel |
 | `Enter` | Advance to the next field, or submit when Save is selected |
 | `Esc` | Cancel |

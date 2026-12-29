@@ -64,7 +64,8 @@ copied into the route. If that target's address changes later, edit the tunnel.
 
 Existing routes stay on their original SSH profile. Stop active tunnels before
 editing. **Ctrl+R** reopens the planner inside the form. Changing the listener
-side or gateway resets the bind address to loopback and turns off auto-start.
+side or gateway resets the bind address to loopback and turns off auto-start
+and reconnect.
 
 ## SOCKS5 listeners
 
@@ -216,13 +217,49 @@ collision or error. Inspection stays off until you explicitly enable it on a
 single graph. Use reduced motion or plain glyphs in Settings for simpler
 rendering. Small windows use a compact route summary.
 
+## Listener recovery
+
+To keep a loopback tunnel or SOCKS5 proxy available after an SSH transport loss,
+stop it, press **e**, toggle **Reconnect** with **Ctrl+E** and save with **Ctrl+S**.
+Start the listener with **Space**. Reconnect defaults to off and works independently
+of **Auto-start**. A failed initial start always needs manual attention.
+
+| While recovering | Action |
+| --- | --- |
+| **Ctrl+R** | Run the next attempt now, using the same retry budget |
+| **Space** | Cancel the countdown or pending connection and stop the route |
+| **Esc** | Leave the view and let recovery continue |
+| **F8** | Review interruption, recovery and failure notices |
+
+Select the route in Tunnels, System overview or the topology to see the countdown.
+In the tunnel **form**, **Ctrl+R** still opens the route planner.
+
+**Reconnect interrupted clients** after the listener returns. SXT closes existing
+streams and starts fresh counters. It preserves a paused SOCKS5 listener, its
+client limit and its login requirement. Reopen **Ctrl+L** for the new client list.
+Recovery applies only to listeners. It cannot resume shells or file transfers.
+
+SXT reserves the address within the app while waiting. The operating system or
+remote SSH server may still assign the port to another service. SXT makes at most
+five attempts, with a randomized wait of 80–100% of 2, 4, 8, 16 and 30 seconds.
+A minute of continuous uptime resets the budget. Repeated TCP failures consume
+the budget. Each connection attempt has a 30-second timeout, subject to shorter
+SSH limits. Closing SXT ends recovery.
+
+Before retrying, SXT reloads the local profile or checks the original unlocked
+Bitwarden collection. It checks the saved route, jump configuration, upstream
+proxy and host trust again. Authentication runs without SXT prompts. If a
+profile or proxy changed, trust or login fails, or the port is occupied, review
+the route and start it manually. A non-loopback listener always needs fresh
+approval. SXT never reuses a previous approval to restart one.
+
 ## Listener approval and conflicts
 
 Loopback listeners can start automatically when a saved profile explicitly enables
 auto-start. SXT treats a blank host and `localhost` as `127.0.0.1`. Every other
 non-loopback address, including private LAN addresses, hostnames, `0.0.0.0` and
 `::`, requires review on each start. The form skips port probes for those addresses.
-Disable auto-start before saving an exposed listener.
+Disable auto-start and reconnect before saving an exposed listener.
 
 The manager, overview and individual topology use the same confirmation screen.
 Check the machine, bind address and destination, then press **y** to start once.
