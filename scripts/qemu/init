@@ -1,0 +1,20 @@
+#!/bin/bash
+# This file runs as PID 1 inside the disposable guest.
+set -eu
+[[ $$ == 1 && -f /home/sxt/guest-marker ]] || exit 1
+export PATH=/bin:/usr/sbin
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+for module in /modules/*.ko; do
+    if [[ -f $module ]]; then insmod "$module"; fi
+done
+ip link set lo up
+ip addr add 10.0.2.15/24 dev eth0
+ip link set eth0 up
+chmod 0755 /
+chown 1000:1000 /home/sxt
+exec /usr/sbin/sshd -D -e -f /etc/ssh/sshd_config

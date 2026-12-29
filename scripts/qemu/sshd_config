@@ -1,0 +1,16 @@
+Port 22
+ListenAddress 0.0.0.0
+HostKey /etc/ssh/host
+AuthorizedKeysFile /etc/ssh/authorized_keys
+AllowUsers sxt
+PermitRootLogin no
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowAgentForwarding no
+X11Forwarding no
+AllowTcpForwarding yes
+PermitOpen echo.vm.test:22 127.0.0.1:22 127.0.0.1:22080
+PermitListen 127.0.0.1:22080
+GatewayPorts no
+Subsystem sftp internal-sftp

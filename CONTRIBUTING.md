@@ -58,6 +58,19 @@ go test ./internal/tunnel -run '^$' -fuzz '^FuzzSOCKS5Request$' -fuzztime=15s
 
 See the [manual checks](docs/TUNNELS.md#check-a-dynamic-listener) for the UI workflow.
 
+## Disposable OpenSSH VM
+
+For changes to SSH, SFTP or tunnels, run the opt-in VM check on x86-64 Linux after
+the fast Go tests. Run from a trusted checkout as a normal user.
+
+```sh
+python3 scripts/test-qemu.py
+```
+
+The [VM test guide](docs/VM_TESTS.md) covers prerequisites, isolation, expected
+output and limitations. The runner builds the CLI and the race-enabled Go integration
+test itself. A normal `go test ./...` run never starts QEMU.
+
 ## Certificate renewal and optional Bitwarden CLI check
 
 The loopback jump test issues two synthetic user certificates for the same profile.

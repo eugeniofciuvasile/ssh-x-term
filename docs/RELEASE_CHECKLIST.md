@@ -60,6 +60,12 @@ See [what changed in v3](../CHANGELOG.md) for the user-facing changes and
 These checks use synthetic data. They do not establish production performance or native
 behavior on every supported platform. See the [reproduction commands](../CONTRIBUTING.md).
 
+## Optional Linux VM verification
+
+Run [the disposable OpenSSH check](VM_TESTS.md) for SSH, SFTP and proxy changes.
+Record the kernel, OpenSSH and QEMU versions with the results. Keep real deployment
+checks separate from this single-guest test.
+
 ## Before broad deployment
 
 The [OpenSpec change](../openspec/changes/) named `verify-v3-pilot` owns the remaining
