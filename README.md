@@ -224,6 +224,9 @@ Before connecting, use `sxt -G alias` to review the destination, user and jump h
 See [SSH compatibility](docs/OPENSSH_COMPATIBILITY.md) for supported settings and
 the [release checklist](docs/RELEASE_CHECKLIST.md) for tested behavior and known limits.
 
+Read the [Privacy Policy](PRIVACY.md) for local storage, credential handling and network
+communications.
+
 SSH-X-Term is released under the **MIT License**.
 
 * Verify host keys independently. SXT blocks executable configuration directives such as
